@@ -212,4 +212,9 @@ class LogicTest {
         assertTrue("lader", WakeRule.listen("auto", false, 99 * 60_000L, b.copy(charging = true))); assertFalse(WakeRule.listen("screen", false, 0, b)); assertTrue(WakeRule.listen("always", false, 99 * 60_000L, b))
         assertFalse("bijna leeg", WakeRule.listen("auto", true, 0, b.copy(level = 12))); assertFalse("batterijbesparing", WakeRule.listen("auto", true, 0, b.copy(powerSave = true))); assertFalse(WakeRule.listen("always", true, 0, b.copy(level = 4)))
     }
+    /** An ordinary user on a server does not see which program has a port open; the website is still found. */
+    @Test fun ordinaryUserStillFindsLocalApps() {
+        val i = AppScan.parse("@os\nDebian\nhuis\n@docker\n!none\n@ports\nLISTEN 0 128 127.0.0.1:8088 0.0.0.0:*\nLISTEN 0 128 127.0.0.1:41000 0.0.0.0:*\nLISTEN 0 128 0.0.0.0:22 0.0.0.0:*\n@end")!!
+        assertEquals(listOf(8088), i.spots.map { it.port }); assertTrue(i.spots[0].local)
+    }
 }

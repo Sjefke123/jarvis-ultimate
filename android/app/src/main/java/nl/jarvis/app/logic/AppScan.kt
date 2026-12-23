@@ -60,8 +60,9 @@ echo @end"""
             val open = ports.filter { it.first !in NOT_WEB }; if (open.isEmpty()) helpers += name; for ((p, a) in open) spots += Spot(name, p, a, loop(a), c[0], "", "", c[4], c[1], k?.kind ?: Kind.WEB, k?.about.orEmpty(), k != null && k.name.isNotEmpty()) }
         for ((port, l) in listening(sec["ports"].orEmpty()).filter { it.port !in taken && it.port != sshPort && it.port !in NOT_WEB }.groupBy { it.port }) {
             val pr = l.firstOrNull { it.process.isNotEmpty() }?.process.orEmpty(); val k = pr.takeIf { it.isNotEmpty() }?.let { Known.match(it) }; if (k?.web == false || pr in SYSTEM) continue; val open = l.firstOrNull { !it.local }
-            // Temporary nameless ports on the server itself are almost always the inside of a program.
-            if (open == null && (port >= 32768 || pr.isEmpty())) continue
+            // Temporary ports on the server itself are almost always the inside of a program. A lower port stays, also without a name:
+            // an ordinary user does not get to see which program it is, and only an address that answers as a website is kept.
+            if (open == null && port >= 32768) continue
             spots += Spot(k?.name?.ifEmpty { null } ?: "", port, (open ?: l.first()).address, open == null, "", "", pr, "", "", k?.kind ?: Kind.WEB, k?.about.orEmpty(), k != null && k.name.isNotEmpty())
         }
         val folders = sec["folders"].orEmpty().map { it.substringBeforeLast('/') }.distinct().filter { it.isNotEmpty() }
