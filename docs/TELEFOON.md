@@ -9,6 +9,14 @@ De Android-app werkt ook zonder computer. Voor antwoorden is één van deze drie
 
 Aanpassen kan altijd bij **Meer → Wat mag JARVIS**, per onderdeel: aan, eerst vragen of uit. Is er een computer gekoppeld, dan kies je op hetzelfde scherm wat JARVIS dáár mag. De AI kan deze keuzes zelf niet wijzigen. Gevaarlijke opdrachten vragen altijd, ook als alles aan staat.
 
+## App bijwerken
+
+**Meer → App bijwerken** kijkt of er een nieuwe versie is.
+
+- Staat de app bij de releases op GitHub, dan haalt JARVIS hem zelf op. Hij controleert of het echt JARVIS is, en Android vraagt daarna om jouw bevestiging.
+- Staat hij daar niet, dan opent de knop de downloadpagina. Kies daar het bestand voor jouw apparaat.
+- Voor de maker: het nieuwste versienummer en het adres van de downloadpagina staan in `update.json`. Pas dat bestand aan als de pagina verandert of verloopt; een nieuwe app is daarvoor niet nodig.
+
 ## Zegt Android “App not installed”?
 
 1. Kijk of er minstens 1 GB vrij is.

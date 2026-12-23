@@ -88,8 +88,7 @@ class Makes private constructor(private val app: App) {
     fun mayInstall() = app.packageManager.canRequestPackageInstalls()
     /** Android itself asks the user for confirmation; the answer arrives in [InstallResult]. */
     fun install(p: Project) {
-        val f = p.resultFile ?: throw ApiError(0, t("Er is nog geen APK.", "There is no APK yet.")); val i = app.packageManager.packageInstaller; val id = i.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply { setSize(f.length()); app.packageManager.getPackageArchiveInfo(f.path, 0)?.packageName?.let { setAppPackageName(it) } })
-        i.openSession(id).use { s -> s.openWrite("app", 0, f.length()).use { o -> f.inputStream().use { it.copyTo(o, 1 shl 16) }; s.fsync(o) }; s.commit(PendingIntent.getBroadcast(app, id, Intent(app, InstallResult::class.java).putExtra("title", p.title), PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0).intentSender) }
+        val f = p.resultFile ?: throw ApiError(0, t("Er is nog geen APK.", "There is no APK yet.")); installApk(app, f, p.title)
     }
     /** The source code as a zip; also works without GitHub. */
     fun source(p: Project): File = File(p.out, "${p.slug}-broncode.zip").also { Zip.pack(p.all(), it, p.slug) }
@@ -127,6 +126,12 @@ class Coder(private val app: App) : Ai {
         val lim = app.local.limits(); if (lim.threads == 0) throw ApiError(0, if (app.nl) "De batterij is te laag of de telefoon te warm voor een model op dit toestel. Leg hem aan de lader en ga dan verder." else "The battery is too low or the phone too hot for a model on this phone. Charge it and then continue.", "battery"); val m = app.local.pick(PhoneBot.CODING) ?: throw ApiError(0, "Geen model op dit toestel.")
         app.local.use { app.local.provider(m, lim).chat(m.id, msgs, null, if (code) lim.ctx / 2 else minOf(lim.ctx / 3, 1200), 0.2, Local.NO_THINK, { call = it }) {}.text }
     }
+}
+
+/** Hands an app to Android, which always asks the user first. */
+fun installApk(app: App, f: File, title: String) {
+    val i = app.packageManager.packageInstaller; val id = i.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply { setSize(f.length()); app.packageManager.getPackageArchiveInfo(f.path, 0)?.packageName?.let { setAppPackageName(it) } })
+    i.openSession(id).use { s -> s.openWrite("app", 0, f.length()).use { o -> f.inputStream().use { it.copyTo(o, 1 shl 16) }; s.fsync(o) }; s.commit(PendingIntent.getBroadcast(app, id, Intent(app, InstallResult::class.java).putExtra("title", title), PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0).intentSender) }
 }
 
 /** What Android says about an installation: ask the user, done, or refused. */

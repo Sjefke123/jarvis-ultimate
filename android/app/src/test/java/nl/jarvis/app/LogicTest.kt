@@ -31,6 +31,13 @@ class LogicTest {
         assertEquals("auto", Route.suggest(listOf("gpt-4o", "auto"))); assertEquals("models/gemini-2.5-flash", Route.suggest(listOf("models/gemini-2.5-pro", "models/gemini-2.5-flash", "models/gemini-2.5-flash-image", "models/gemini-2.5-flash-preview-tts"))); assertEquals("mistral-small-latest", Route.suggest(listOf("codestral-latest", "mistral-small-latest"))); assertEquals("", Route.suggest(emptyList())); assertEquals("iets", Route.suggest(listOf("iets")))
         assertTrue(Route.known.all { it.url.startsWith("https://") || Pairing.privateHost(Source("", "", it.url, "").host) }); assertEquals(Route.known.size, Route.known.map { it.name }.distinct().size)
     }
+    @Test fun updatesAreFoundAndPicked() {
+        assertTrue(Updates.newer("1.0.10", "1.0.9")); assertTrue(Updates.newer("v2.0.0", "1.9.9")); assertFalse(Updates.newer("1.0.4", "1.0.4")); assertFalse(Updates.newer("1.0.3", "1.0.4")); assertFalse(Updates.newer("", "1.0.4")); assertFalse(Updates.newer("nieuw", "1.0.4")); assertEquals("1.0.4", Updates.clean("v1.0.4"))
+        fun f(n: String, u: String = "https://github.com/x/$n") = Updates.File(n, u, 1, "")
+        assertEquals("JARVIS-1.0.4-installeren.apk", Updates.pick(listOf(f("install.sh"), f("JARVIS-1.0.4.apk"), f("JARVIS-1.0.4-installeren.apk"), f("JARVIS-1.0.4-win-x64.exe")))!!.name)
+        assertNull(Updates.pick(listOf(f("JARVIS-test.apk"), f("anders.apk"), f("JARVIS-1.apk", "http://x/y")))); assertNull(Updates.pick(emptyList()))
+        assertEquals("https://voorbeeld.nl/a", Updates.page("https://voorbeeld.nl/a")); for (u in listOf("", "http://voorbeeld.nl", "javascript:alert(1)", "intent://x", "https://a b")) assertEquals(Updates.PAGE, Updates.page(u)); assertEquals(Updates.PAGE, Updates.page(Updates.PAGE))
+    }
     @Test fun heatAlwaysWins() { assertEquals(Power.SAVER, p(100, charging = true, heat = 3)); assertEquals(Power.OFF, p(100, charging = true, heat = 4)); assertEquals(Power.BALANCED, p(100, heat = 2)); assertEquals(Power.OFF, p(100, heat = 4, rules = r.copy(ignore = true))); assertEquals(Power.FULL, p(3, rules = r.copy(ignore = true))) }
     @Test fun thresholdsStayOrdered() { val n = BatteryRules(full = 10, balanced = 5, saver = 40).normalized(); assertTrue(n.saver <= n.balanced && n.balanced <= n.full); assertEquals(Power.OFF, p(39, rules = BatteryRules(10, 5, 40))) }
     @Test fun limitsShrinkWithPower() { val l = Power.entries.map { BatteryPolicy.limits(it, 8, 8000) }; assertTrue(l[0].maxModelMb > l[1].maxModelMb && l[1].maxModelMb > l[2].maxModelMb); assertEquals(0, l[3].threads); assertTrue(l[0].threads <= 6) }
@@ -228,7 +235,7 @@ class LogicTest {
     @Test fun listeningSavesBattery() {
         val b = BatteryState(80, false); assertTrue(WakeRule.listen("auto", true, 0, b)); assertTrue(WakeRule.listen("auto", false, 60_000, b)); assertFalse("in een broekzak", WakeRule.listen("auto", false, 11 * 60_000L, b))
         assertTrue("lader", WakeRule.listen("auto", false, 99 * 60_000L, b.copy(charging = true))); assertFalse(WakeRule.listen("screen", false, 0, b)); assertTrue(WakeRule.listen("always", false, 99 * 60_000L, b))
-        assertFalse("bijna leeg", WakeRule.listen("auto", true, 0, b.copy(level = 12))); assertFalse("batterijbesparing", WakeRule.listen("auto", true, 0, b.copy(powerSave = true))); assertFalse(WakeRule.listen("always", true, 0, b.copy(level = 4)))
+        for (low in listOf(b.copy(level = 12), b.copy(powerSave = true))) { assertTrue("scherm aan", WakeRule.listen("auto", true, 0, low)); assertFalse("scherm uit", WakeRule.listen("auto", false, 1000, low)) }; assertFalse("bijna leeg", WakeRule.listen("auto", true, 0, b.copy(level = 4))); assertFalse(WakeRule.listen("always", true, 0, b.copy(level = 4)))
     }
     /** An ordinary user on a server does not see which program has a port open; the website is still found. */
     @Test fun ordinaryUserStillFindsLocalApps() {

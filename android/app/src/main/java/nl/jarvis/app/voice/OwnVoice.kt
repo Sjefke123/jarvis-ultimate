@@ -10,7 +10,7 @@ import java.io.File
 import java.util.concurrent.Executors
 
 /** The voice that comes with JARVIS: Dutch and English, made on the phone itself, without internet or another app. */
-class OwnVoice(private val app: App, private val done: (Int, Boolean) -> Unit) {
+class OwnVoice(private val app: App, /** the round, whether it was heard, and the sentence */ private val done: (Int, Boolean, String) -> Unit) {
     companion object { const val PREFIX = "jarvis:"; val available get() = Wake.available }
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "voice") }; private val player = Executors.newSingleThreadExecutor { Thread(it, "voice-out") }; @Volatile private var turn = 0; @Volatile private var track: AudioTrack? = null; private val engines = java.util.concurrent.ConcurrentHashMap<String, OfflineTts>()
     @Volatile var error = ""; private set
@@ -27,7 +27,7 @@ class OwnVoice(private val app: App, private val done: (Int, Boolean) -> Unit) {
     fun warm(l: String) { if (!engines.containsKey(l)) worker.execute { try { engine(l) } catch (e: Throwable) { android.util.Log.e("JARVIS", "Eigen stem", e) } } }
     /** The next sentence is made while this one plays, so there is no gap between them. */
     fun say(text: String, l: String, round: Int) {
-        val me = turn; fun end(ok: Boolean) = app.main.post { if (me == turn) done(round, ok) }
+        val me = turn; fun end(ok: Boolean) = app.main.post { if (me == turn) done(round, ok, text) }
         worker.execute {
             if (me != turn) return@execute
             try {

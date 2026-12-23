@@ -69,9 +69,11 @@ export class Maintenance {
 
   // ---- updates --------------------------------------------------------------------------------------------------------------------
   private get feed(): string { return process.env.JARVIS_UPDATE_URL || `https://github.com/${REPO}/releases/latest/download/latest.json`; }
-  async checkUpdate(): Promise<{ available: boolean; version: string; current: string; notes: string; managed: boolean; url: string; core?: any }> {
-    const r = await fetch(this.feed, { signal: AbortSignal.timeout(15_000) }); if (r.status === 404) return (this.update = { available: false, version: VERSION, current: VERSION, notes: 'Er zijn nog geen releases gepubliceerd.', managed: !!appRoot(), url: `https://github.com/${REPO}/releases` }); if (!r.ok) throw new Error(`De updateserver gaf fout ${r.status}.`); const j: any = await r.json(); if (!/^\d+\.\d+\.\d+$/.test(j.version)) throw new Error('Ongeldige update-informatie.');
-    return (this.update = { available: cmpVersion(j.version, VERSION) > 0, version: j.version, current: VERSION, notes: String(j.notes ?? ''), managed: !!appRoot(), url: `https://github.com/${REPO}/releases/tag/v${j.version}`, core: j.core });
+  /** The page with the files for every device; kept in the repository so it can change without a new version. */
+  private async page(): Promise<string> { try { const r = await fetch(`https://raw.githubusercontent.com/${REPO}/main/update.json`, { signal: AbortSignal.timeout(8_000) }); const p = r.ok ? String(((await r.json()) as any).page ?? '') : ''; return /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i.test(p) ? p : ''; } catch { return ''; } }
+  async checkUpdate(): Promise<{ available: boolean; version: string; current: string; notes: string; managed: boolean; url: string; page: string; core?: any }> {
+    const r = await fetch(this.feed, { signal: AbortSignal.timeout(15_000) }); if (r.status === 404) return (this.update = { available: false, version: VERSION, current: VERSION, notes: 'Er zijn nog geen releases gepubliceerd.', managed: !!appRoot(), url: `https://github.com/${REPO}/releases`, page: await this.page() }); if (!r.ok) throw new Error(`De updateserver gaf fout ${r.status}.`); const j: any = await r.json(); if (!/^\d+\.\d+\.\d+$/.test(j.version)) throw new Error('Ongeldige update-informatie.');
+    return (this.update = { available: cmpVersion(j.version, VERSION) > 0, version: j.version, current: VERSION, notes: String(j.notes ?? ''), managed: !!appRoot(), url: `https://github.com/${REPO}/releases/tag/v${j.version}`, page: await this.page(), core: j.core });
   }
   /** Backup, download, verify, self-test in a separate folder with a copy of the data, and only then switch over. */
   installUpdate(): { task: string } {

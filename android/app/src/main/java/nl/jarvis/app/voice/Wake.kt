@@ -12,6 +12,7 @@ class Wake(private val app: App, private val hit: (AudioRecord, List<ShortArray>
     /** The microphone is in use by something else; this class tries again by itself. */
     val busy get() = run && error.isNotEmpty()
     fun start() { if (run) return; run = true; error = ""; th = Thread(::loop, "wake").apply { start() } }
+    /** False after a failure; then a new one has to be made. */ val alive get() = run
     fun stop() { run = false; th?.interrupt(); th = null }
     /** Not listening right now to save battery; the microphone is off. */
     @Volatile var resting = false; private set
@@ -29,15 +30,16 @@ class Wake(private val app: App, private val hit: (AudioRecord, List<ShortArray>
     private fun loop() {
         var ks: KeywordSpotter? = null; var rec: AudioRecord? = null
         try {
-            ks = spotter(app, app.prefs.wakeSense); var st = ks.createStream(); val buf = ShortArray(1600); val last = ArrayDeque<ShortArray>(); val gate = nl.jarvis.app.logic.Hush(); var asleep = false; var turn = 0
+            ks = spotter(app, app.prefs.wakeSense); var st = ks.createStream(); val buf = ShortArray(1600); val last = ArrayDeque<ShortArray>(); val gate = nl.jarvis.app.logic.Hush(); var asleep = false; var turn = 0; var muted = false
             while (run) {
                 if (paused) { rec = drop(rec); Thread.sleep(100); continue }
                 if (turn++ % 100 == 0 || resting) { val go = allowed(); if (go == resting) { resting = !go; app.changed("wake") }; if (!go) { rec = drop(rec); last.clear(); turn = 0; /* no work at all until something changes */ synchronized(bell) { if (run) bell.wait(15 * 60_000L) }; continue } }
                 // In silence the sound is collected first and then looked at in one go, so the processor wakes up twice a second instead of ten times.
                 if (asleep && rec != null && turn % 5 == 0) Thread.sleep(500)
-                val r = try { rec ?: AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, 64000).also { rec = it; if (it.state != AudioRecord.STATE_INITIALIZED) throw IllegalStateException(); it.startRecording(); if (it.recordingState != AudioRecord.RECORDSTATE_RECORDING) throw IllegalStateException(); holds = true; st.release(); st = ks.createStream(); if (error.isNotEmpty()) { error = ""; app.changed("wake") } } } catch (e: IllegalStateException) {
+                val r = try { rec ?: AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, 64000).also { rec = it; if (it.state != AudioRecord.STATE_INITIALIZED) throw IllegalStateException(); it.startRecording(); if (it.recordingState != AudioRecord.RECORDSTATE_RECORDING) throw IllegalStateException(); holds = true; st.release(); st = ks.createStream(); if (error.isNotEmpty() && !muted) { error = ""; app.changed("wake") } } } catch (e: IllegalStateException) {
                     // Another app has the microphone, for example during a call: wait and try again instead of stopping for good.
                     rec = drop(rec); if (error.isEmpty()) { error = if (app.nl) "Microfoon is bezet, probeert het zo weer" else "Microphone is in use, trying again soon"; app.changed("wake") }; Thread.sleep(3000); continue }
+                if (turn % 20 == 0) { val m = silenced(r); if (m != muted) { muted = m; error = if (!m) "" else if (app.nl) "Android houdt de microfoon dicht. Staat hij uit, of gebruikt een andere app hem?" else "Android keeps the microphone closed. Is it off, or in use by another app?"; app.changed("wake") }; if (m) { rec = drop(rec); Thread.sleep(3000); continue } }
                 val n = r.read(buf, 0, buf.size); if (n < 0) { rec = drop(rec); Thread.sleep(500); continue }; if (n == 0) { Thread.sleep(50); continue }
                 last.addLast(buf.copyOf(n)); if (last.size > 22) last.removeFirst()
                 if (!gate.push(loud(buf, n))) { asleep = true; continue }

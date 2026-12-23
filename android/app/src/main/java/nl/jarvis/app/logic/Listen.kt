@@ -16,7 +16,7 @@ class SpeechGate {
 /** When the microphone may listen for the name. Quiet hours in a pocket cost the most battery and bring nothing. */
 object WakeRule {
     const val AFTER = 10 * 60_000L
-    fun listen(mode: String, screenOn: Boolean, offFor: Long, b: BatteryState): Boolean = when { b.charging -> true; b.level <= 5 -> false; mode == "always" -> true; b.powerSave || b.level <= 15 -> false; mode == "screen" -> screenOn; else -> screenOn || offFor < AFTER }
+    fun listen(mode: String, screenOn: Boolean, offFor: Long, b: BatteryState): Boolean = when { b.charging -> true; b.level <= 5 -> false; mode == "always" -> true; /* the screen uses far more than listening does */ b.powerSave || b.level <= 15 -> screenOn; mode == "screen" -> screenOn; else -> screenOn || offFor < AFTER }
 }
 class Hush { private var floor = 200.0; private var awake = 15; private var n = 0
     fun push(rms: Double): Boolean {
