@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..'), argv = process.argv.slice(2), opt = (n, d) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : d);
 const tmp = mkdtempSync(join(tmpdir(), 'jarvis-ui-')), shots = resolve(opt('--shots', join(tmp, 'shots'))), home = join(tmp, 'home'); mkdirSync(shots, { recursive: true }); mkdirSync(home);
+// The browser stays where Playwright installed it; only JARVIS gets the temporary home folder.
+if (!process.env.PLAYWRIGHT_BROWSERS_PATH) { const c = process.platform === 'win32' ? join(process.env.LOCALAPPDATA ?? '', 'ms-playwright') : join(process.env.HOME ?? '', process.platform === 'darwin' ? 'Library/Caches' : '.cache', 'ms-playwright'); if (existsSync(c)) process.env.PLAYWRIGHT_BROWSERS_PATH = c; }
 process.env.HOME = home; process.env.USERPROFILE = home;
 let playwright; try { playwright = createRequire(import.meta.url)('playwright'); } catch { console.error('Playwright ontbreekt. Voer uit: npm i -D playwright && npx playwright install chromium'); process.exit(2); }
 
