@@ -24,6 +24,8 @@ import nl.jarvis.app.device.Tools
 import nl.jarvis.app.logic.BatteryState
 import nl.jarvis.app.make.Makes
 import nl.jarvis.app.net.*
+import nl.jarvis.app.auto.Auto
+import nl.jarvis.app.server.Servers
 import nl.jarvis.app.service.CheckJob
 import nl.jarvis.app.service.Keep
 import nl.jarvis.app.service.Notes
@@ -40,13 +42,14 @@ class App : Application(), Application.ActivityLifecycleCallbacks {
     lateinit var prefs: Prefs; lateinit var secrets: Secrets; lateinit var store: Store; lateinit var pc: Pc; lateinit var sync: Sync; lateinit var tools: Tools; lateinit var local: Local; lateinit var brain: Brain; lateinit var voice: Voice; lateinit var skills: Skills; lateinit var factory: Factory
     @Volatile private var screen: MainActivity? = null
     val main = Handler(Looper.getMainLooper()); val listeners = CopyOnWriteArraySet<(String) -> Unit>(); val reasons: MutableSet<String> = ConcurrentHashMap.newKeySet(); private val pool = Executors.newCachedThreadPool { Thread(it).apply { isDaemon = true } }
+    val servers by lazy { Servers(this) }; val auto by lazy { Auto(this) }
     @Volatile var visible = false; private set
     val nl get() = prefs.lang == "nl"
 
     override fun onCreate() {
         super.onCreate(); if (android.os.Process.isIsolated()) return // the sandbox for skills has no access to anything
         prefs = Prefs(this); secrets = Secrets(this); store = Store(this); pc = Pc(this); sync = Sync(this); tools = Tools(this); local = Local(this); brain = Brain(this); voice = Voice(this); skills = Skills(this); factory = Factory(this)
-        Notes.channels(this); registerActivityLifecycleCallbacks(this)
+        auto.start(); Notes.channels(this); registerActivityLifecycleCallbacks(this)
         registerReceiver(object : BroadcastReceiver() { private var last = 0L; override fun onReceive(c: Context, i: Intent) { changed("battery"); if (local.running.isNotEmpty() && local.limits().threads == 0) io { local.stop() }; if (System.currentTimeMillis() - last > 60_000) { last = System.currentTimeMillis(); pc.sendInfo() } } }, IntentFilter(Intent.ACTION_BATTERY_CHANGED).apply { addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED) })
     }
     fun io(f: () -> Unit) { pool.execute { try { f() } catch (e: Exception) { android.util.Log.w("JARVIS", "achtergrondtaak: ${e.javaClass.simpleName}") } } }

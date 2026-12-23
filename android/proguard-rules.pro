@@ -6,6 +6,8 @@
 -keep class nl.jarvis.app.service.* { <init>(); }
 -keep class nl.jarvis.app.make.InstallResult { <init>(); }
 -keep class nl.jarvis.app.make.Shared { <init>(); }
+-keep class nl.jarvis.app.auto.AutoJob { <init>(); }
+-keep class nl.jarvis.app.auto.AutoReceiver { <init>(); }
 # Read and written by native code
 -keep class com.whl.quickjs.** { *; }
 -keep class nl.jarvis.app.skills.SandboxService { <init>(); }

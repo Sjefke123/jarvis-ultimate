@@ -97,7 +97,7 @@ class MainActivity : Activity() {
     override fun onPause() { super.onPause(); if (cover == null) left = SystemClock.elapsedRealtime(); nl.jarvis.app.device.Asks.show(this) }
     fun secure() { if (app.prefs.lock) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
     private fun lock() { if (cover == null) { cover = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(C.BG); isClickable = true; addView(Orb(this@MainActivity), LinearLayout.LayoutParams(ui.dp(170), ui.dp(170))); addView(ui.text(if (app.nl) "JARVIS is vergrendeld" else "JARVIS is locked", 18, C.TEXT, true).apply { setPadding(0, ui.dp(8), 0, ui.dp(22)) }); addView(ui.button(if (app.nl) "Ontgrendelen" else "Unlock", icon = R.drawable.ic_lock) { prove() }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)) }; root.addView(cover, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }; prove() }
-    private fun unlocked() { cover?.let { root.removeView(it) }; cover = null; left = SystemClock.elapsedRealtime() }
+    private fun unlocked() { cover?.let { root.removeView(it) }; cover = null; left = SystemClock.elapsedRealtime(); nl.jarvis.app.device.Asks.show(this) }
     private fun prove() {
         if (unlocking) return; unlocking = true; val title = if (app.nl) "JARVIS ontgrendelen" else "Unlock JARVIS"
         if (Build.VERSION.SDK_INT < 29) { @Suppress("DEPRECATION") val i = getSystemService(KeyguardManager::class.java)!!.createConfirmDeviceCredentialIntent(title, null); if (i != null) startActivityForResult(i, 7) else { unlocking = false; unlocked() }; return }

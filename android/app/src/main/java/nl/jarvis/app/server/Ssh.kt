@@ -36,7 +36,7 @@ object Ssh {
 
     private fun print(key: ByteArray): HostPrint { val n = ((key[0].toInt() and 255) shl 24) or ((key[1].toInt() and 255) shl 16) or ((key[2].toInt() and 255) shl 8) or (key[3].toInt() and 255); return HostPrint(String(key, 4, n), "SHA256:" + Base64.getEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256").digest(key))) }
     /** Accepts exactly the confirmed key. Without one it only remembers what the server showed and refuses. */
-    private class Pinned(val pin: HostPrint?) : HostKeyRepository {
+    private class Pinned(val pin: HostPrint?, val type: String? = pin?.type) : HostKeyRepository {
         @Volatile var seen: HostPrint? = null
         override fun check(host: String, key: ByteArray): Int { val p = print(key); seen = p; return if (pin == null) HostKeyRepository.NOT_INCLUDED else if (MessageDigest.isEqual(p.print.toByteArray(), pin.print.toByteArray())) HostKeyRepository.OK else HostKeyRepository.CHANGED }
         override fun add(k: HostKey?, u: UserInfo?) {}; override fun remove(h: String?, t: String?) {}; override fun remove(h: String?, t: String?, k: ByteArray?) {}; override fun getKnownHostsRepositoryID() = "jarvis"; override fun getHostKey(): Array<HostKey> = emptyArray(); override fun getHostKey(h: String?, t: String?): Array<HostKey> = emptyArray()
@@ -60,11 +60,11 @@ object Ssh {
         return j.getSession(t.user, t.host, t.port).apply {
             setConfig("StrictHostKeyChecking", "yes"); setConfig("PreferredAuthentications", if (l.privateKey != null) "publickey" else "password,keyboard-interactive"); setConfig("MaxAuthTries", "2")
             // Ask for the kind of key that was confirmed; a server usually has several.
-            t.pin?.let { p -> val want = if (p.type == "ssh-rsa") listOf("rsa-sha2-512", "rsa-sha2-256") else listOf(p.type); val all = JSch.getConfig("server_host_key").split(','); setConfig("server_host_key", (want + (all - want.toSet())).joinToString(",")) }
+            repo.type?.let { p -> val want = if (p == "ssh-rsa") listOf("rsa-sha2-512", "rsa-sha2-256") else listOf(p); val all = JSch.getConfig("server_host_key").split(','); setConfig("server_host_key", (want + (all - want.toSet())).joinToString(",")) }
             l.password?.let { setPassword(it); userInfo = Password(it) }; setServerAliveInterval(15_000); serverAliveCountMax = 3; setDaemonThread(true) }
     }
-    /** Connects only to see the server's key, so its fingerprint can be compared before anything is sent to it. */
-    fun probe(host: String, port: Int): HostPrint { val r = Pinned(null); val s = session(Target("", host, port, "jarvis-probe", null, Login()), r); try { s.connect(12_000) } catch (e: Exception) { r.seen?.let { return it }; throw friendly(e) } finally { s.disconnect() }; throw SshError("De server liet geen sleutel zien.") }
+    /** Connects only to see the server's key, so its fingerprint can be compared before anything is sent to it. [type] is the kind confirmed before. */
+    fun probe(host: String, port: Int, type: String? = null): HostPrint { val r = Pinned(null, type); val s = session(Target("", host, port, "jarvis-probe", null, Login()), r); try { s.connect(12_000) } catch (e: Exception) { r.seen?.let { return it }; throw friendly(e) } finally { s.disconnect() }; throw SshError("De server liet geen sleutel zien.") }
 
     private fun open(t: Target): Live {
         val lock = synchronized(live) { locks.getOrPut(t.id) { Any() } }
