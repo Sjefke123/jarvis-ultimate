@@ -38,7 +38,7 @@ Laatste ronde: 23 december 2026, Ubuntu 24.04.
 
 | Onderdeel | Uitkomst |
 |---|---|
-| Automatische tests van de kern (`npm test`) | 47 geslaagd, 0 mislukt |
+| Automatische tests van de kern (`npm test`) | 48 geslaagd, 0 mislukt |
 | Dashboard in Chromium, 40 schermen op computer- en telefoonbreedte | 276 controles geslaagd, 0 mislukt |
 | Desktop-app met echte kern | 8 controles geslaagd |
 | Echt lokaal model (Qwen3.5 0.8B via llama.cpp) | gesprek geslaagd |
@@ -56,7 +56,7 @@ Uitgevoerd met de ondertekende APK 1.0.1 in een virtuele Android 9 (x86_64). De 
 
 | Test | Uitkomst |
 |---|---|
-| Automatische tests van de app, met een echte SSH-server | 30 geslaagd, 0 mislukt |
+| Automatische tests van de app, met een echte SSH-server | 37 geslaagd, 0 mislukt |
 | Installeren over 1.0.0 heen, met behoud van gegevens | geslaagd |
 | Kiezen wat JARVIS mag bedienen, en een onderdeel uitzetten | geslaagd |
 | Toestemming vragen; zonder antwoord gebeurt er niets | geslaagd |
@@ -67,9 +67,14 @@ Uitgevoerd met de ondertekende APK 1.0.1 in een virtuele Android 9 (x86_64). De 
 | Computer koppelen via SSH met vingerafdruk, eigen sleutel en live cijfers | geslaagd |
 | Volledige toegang aanzetten en na toestemming als root een bestand schrijven | geslaagd |
 | Alle 14 aangeboden modellen vindbaar bij de bron | geslaagd |
+| Gesprek met echt geluid: ingesproken zin → verstaan (Whisper) → antwoord → uitgesproken door de ingebouwde stem, opgenomen en teruggehoord | geslaagd, alle zinnen |
+| Microfoon gaat pas na het spreken weer open en stopt na twee keer stilte | geslaagd |
+| “Zet het mediavolume op dertig procent” inspreken terwijl “Hey JARVIS” aanstaat | geslaagd, zonder AI uitgevoerd |
+| Wekmodel uit de app met dezelfde instellingen: “Hey Jarvis” op drie gevoeligheden, met en zonder ruis | steeds herkend, geen valse meldingen bij andere zinnen; getest op de computer |
 
 ## Niet aangetoond
 
+- “Hey JARVIS” doorlopend op een telefoon: de virtuele telefoon rekent te traag om live mee te luisteren.
 - Op Android: een echte telefoon, een echte stem, een model dat op de telefoon zelf draait (daarvoor is een ARM-telefoon nodig), Android 10 en nieuwer buiten GitHub Actions, en een Mac of Windows-computer via SSH.
 - Apps maken via een echt GitHub-account.
 

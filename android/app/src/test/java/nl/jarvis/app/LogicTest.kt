@@ -102,7 +102,7 @@ class LogicTest {
     }
     @Test fun volumeAndMusicWithoutAi() {
         fun f(t: String) = (Commands.match(t) as? PhoneCommand.Tool)?.let { it.name + it.args.values.first() }
-        assertEquals("phone_volume30", f("Jarvis, zet het volume op 30%")); assertEquals("phone_mediavolgende", f("Volgende nummer.")); assertEquals("phone_mediaplay-pauze", f("pauzeer de muziek")); assertNull(f("zet het volume van de pc op 30%"))
+        assertEquals("phone_volume30", f("Jarvis, zet het volume op 30%")); assertEquals("phone_volume30", f("Zet het media volume op 30%")); assertEquals("phone_mediavolgende", f("Volgende nummer.")); assertEquals("phone_mediaplay-pauze", f("pauzeer de muziek")); assertNull(f("zet het volume van de pc op 30%"))
     }
     @Test fun longTextIsSpokenInParts() {
         val s = SentenceSplitter(); val word = "woord ".repeat(200); val l = s.push(word) + s.end(); assertTrue(l.size > 3); assertTrue(l.all { it.length <= 320 }); assertEquals(word.trim(), l.joinToString(" "))

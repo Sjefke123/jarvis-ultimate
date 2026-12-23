@@ -66,7 +66,7 @@ class Voice(private val app: App) : TextToSpeech.OnInitListener {
         if (hasRecognizer) system() else if (canListen) record() else { problem = if (app.nl) "Deze telefoon heeft geen spraakherkenning. Koppel je computer of vul een online aanbieder in." else "This phone has no speech recognition. Link your computer or add an online provider."; set(Talk.IDLE) }
     }
     /** The wake word lets go of the microphone when the state changes; starting before that gives "microphone in use". */
-    private fun system() { focus(true); set(Talk.LISTENING); val me = round; var n = 0; fun go() { if (me != round || state != Talk.LISTENING) return; if (Wake.holds && n++ < 12) { app.main.postDelayed(::go, 50); return }; recognize() }; go() }
+    private fun system() { focus(true); set(Talk.LISTENING); val me = round; var n = 0; fun go() { if (me != round || state != Talk.LISTENING) return; if (Wake.holds && n++ < 60) { app.main.postDelayed(::go, 50); return }; recognize() }; go() }
     private fun watch(ms: Long) { app.main.removeCallbacks(stuck); app.main.postDelayed(stuck, ms) }
     /** Without the phone's own recognition the computer or online provider can still understand speech. */
     private fun other(m: String) { if (app.pc.online || app.prefs.provUrl.isNotEmpty()) record() else fail(m) }
@@ -136,12 +136,22 @@ class Voice(private val app: App) : TextToSpeech.OnInitListener {
 /** Records one sentence as WAV and stops by itself after a pause. */
 class Recorder(private val nl: Boolean, private val onLevel: (Float) -> Unit) {
     @Volatile var stop = false
+    /** Opens the microphone once the wake word has let go of it. A failed start would otherwise look like silence. */
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun open(rate: Int): AudioRecord? {
+        val until = System.currentTimeMillis() + 4000
+        while (!stop) {
+            if (!Wake.holds) { val r = try { AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(16000, AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT))) } catch (e: IllegalArgumentException) { null }
+                if (r != null) { try { if (r.state == AudioRecord.STATE_INITIALIZED) { r.startRecording(); if (r.recordingState == AudioRecord.RECORDSTATE_RECORDING) return r } } catch (_: IllegalStateException) {}; r.release() } }
+            if (System.currentTimeMillis() > until) return null; Thread.sleep(80)
+        }
+        return null
+    }
     @android.annotation.SuppressLint("MissingPermission")
     fun run(): ByteArray? {
-        val rate = 16000; val r = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(6400, AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT))); if (r.state != AudioRecord.STATE_INITIALIZED) { r.release(); throw ApiError(0, if (nl) "De microfoon is niet beschikbaar. Misschien gebruikt een andere app hem." else "The microphone is not available. Another app may be using it.") }
+        val rate = 16000; val r = open(rate) ?: if (stop) return null else throw ApiError(0, if (nl) "De microfoon is niet beschikbaar. Misschien gebruikt een andere app hem." else "The microphone is not available. Another app may be using it.")
         val all = ArrayList<ShortArray>(); val gate = SpeechGate(); val b = ShortArray(1600)
-        var tries = 0; while (Wake.holds && tries++ < 12) Thread.sleep(50)
-        try { r.startRecording(); while (!stop) { val got = r.read(b, 0, b.size); if (got <= 0) break; all.add(b.copyOf(got)); var e = 0.0; for (i in 0 until got) e += b[i].toDouble() * b[i]; val rms = sqrt(e / got); onLevel((rms / 4000).toFloat().coerceIn(0f, 1f)); when (gate.push(rms)) { SpeechGate.Step.END -> break; SpeechGate.Step.NOTHING -> return null; else -> {} } } } finally { r.stop(); r.release() }
+        try { while (!stop) { val got = r.read(b, 0, b.size); if (got < 0 && all.isEmpty()) throw ApiError(0, if (nl) "De microfoon viel weg." else "The microphone was lost."); if (got <= 0) break; all.add(b.copyOf(got)); var e = 0.0; for (i in 0 until got) e += b[i].toDouble() * b[i]; val rms = sqrt(e / got); onLevel((rms / 4000).toFloat().coerceIn(0f, 1f)); when (gate.push(rms)) { SpeechGate.Step.END -> break; SpeechGate.Step.NOTHING -> return null; else -> {} } } } finally { try { r.stop() } catch (_: Exception) {}; r.release() }
         if (gate.voiced < 2) return null; val size = all.sumOf { it.size } * 2; val o = ByteBuffer.allocate(44 + size).order(ByteOrder.LITTLE_ENDIAN); o.put("RIFF".toByteArray()).putInt(36 + size).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(1).putInt(rate).putInt(rate * 2).putShort(2).putShort(16).put("data".toByteArray()).putInt(size); for (s in all) for (x in s) o.putShort(x); return o.array()
     }
 }

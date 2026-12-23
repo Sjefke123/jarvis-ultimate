@@ -64,7 +64,7 @@ object Commands {
         if (Regex("^(hoe ?veel|wat is|hoe vol is|how much|what is|what's)?.*\\b(batterij|accu|battery)\\b.*").matches(t) && t.split(' ').size <= 9 && !Regex("tip|bespa|langer|save").containsMatchIn(t)) return PhoneCommand.Tool("phone_battery", emptyMap())
         Times.timer(t)?.let { return PhoneCommand.Tool("phone_timer", mapOf("seconds" to it)) }; Times.alarm(t)?.let { (h, m) -> return PhoneCommand.Tool("phone_alarm", mapOf("hour" to h, "minute" to m)) }
         if (!Regex("\\b(pc|computer|laptop|tv|server)\\b").containsMatchIn(t)) {
-            Regex("^(?:zet |stel |set |turn )?(?:het |de |the )?(?:media)?(?:volume|geluid)(?: van (?:mijn |de )?telefoon)? (?:in )?(?:op|naar|to|at) (\\d{1,3}) ?(?:%|procent|percent)?$").find(t)?.let { return PhoneCommand.Tool("phone_volume", mapOf("percent" to it.groupValues[1].toInt().coerceAtMost(100))) }
+            Regex("^(?:zet |stel |set |turn )?(?:het |de |the )?(?:media ?)?(?:volume|geluid)(?: van (?:mijn |de )?telefoon)? (?:in )?(?:op|naar|to|at) (\\d{1,3}) ?(?:%|procent|percent)?$").find(t)?.let { return PhoneCommand.Tool("phone_volume", mapOf("percent" to it.groupValues[1].toInt().coerceAtMost(100))) }
             if (Regex("^(?:(?:volgende?|skip|next)(?: (?:het |the )?(?:nummer|liedje|track|song))|skip)$").matches(t)) return PhoneCommand.Tool("phone_media", mapOf("action" to "volgende")); if (Regex("^(?:vorige?|previous) (?:nummer|liedje|track|song)$").matches(t)) return PhoneCommand.Tool("phone_media", mapOf("action" to "vorige"))
             if (Regex("^(?:pauzeer|pauze|stop|pause|hervat|resume)(?: (?:de |het |the ))?(?:muziek|liedje|nummer|music|song)$").matches(t.replace("  ", " "))) return PhoneCommand.Tool("phone_media", mapOf("action" to "play-pauze"))
         }

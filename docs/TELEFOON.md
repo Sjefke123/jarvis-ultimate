@@ -25,7 +25,7 @@ De microfoon gaat alleen aan na een tik, of na “Hey JARVIS” als je dat apart
 
 | | |
 |---|---|
-| Bedienen | timers, wekker, zaklamp, apps, muziek, routes |
+| Bedienen | timers (“1 uur en een kwartier”), wekker (“half 8”, “10 over 7”), zaklamp, apps, muziek, routes |
 | Instellingen | helderheid, schermtijd, rotatie, volumes, stil en niet storen, taal en stem van JARVIS. Voor wifi, bluetooth en vliegtuigstand opent JARVIS het juiste scherm; Android laat apps die niet zelf omzetten |
 | Contact en agenda | nummers opzoeken, sms, WhatsApp, e-mail en afspraken klaarzetten. Verzenden, bellen en opslaan doe je zelf |
 | Internet en bestanden | zoeken, pagina's lezen, bestanden in een map die jij kiest |
