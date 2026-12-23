@@ -19,6 +19,7 @@ import android.widget.LinearLayout.LayoutParams
 import android.widget.ScrollView
 import nl.jarvis.app.App
 import nl.jarvis.app.R
+import nl.jarvis.app.device.Asks
 import nl.jarvis.app.logic.SentenceSplitter
 import nl.jarvis.app.ui.*
 import nl.jarvis.app.voice.Talk
@@ -50,7 +51,7 @@ class Bubble(private val app: App) {
     }
     private val question = ui.col(gap = 8)
     /** A question about permission, answered here without leaving the app someone is using. */
-    private fun asks() { val a = nl.jarvis.app.device.Asks.first(); if (a == null || !shown || app.prefs.lock) return question.swap(); if (panel == null) open(); question.swap(ui.text(a.title, 16, C.TEXT, true), ui.text(a.detail.take(1500), 14, C.MUTED), *(if (a.danger) arrayOf<View>(ui.note(if (nl) "Dit is misschien niet terug te draaien." else "This may not be reversible.", C.WARN)) else emptyArray()), ui.row(ui.grow(ui.button(if (nl) "Toestaan" else "Allow", true, a.danger) { a.answer(true); question.swap() }), ui.grow(ui.button(if (nl) "Weigeren" else "Deny", false) { a.answer(false); question.swap() }))); sc.post { sc.fullScroll(View.FOCUS_DOWN) } }
+    private fun asks() { val a = Asks.first(); if (a == null || !shown || app.prefs.lock) return question.swap(); if (panel == null) open(); question.swap(ui.text(a.title, 16, C.TEXT, true), ui.text(a.detail.take(1500), 14, C.MUTED), *(if (a.danger) arrayOf<View>(ui.note(if (nl) "Dit is misschien niet terug te draaien." else "This may not be reversible.", C.WARN)) else emptyArray()), ui.row(ui.grow(ui.button(if (nl) "Toestaan" else "Allow", true, a.danger) { a.answer(true); question.swap() }), ui.grow(ui.button(if (nl) "Weigeren" else "Deny", false) { a.answer(false); question.swap() }))); sc.post { sc.fullScroll(View.FOCUS_DOWN) } }
     fun talk() { if (panel == null && shown) open(); if (!v.granted) { said.text = if (nl) "Geef JARVIS eerst toestemming voor de microfoon. Typen kan wel." else "Allow JARVIS to use the microphone first. Typing does work."; return }; v.listen(app.prefs.handsfree) }
     private fun open() {
         if (panel != null) return; val field = ui.field(if (nl) "Vraag iets of geef een opdracht" else "Ask something or give a command").apply { isSingleLine = true; imeOptions = EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_EXTRACT_UI }

@@ -2,6 +2,7 @@ package nl.jarvis.app.ai
 
 import nl.jarvis.app.App
 import nl.jarvis.app.data.newId
+import nl.jarvis.app.device.By
 import nl.jarvis.app.logic.*
 import nl.jarvis.app.net.*
 import okhttp3.Call
@@ -100,7 +101,7 @@ class Brain(private val app: App) {
             r = if (kind == "phone") app.local.use(go) else try { go() } catch (e: ApiError) { if (tools != null && e.status == 400) { tools = null; go() } else throw e }
             if (r.calls.isEmpty() || round++ >= 7) break
             msgs.put(obj("role" to "assistant", "content" to r.text, "tool_calls" to JSONArray(r.calls.map { obj("id" to it.id, "type" to "function", "function" to obj("name" to it.name, "arguments" to it.args.toString().ifEmpty { "{}" })) }))); t.reset()
-            for (c in r.calls) { val a = try { JSONObject(c.args.toString().ifEmpty { "{}" }) } catch (e: Exception) { JSONObject() }; val title = app.tools.title(c.name); t.step(title, 0); var ok = true; val o = if (!seen.add(c.name + a)) "Deze actie is al uitgevoerd." else try { app.tools.run(c.name, a, nl.jarvis.app.device.By.AI).toString() } catch (e: Exception) { ok = false; "Fout: ${e.message}" }; t.step(title, if (ok) 1 else 2); steps.put(obj("name" to c.name, "title" to title, "ok" to ok, "output" to o.take(500))); msgs.put(obj("role" to "tool", "tool_call_id" to c.id, "content" to o.take(6000))) }
+            for (c in r.calls) { val a = try { JSONObject(c.args.toString().ifEmpty { "{}" }) } catch (e: Exception) { JSONObject() }; val title = app.tools.title(c.name); t.step(title, 0); var ok = true; val o = if (!seen.add(c.name + a)) "Deze actie is al uitgevoerd." else try { app.tools.run(c.name, a, By.AI).toString() } catch (e: Exception) { ok = false; "Fout: ${e.message}" }; t.step(title, if (ok) 1 else 2); steps.put(obj("name" to c.name, "title" to title, "ok" to ok, "output" to o.take(500))); msgs.put(obj("role" to "tool", "tool_call_id" to c.id, "content" to o.take(6000))) }
             if (stopped) throw ApiError(0, "Gestopt.", "stopped")
         }
         val meta = obj("providerName" to prov.name, "model" to (if (kind == "phone") Models.catalog.firstOrNull { it.id == model }?.name ?: model else r.via.ifEmpty { r.model }), "local" to (kind == "phone"), "ms" to System.currentTimeMillis() - at, "agent" to bot.id, "power" to if (kind == "phone") power.name else null); if (steps.length() > 0) meta.put("steps", steps); if (r.tps > 0) meta.put("tps", r.tps)

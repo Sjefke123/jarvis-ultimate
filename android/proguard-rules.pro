@@ -4,6 +4,8 @@
 -keep class nl.jarvis.app.App { <init>(); }
 -keep class nl.jarvis.app.ui.MainActivity { <init>(); }
 -keep class nl.jarvis.app.service.* { <init>(); }
+-keep class nl.jarvis.app.make.InstallResult { <init>(); }
+-keep class nl.jarvis.app.make.Shared { <init>(); }
 # Read and written by native code
 -keep class com.whl.quickjs.** { *; }
 -keep class nl.jarvis.app.skills.SandboxService { <init>(); }
