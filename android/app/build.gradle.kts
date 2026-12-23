@@ -4,7 +4,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
     namespace = "nl.jarvis.app"
     compileSdk = 35
-    defaultConfig { applicationId = "nl.jarvis.app"; minSdk = 28; targetSdk = 35; versionCode = 10001; versionName = "1.0.1" }
+    defaultConfig { applicationId = "nl.jarvis.app"; minSdk = 28; targetSdk = 35; versionCode = 10002; versionName = "1.0.2" }
     signingConfigs {
         System.getenv("ANDROID_KEYSTORE")?.takeIf { it.isNotEmpty() }?.let { f -> create("release") { storeFile = file(f); storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD"); keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: "jarvis"; keyPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") } }
     }

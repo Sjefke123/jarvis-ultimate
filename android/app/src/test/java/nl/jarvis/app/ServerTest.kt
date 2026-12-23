@@ -92,4 +92,78 @@ class ServerTest {
             p.destroy(); p.waitFor(); ProcessBuilder("pkill", "-P", Process::class.java.getMethod("pid").invoke(p).toString()).start().waitFor(); Ssh.drop("d"); p = start("ed25519"); val h = Ssh.probe("127.0.0.1", port); assertEquals(HostPrint("ssh-ed25519", print("ed25519")), h); assertEquals("terug", Ssh.exec(target("d", h = h), "echo terug").out.trim())
         } finally { for (i in listOf("d", "u1", "u2", "ked25519", "kecdsa", "krsa")) Ssh.drop(i); p.destroy(); p.waitFor(); d.deleteRecursively() }
     }
+
+    /** Finding apps, tunnels and coding tasks against a real OpenSSH server and real websites. The coding agent itself is a stand-in, so that no account is needed. */
+    @Test fun appsTunnelAndCode() {
+        val bin = File("/usr/sbin/sshd"); assumeTrue("geen sshd of geen root", bin.exists() && System.getProperty("user.name") == "root"); File("/run/sshd").mkdirs(); val d = Files.createTempDirectory("jarvis-apps").toFile(); val port = ServerSocket(0).use { it.localPort }
+        fun sh(c: String) { val p = ProcessBuilder("sh", "-c", c).directory(d).redirectErrorStream(true).start(); val o = p.inputStream.bufferedReader().readText(); assertEquals(o, 0, p.waitFor()) }
+        sh("ssh-keygen -q -t ed25519 -N '' -f host"); val (key, pub) = Ssh.newKey("t"); File(d, "auth").writeText(pub + "\n"); File(d, "cfg").writeText("Port $port\nListenAddress 127.0.0.1\nHostKey $d/host\nPidFile $d/pid\nAuthorizedKeysFile $d/auth\nPasswordAuthentication no\nPermitRootLogin yes\nStrictModes no\nUsePAM no\n")
+        val p = ProcessBuilder(bin.path, "-D", "-e", "-f", "$d/cfg").redirectErrorStream(true).redirectOutput(File(d, "log")).start()
+        val web = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0); web.createContext("/") { x -> val b = "<html><title>Grafana - Login</title><input type=password></html>".toByteArray(); x.responseHeaders.add("Content-Type", "text/html"); x.sendResponseHeaders(200, b.size.toLong()); x.responseBody.use { it.write(b) } }; web.start(); val wp = web.address.port
+        try {
+            for (i in 0..50) if (Web.reachable("127.0.0.1", port, 500)) break else Thread.sleep(100); val t = Target("apps", "127.0.0.1", port, "root", Ssh.probe("127.0.0.1", port), Login(privateKey = key)); val m = Machine("Test", t)
+            // The scan runs in full on this machine.
+            val inv = AppScan.parse(m.script(AppScan.SCRIPT, 90_000).out, port); assertNotNull(inv); assertTrue(inv!!.os.isNotEmpty()); assertTrue(inv.tools.any { it.name == "git" && it.version.isNotEmpty() }); assertTrue(inv.packages > 10); assertTrue(m.alive().second.contains(port)); println("Zoeken: ${inv.os}, ${inv.spots.size} poorten, ${inv.tools.size} programma's, docker '${inv.docker.take(40)}'")
+            // A website that only the server can reach, opened through SSH.
+            val local = Ssh.forward(t, "127.0.0.1", wp)
+            assertNotEquals(wp, local); val hit = Web.probe("127.0.0.1", local)
+            assertNotNull(hit)
+            assertEquals("Grafana - Login", hit!!.title)
+            assertTrue(hit.login)
+            assertEquals("Grafana", Known.title(AppScan.short(hit.title))?.name)
+            assertEquals(local, Ssh.forward(t, "127.0.0.1", wp)); Ssh.closeTunnels("apps")
+            val gone = System.nanoTime(); while (Web.reachable("127.0.0.1", local, 500)) { assertTrue("tunnel blijft open", System.nanoTime() - gone < 2_000_000_000); Thread.sleep(20) }; println("Tunnel dicht na ${(System.nanoTime() - gone) / 1_000_000} ms")
+            assertNull(Web.probe("127.0.0.1", port, 2000))
+            // A stand-in agent that changes a file, makes one, and answers like Claude Code.
+            File(d, "bin").mkdirs(); File(d, "bin/claude").apply { writeText("#!/bin/sh\nT=\$(cat); case \"\$T\" in *stuk*) echo oeps >&2; exit 7;; *lang*) sleep 31.7;; esac\necho \"\$T\" >> a.txt; echo nieuw > b.txt\necho '{\"is_error\":false,\"result\":\"gedaan\",\"session_id\":\"s\"}'\n"); setExecutable(true) }
+            fun run(s: String, input: String? = null) = Ssh.exec(t, "HOME=$d PATH=$d/bin:/usr/bin:/bin:/usr/local/bin sh -c ${CodeRun.q(s)}", 60_000, input)
+            fun code(id: String): String { for (i in 0..40) { val o = run(CodeRun.look(id)).out; val c = o.substringAfter("@code\n").substringBefore("@alive").trim(); if (c.isNotEmpty()) return o; Thread.sleep(200) }; throw AssertionError("niet klaar") }
+            fun go(id: String, dir: String, task: String): String { run("mkdir -p \"\$HOME/.jarvis/code/$id\" && cat > \"\$HOME/.jarvis/code/$id/task\"", task); val x = run(CodeRun.start(id, dir, Coder.CLAUDE, false, "")); return x.out + x.err }
+            for ((kind, dir) in listOf("git" to "$d/het project", "tar" to "$d/los")) { File(dir).mkdirs(); File(dir, "a.txt").writeText("eerst\n"); if (kind == "git") { sh("cd '$dir' && git init -q . && git add . && git -c user.name=t -c user.email=t@localhost -c commit.gpgsign=false commit -qm x"); File(dir, "a.txt").appendText("eigen werk\n") }; val was = File(dir, "a.txt").readText(); val id = "taak$kind"
+                val b = go(id, dir, "maak 'iets' \"moois\" \$(id)"); assertTrue(b, "BEGONNEN $kind" in b); val o = code(id); assertTrue(o, "@code\n0" in o); assertTrue(o, "gedaan" in o); assertTrue(o, "b.txt" in o && "a.txt" in o); assertEquals(was + "maak 'iets' \"moois\" \$(id)\n", File(dir, "a.txt").readText())
+                assertTrue(run(CodeRun.undo(id)).let { it.out + it.err }, "TERUG" in run(CodeRun.undo(id)).out); assertEquals(was, File(dir, "a.txt").readText()); assertTrue(File(dir, "b.txt").exists()) }
+            assertTrue("GEENMAP" in go("taakweg", "$d/bestaat niet", "x")); go("taakstuk", "$d/los", "stuk"); val bad = code("taakstuk"); assertTrue(bad, "@code\n7" in bad && "oeps" in bad)
+            go("taaklang", "$d/los", "lang"); assertTrue("@alive\nja" in run(CodeRun.look("taaklang")).out); run(CodeRun.stop("taaklang")); val st = run(CodeRun.look("taaklang")).out; assertTrue(st, "@code\ngestopt" in st && "@alive\nja" !in st); assertTrue("er loopt nog iets", run("pgrep -f '^sleep 31.7'").out.isBlank())
+            // The project's own tests: passing, failing and none at all.
+            File(d, "mk").mkdirs(); File(d, "mk/Makefile").writeText("test:\n\t@echo prima\n"); assertTrue(run(CodeRun.tests("$d/mk")).out.let { "prima" in it && "@code 0" in it }); File(d, "mk/Makefile").writeText("test:\n\t@exit 3\n"); assertTrue(run(CodeRun.tests("$d/mk")).out.let { "@code " in it && "@code 0" !in it }); assertTrue("@geen" in run(CodeRun.tests("$d/los")).out)
+        } finally { web.stop(0); Ssh.closeTunnels("apps"); Ssh.drop("apps"); p.destroy(); p.waitFor(); d.deleteRecursively() }
+    }
+    @Test fun scanText() {
+        val o = """@os
+Debian GNU/Linux 12
+srv
+@docker
+n8n|n8nio/n8n:latest|running|0.0.0.0:5678->5678/tcp, [::]:5678->5678/tcp|n8n|n8n
+db|postgres:16|running|5432/tcp|n8n|db
+oud|ghcr.io/x/y|exited|||
+prive|grafana/grafana|running|127.0.0.1:3000->3000/tcp|mon|grafana
+@ports
+LISTEN 0 128 0.0.0.0:22 0.0.0.0:* users:(("sshd",pid=1,fd=3))
+LISTEN 0 128 *:8096 *:* users:(("jellyfin",pid=9,fd=3))
+LISTEN 0 128 127.0.0.1:45123 0.0.0.0:* users:(("node",pid=8,fd=3))
+@units
+jellyfin.service
+@proxy
+#file /etc/nginx/sites-enabled/n8n
+server {
+listen 443 ssl;
+server_name n8n.voorbeeld.nl *.voorbeeld.nl;
+proxy_pass http://127.0.0.1:5678;
+@tools
+git|/usr/bin/git|git version 2.39.5
+@folders
+/srv/site/.git
+@packages
+512
+@ips
+192.168.1.5
+@end"""
+        val i = AppScan.parse(o)!!; assertEquals(setOf(5678, 3000, 8096), i.spots.map { it.port }.toSet()); assertTrue(i.spots.first { it.port == 3000 }.local); assertFalse(i.spots.first { it.port == 5678 }.local); assertEquals("n8n.voorbeeld.nl", AppScan.domain(i.sites, 5678)?.domain); assertEquals(listOf("oud"), i.stopped); assertEquals(listOf("/srv/site"), i.folders); assertEquals(512, i.packages); assertNull(AppScan.parse(o.removeSuffix("@end")))
+    }
+    @Test fun vault() {
+        val r = java.security.SecureRandom(); val salt = ByteArray(16).also(r::nextBytes); val iv = ByteArray(12).also(r::nextBytes); val k = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(javax.crypto.spec.PBEKeySpec("goed".toCharArray(), salt, 210_000, 256)).encoded; val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding"); c.init(1, javax.crypto.spec.SecretKeySpec(k, "AES"), javax.crypto.spec.GCMParameterSpec(128, iv)); val f = "SHUB1." + java.util.Base64.getEncoder().encodeToString(salt + iv + c.doFinal("{\"é\":1}".toByteArray()))
+        assertEquals("{\"é\":1}", DeckFile.open(f, "goed")); try { DeckFile.open(f, "fout"); fail() } catch (e: IllegalArgumentException) { assertEquals("wachtwoord", e.message) }
+        val l = List(300) { NewPassword.make() }; assertEquals(300, l.toSet().size); assertTrue(l.all { x -> x.length == 20 && x.any { it.isLowerCase() } && x.any { it.isUpperCase() } && x.any { it.isDigit() } && x.any { !it.isLetterOrDigit() } })
+        assertEquals("https://www.youtube.com", Sites.url("joutube")); assertEquals("https://github.com/login", Sites.url("mijn github account")); assertEquals("https://voorbeeld.nl", Sites.url("voorbeeld.nl")); assertNull(Sites.url("iets heel anders")); assertEquals("youtube.com", Sites.domain("https://www.youtube.com/watch?v=1")); assertEquals(Coder.CLAUDE, Coder.of("cloud code")); assertEquals(Coder.OPENCODE, Coder.of("open code"))
+    }
 }

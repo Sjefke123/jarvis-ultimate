@@ -4,7 +4,7 @@ De eigen code van JARVIS valt onder de [MIT-licentie](../LICENSE). De installati
 
 | Onderdeel | Waarvoor | Licentie |
 |---|---|---|
-| [llama.cpp](https://github.com/ggml-org/llama.cpp) | lokale AI op de telefoon | MIT |
+| [llama.cpp](https://github.com/ggml-org/llama.cpp) | lokale AI op de telefoon, op de processor en op de Adreno-GPU (OpenCL) | MIT |
 | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | “Hey JARVIS” en spraak | Apache 2.0 |
 | [Whisper base](https://github.com/openai/whisper) | spraakherkenning in de telefoon-app | MIT |
 | [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) van NVIDIA | betere spraakherkenning, wordt opgehaald | CC BY 4.0 |

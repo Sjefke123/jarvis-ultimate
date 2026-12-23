@@ -26,6 +26,7 @@ class Servers(private val app: App) {
     private fun login(id: String): Login { val o = JSONObject(app.secrets["server:$id"] ?: throw SshError("De aanmeldgegevens van deze server zijn niet meer leesbaar. Vul ze opnieuw in.", "secret")); fun v(k: String) = o.s(k).ifEmpty { null }
         return Login(v("password"), v("privateKey"), v("passphrase"), v("sudo")) }
     fun hasSudo(id: String) = try { login(id).sudo != null } catch (e: SshError) { false }
+    fun target(s: ServerInfo): Target { access.open(); return Target(s.id, s.host, s.port, s.user, s.pin, login(s.id)) }
     fun machine(s: ServerInfo): Machine { access.open(); return Machine(s.name, Target(s.id, s.host, s.port, s.user, s.pin, login(s.id)), s.os) }
     /** Turning it on only works after root was really reached. */
     fun full(id: String, on: Boolean): String { val s = list().first { it.id == id }; val r = if (on) machine(s).testRoot() else ""; synchronized(this) { store(list().map { if (it.id == id) it.with(on) else it }) }; access.forget(id); access.note(s.name, if (on) "Volledige toegang aangezet" else "Volledige toegang uitgezet", false, "gebruiker", 1); return r }
@@ -48,9 +49,9 @@ class Servers(private val app: App) {
         app.secrets["server:$sid"] = obj("password" to l.password, "privateKey" to l.privateKey, "passphrase" to l.passphrase, "sudo" to l.sudo).toString(); Ssh.drop(sid); seen.remove(sid)
         val r = ServerInfo(sid, label, host, port, user, pin, l.privateKey != null, os, computer, list().firstOrNull { it.id == sid }?.let { it.full && it.host == host && it.port == port && it.user == user && it.pin == pin } == true, admin); synchronized(this) { val all = list(); store(if (all.any { it.id == sid }) all.map { if (it.id == sid) r else it } else all + r) }; return r
     }
-    @Synchronized fun remove(id: String) { store(list().filter { it.id != id }); app.secrets["server:$id"] = null; seen.remove(id); app.io { Ssh.drop(id) } }
+    @Synchronized fun remove(id: String) { store(list().filter { it.id != id }); app.secrets["server:$id"] = null; seen.remove(id); app.io { Ssh.closeTunnels(id); Ssh.drop(id); app.finder.clean() } }
 
     /** Fetches the state now. A failure is remembered too, so the list shows it. */
-    fun refresh(s: ServerInfo): Seen { val r = try { Seen(machine(s).status(), "", System.currentTimeMillis()) } catch (e: SshError) { Seen(null, e.message!!, System.currentTimeMillis()) }; seen[s.id] = r; app.changed("servers.status"); return r }
+    fun refresh(s: ServerInfo): Seen { val r = try { Seen(machine(s).status(), "", System.currentTimeMillis()) } catch (e: SshError) { Seen(null, e.message!!, System.currentTimeMillis()) }; seen[s.id] = r; app.watch.keep(s.id, r); app.changed("servers.status"); return r }
     fun describe(q: String): String { val l = if (q.isBlank()) list().ifEmpty { listOf(find("")) } else listOf(find(q)); return l.joinToString("\n") { s -> val r = refresh(s); r.status?.let { StatusProbe.describe(s.name, it, app.nl) } ?: "${s.name}: ${r.error}" } }
 }

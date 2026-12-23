@@ -1,5 +1,6 @@
 package nl.jarvis.app.server
 
+import com.jcraft.jsch.ChannelDirectTCPIP
 import com.jcraft.jsch.ChannelExec
 import com.jcraft.jsch.ChannelSftp
 import com.jcraft.jsch.HostKey
@@ -12,6 +13,9 @@ import com.jcraft.jsch.SftpException
 import com.jcraft.jsch.UIKeyboardInteractive
 import com.jcraft.jsch.UserInfo
 import java.io.ByteArrayOutputStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
 import java.security.MessageDigest
 import java.util.Base64
 import java.util.concurrent.Executors
@@ -98,8 +102,32 @@ object Ssh {
         catch (e: Exception) { if (e is InterruptedException) Thread.currentThread().interrupt(); drop(t.id); throw friendly(e) }
         finally { ch?.disconnect(); synchronized(live) { l.users--; l.last = System.currentTimeMillis() }; timer.schedule({ sweep() }, IDLE + 1000, TimeUnit.MILLISECONDS) }
     }
+    // ---- tunnels -----------------------------------------------------------------------------------------------------------
+    /** A port on this phone that leads through SSH to a port on the server. Only programs on this phone can use it. */
+    class Tunnel(val id: String, val to: String, val port: Int, private val socket: ServerSocket) { val local get() = socket.localPort; @Volatile var last = System.currentTimeMillis(); @Volatile var busy = 0; val open get() = !socket.isClosed; fun close() { try { socket.close() } catch (_: Exception) {} } }
+    private val tunnels = ArrayList<Tunnel>(); private const val KEEP = 20 * 60_000L
+    /** Called when the number of tunnels changes, so the app can stay awake while there is one. */
+    @Volatile var onTunnels: (Int) -> Unit = {}
+    fun tunnels(): List<Tunnel> = synchronized(tunnels) { tunnels.filter { it.open } }
+    /** Returns the port on this phone. The same target keeps the same tunnel; without use it closes after twenty minutes. */
+    fun forward(t: Target, host: String, port: Int): Int {
+        val l = open(t); synchronized(live) { l.users--; l.last = System.currentTimeMillis() }
+        val x = synchronized(tunnels) { tunnels.firstOrNull { it.open && it.id == t.id && it.to == host && it.port == port }?.let { it.last = System.currentTimeMillis(); return it.local }; val s = ServerSocket(0, 32, InetAddress.getByName("127.0.0.1")); Tunnel(t.id, host, port, s).also { tunnels += it; Thread({ accept(t, it, s) }, "tunnel-$port").apply { isDaemon = true; start() } } }
+        onTunnels(tunnels().size); timer.schedule({ stale() }, KEEP + 1000, TimeUnit.MILLISECONDS); return x.local
+    }
+    private fun accept(t: Target, x: Tunnel, s: ServerSocket) { while (!s.isClosed) { val c = try { s.accept() } catch (_: Exception) { break }; Thread({ pipe(t, x, c) }, "tunnel").apply { isDaemon = true; start() } } }
+    private fun pipe(t: Target, x: Tunnel, c: Socket) {
+        var l: Live? = null; var ch: ChannelDirectTCPIP? = null; synchronized(x) { x.busy++ }
+        try { c.tcpNoDelay = true; val v = open(t); l = v; val d = v.s.openChannel("direct-tcpip") as ChannelDirectTCPIP; ch = d; d.setHost(x.to); d.setPort(x.port); d.setOrgIPAddress("127.0.0.1"); d.setOrgPort(c.port); d.setInputStream(c.getInputStream()); d.setOutputStream(c.getOutputStream()); d.connect(12_000)
+            val end = System.nanoTime() + 12_000_000_000; while (!d.isConnected && !d.isClosed && !c.isClosed && System.nanoTime() < end) Thread.sleep(10)
+            while (d.isConnected && !d.isClosed && !c.isClosed && x.open) { x.last = System.currentTimeMillis(); Thread.sleep(60) } }
+        catch (_: Exception) {} finally { ch?.disconnect(); try { c.close() } catch (_: Exception) {}; l?.let { v -> synchronized(live) { v.users--; v.last = System.currentTimeMillis() }; timer.schedule({ sweep() }, IDLE + 1000, TimeUnit.MILLISECONDS) }; synchronized(x) { x.busy--; x.last = System.currentTimeMillis() } }
+    }
+    private fun stale() { val now = System.currentTimeMillis(); val old = synchronized(tunnels) { tunnels.filter { !it.open || it.busy == 0 && now - it.last >= KEEP }.also { tunnels.removeAll(it.toSet()) } }; old.forEach { it.close() }; if (old.isNotEmpty()) onTunnels(tunnels().size); if (tunnels().isNotEmpty()) timer.schedule({ stale() }, 60_000, TimeUnit.MILLISECONDS) }
+    fun closeTunnels(id: String? = null) { val l = synchronized(tunnels) { tunnels.filter { id == null || it.id == id }.also { tunnels.removeAll(it.toSet()) } }; l.forEach { it.close() }; if (l.isNotEmpty()) onTunnels(tunnels().size) }
+
     /** Ends every connection at once, also when a command is running. */
-    fun dropAll() { off = true; val all = synchronized(live) { live.values.toList().also { live.clear() } }; all.forEach { it.s.disconnect() } }
+    fun dropAll() { off = true; closeTunnels(); val all = synchronized(live) { live.values.toList().also { live.clear() } }; all.forEach { it.s.disconnect() } }
     private class Limited : ByteArrayOutputStream() { @Synchronized override fun write(b: ByteArray, off: Int, len: Int) { if (count < MAX) super.write(b, off, minOf(len, MAX - count)) }; @Synchronized override fun write(b: Int) { if (count < MAX) super.write(b) }; override fun toString() = String(toByteArray()) }
     private fun sweep() { val old = synchronized(live) { live.filterValues { it.users == 0 && System.currentTimeMillis() - it.last >= IDLE }.also { m -> m.keys.forEach(live::remove) } }; old.values.forEach { it.s.disconnect() } }
     fun drop(id: String) { synchronized(live) { live.remove(id) }?.s?.disconnect() }

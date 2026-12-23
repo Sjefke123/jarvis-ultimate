@@ -18,6 +18,7 @@ import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice as TtsVoice
 import nl.jarvis.app.App
 import nl.jarvis.app.logic.Commands
+import nl.jarvis.app.logic.Script
 import nl.jarvis.app.logic.Turns
 import nl.jarvis.app.ai.Provider
 import nl.jarvis.app.ai.Turn
@@ -51,14 +52,14 @@ class Voice(private val app: App) : TextToSpeech.OnInitListener {
     }
     private fun warm(l: String = if (app.nl) "nl" else "en") { if (app.prefs.speak && ttsKnown && OwnVoice.available && (!ttsOk || mine)) own.warm(l) }
     /** The voice of JARVIS itself, unless the user chose one of the phone. */
-    private val mine get() = app.prefs.voice.isEmpty() || app.prefs.voice.startsWith(OwnVoice.PREFIX)
+    private val mine get() = app.offline || app.prefs.voice.isEmpty() || app.prefs.voice.startsWith(OwnVoice.PREFIX)
     private fun done(id: String) { app.main.post { if (id.startsWith("$round:")) { spoken++; check() } } }
     /** The phone has a voice of its own; without one JARVIS uses the voice that comes with the app. */
     val phoneSpeech get() = ttsOk || !ttsKnown; val hasSpeech get() = ttsOk || OwnVoice.available; val hasRecognizer get() = SpeechRecognizer.isRecognitionAvailable(app)
     val canListen get() = hasRecognizer || canRecord
-    private val canRecord get() = Ears.available || app.pc.online || app.prefs.provUrl.isNotEmpty()
+    private val canRecord get() = Ears.available || !app.offline && app.pc.online || !app.offline && app.prefs.provUrl.isNotEmpty()
     /** The phone's own recognition is used first, unless it recently turned out not to work or the user chose the built-in one. */
-    val phoneListens get() = hasRecognizer && when (app.prefs.ears) { "own" -> !canRecord; "phone" -> true; else -> !canRecord || !ears.best && System.currentTimeMillis() > app.prefs.earsSkip }
+    val phoneListens get() = hasRecognizer && !(app.offline && Ears.available) && when (app.prefs.ears) { "own" -> !canRecord; "phone" -> true; else -> !canRecord || !ears.best && (app.internet() || !Ears.available) && System.currentTimeMillis() > app.prefs.earsSkip }
     private fun skip() { if (app.prefs.ears == "auto") app.prefs.earsSkip = System.currentTimeMillis() + 7 * 86_400_000L }
     val granted get() = app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     fun voices(): List<TtsVoice> = try { tts?.voices?.filter { it.locale.language in setOf("nl", "en") && !it.features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) }?.sortedWith(compareBy({ it.locale.language != app.prefs.lang }, { it.isNetworkConnectionRequired }, { it.name })) ?: emptyList() } catch (e: Exception) { emptyList() }
@@ -106,7 +107,7 @@ class Voice(private val app: App) : TextToSpeech.OnInitListener {
     }
     private fun close() { app.main.removeCallbacks(stuck); rec?.let { try { it.destroy() } catch (_: Exception) {} }; rec = null; pcm?.stop = true; pcm = null; focus(false) }
     private fun record(open: Pair<AudioRecord, List<ShortArray>>? = null) {
-        if (Ears.available && (app.prefs.ears == "own" || !app.pc.online)) ears.warm(); focus(true); val quick = Ears.available && (open != null || ears.best || app.prefs.ears == "own" || !app.pc.online); var p: Recorder? = null; var guess: Pair<Int, java.util.concurrent.FutureTask<String>>? = null
+        if (Ears.available && (app.offline || app.prefs.ears == "own" || !app.pc.online)) ears.warm(); focus(true); val quick = Ears.available && (open != null || ears.best || app.offline || app.prefs.ears == "own" || !app.pc.online); var p: Recorder? = null; var guess: Pair<Int, java.util.concurrent.FutureTask<String>>? = null
         // In a short pause the recognition already starts. If nothing more is said the text is ready at once; a whole command is carried out right away.
         p = Recorder(app.nl, { v -> level = v; app.main.post { app.changed("level") } }, if (!quick) null else { w, n -> val f = java.util.concurrent.FutureTask { if (ears.speech(w)) Turns.heard(ears.hear(w, app.prefs.sttLang)) else "" }; guess = n to f; app.io { f.run(); val t = try { f.get() } catch (e: Exception) { "" }; if (t.isNotEmpty()) { if (open != null) { val c = Turns.called(t, !app.prefs.wakeShort); if (c == null) { app.main.post { if (pcm === p) { hands = false; close(); set(Talk.IDLE) } }; return@io }; if (c.isEmpty()) { p?.gate?.patient = true; buzz(45) } else { p?.gate?.patient = false; if (Commands.find(c) != null) p?.enough = n } } else if (Commands.find(t) != null) p?.enough = n; app.main.post { if (pcm === p && Turns.mine(t, p?.loud ?: 0.0, usual, again) && state == Talk.LISTENING) { heard = t; app.changed("voice") } } } } }, { if (!again && open == null) buzz(25) }, open); pcm = p; set(Talk.LISTENING)
         app.io { try { val wav = p.run(); if (pcm !== p) return@io; app.main.post { set(Talk.THINKING) }; val t = if (wav == null) "" else guess?.takeIf { it.first == p.voiced }?.let { try { it.second.get() } catch (e: Exception) { null } } ?: if (open == null) understand(wav) else /* what was said near the phone does not leave it before its name was really heard */ if (ears.speech(wav)) ears.hear(wav, app.prefs.sttLang) else ""; app.main.post { if (pcm === p) { close(); val s = if (open == null) Turns.heard(t) else { val c = Turns.called(t, !app.prefs.wakeShort); if (c == null) { hands = false; return@post set(Talk.IDLE) }; if (c.isEmpty()) return@post listen(hands); c }; if (Turns.mine(s, p.loud, usual, again)) { usual = if (usual <= 0 || !again) p.loud else usual * 0.7 + p.loud * 0.3; got(s) } else { heard = ""; got("") } } } } catch (e: Exception) { app.main.post { if (pcm === p) { close(); fail(e.message ?: if (app.nl) "Verstaan lukte niet." else "Speech recognition failed.") } } } }
@@ -115,10 +116,10 @@ class Voice(private val app: App) : TextToSpeech.OnInitListener {
     private fun understand(wav: ByteArray): String {
         if (!ears.speech(wav)) return ""
         val l = app.prefs.sttLang; val own = app.prefs.ears == "own" || ears.best; val ways = ArrayList<() -> String>()
-        if (app.pc.online && !own) ways.add { app.pc.transcribe(wav, l) }; if (Ears.available) ways.add { ears.hear(wav, l) }; if (app.pc.online && own) ways.add { app.pc.transcribe(wav, l) }
-        if (app.prefs.provUrl.isNotEmpty()) ways.add { Provider(app.prefs.provName, app.prefs.provUrl, app.secrets["provider"]).transcribe(wav, l) }
-        var bad: Throwable? = null; for (w in ways) try { return w() } catch (e: Throwable) { android.util.Log.e("JARVIS", "Verstaan", e); if (bad == null) bad = e }
-        throw ApiError(0, bad?.message ?: if (app.nl) "Verstaan lukte niet." else "Speech recognition failed.")
+        if (app.pc.online && !own && !app.offline) ways.add { app.pc.transcribe(wav, l) }; if (Ears.available) ways.add { ears.hear(wav, l) }; if (app.pc.online && own && !app.offline) ways.add { app.pc.transcribe(wav, l) }
+        if (app.prefs.provUrl.isNotEmpty() && !app.offline) ways.add { Provider(app.prefs.provName, app.prefs.provUrl, app.secrets["provider"]).transcribe(wav, l) }
+        var bad: Throwable? = null; for (w in ways) try { val t = w(); if (Script.foreign(t)) continue; return t } catch (e: Throwable) { android.util.Log.e("JARVIS", "Verstaan", e); if (bad == null) bad = e }
+        if (bad == null) return ""; throw ApiError(0, bad.message ?: if (app.nl) "Verstaan lukte niet." else "Speech recognition failed.")
     }
     /** Push-to-talk released: use what was said so far. */
     fun release() { rec?.stopListening(); pcm?.stop = true }

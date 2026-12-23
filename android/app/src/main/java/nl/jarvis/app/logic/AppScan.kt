@@ -25,11 +25,13 @@ object AppScan {
     /** Databases, mail and file sharing: no website, testing them only costs time. */
     val NOT_WEB = setOf(21, 22, 23, 25, 53, 110, 111, 139, 143, 389, 445, 465, 514, 587, 636, 873, 993, 995, 1433, 1521, 1883, 2049, 3260, 3306, 3389, 5432, 5672, 5900, 6379, 11211, 25565, 27017)
     private val SYSTEM = setOf("systemd", "systemd-resolve", "sshd", "rpcbind", "dhclient", "dhcpcd", "chronyd", "avahi-daemon", "cupsd", "master", "exim4", "containerd", "dockerd", "tailscaled", "named", "dnsmasq", "rpc.statd", "rpc.mountd", "smbd", "nmbd")
+    /** Listening ports; without ss and netstat straight from the kernel. */
+    const val PORTS = """if command -v ss >/dev/null 2>&1; then ss -tlnpH 2>/dev/null || ss -tlnH 2>/dev/null; elif command -v netstat >/dev/null 2>&1; then netstat -tlnp 2>/dev/null | tail -n +3; else cat /proc/net/tcp /proc/net/tcp6 2>/dev/null | while read -r n l r st x; do [ "${'$'}st" = 0A ] || continue; case "${'$'}{l%:*}" in 0100007F|00000000000000000000000001000000) a=127.0.0.1;; 00000000|00000000000000000000000000000000) a='*';; *) a=other;; esac; echo "LISTEN 0 0 ${'$'}a:${'$'}(printf %d "0x${'$'}{l##*:}") -"; done; fi | head -300"""
     const val SCRIPT = """export LC_ALL=C PATH="${'$'}PATH:${'$'}HOME/.local/bin:${'$'}HOME/bin:${'$'}HOME/.opencode/bin:${'$'}HOME/.npm-global/bin:${'$'}HOME/.cargo/bin:${'$'}HOME/.bun/bin:/usr/local/go/bin:/usr/local/bin:/snap/bin:/opt/homebrew/bin"
 for n in "${'$'}HOME"/.nvm/versions/node/*/bin; do [ -d "${'$'}n" ] && PATH="${'$'}PATH:${'$'}n"; done
 echo @os; . /etc/os-release 2>/dev/null; echo "${'$'}{PRETTY_NAME:-$(uname -sr)}"; uname -n
 echo @docker; if command -v docker >/dev/null 2>&1; then if docker ps -a --format '{{.Names}}|{{.Image}}|{{.State}}|{{.Ports}}|{{.Label "com.docker.compose.project"}}|{{.Label "com.docker.compose.service"}}' 2>/tmp/.jv${'$'}${'$'}; then :; else echo "!$(head -c 200 /tmp/.jv${'$'}${'$'} | tr '\n' ' ')"; fi; rm -f /tmp/.jv${'$'}${'$'}; else echo '!none'; fi
-echo @ports; (ss -tlnpH 2>/dev/null || ss -tlnH 2>/dev/null || netstat -tlnp 2>/dev/null | tail -n +3) | head -300
+echo @ports; $PORTS
 echo @units; systemctl list-units --type=service --state=running --no-legend --plain --no-pager 2>/dev/null | awk '{print ${'$'}1}' | head -200
 echo @proxy; for f in /etc/nginx/sites-enabled/* /etc/nginx/conf.d/*.conf; do [ -f "${'$'}f" ] && [ -r "${'$'}f" ] && { echo "#file ${'$'}f"; grep -E '^[[:space:]]*(server_name|listen|proxy_pass|server[[:space:]]*\{)' "${'$'}f" | head -80; }; done; for f in /etc/caddy/Caddyfile /etc/caddy/conf.d/*; do [ -f "${'$'}f" ] && [ -r "${'$'}f" ] && { echo "#caddy ${'$'}f"; grep -vE '^[[:space:]]*#' "${'$'}f" | grep -E '\{|reverse_proxy|^\}' | head -120; }; done
 docker ps --format '{{.Names}}|{{.Labels}}' 2>/dev/null | grep -oE '^[^|]+\||Host\(`[^`)]+`\)' | tr '\n' ' ' | sed 's/^/#traefik /' ; echo

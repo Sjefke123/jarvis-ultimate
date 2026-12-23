@@ -6,6 +6,7 @@ import nl.jarvis.app.ai.Turn
 import nl.jarvis.app.data.newId
 import nl.jarvis.app.logic.StatusProbe
 import nl.jarvis.app.net.*
+import nl.jarvis.app.server.Health
 import nl.jarvis.app.service.Notes
 import org.json.JSONArray
 import org.json.JSONObject
@@ -73,7 +74,7 @@ object Actions {
         override fun summary(app: App, args: JSONObject) = app.servers.list().firstOrNull { it.id == args.s("server") }?.name ?: if (app.nl) "Alle servers op deze telefoon" else "All servers on this phone"
         override fun run(r: Run): String {
             val nl = r.app.nl; val l = r.app.servers.list().filter { r.args.s("server").isEmpty() || it.id == r.args.s("server") }; if (l.isEmpty()) throw ApiError(404, if (nl) "Deze server staat niet meer op de telefoon." else "This server is no longer on the phone.")
-            val bad = ArrayList<String>(); val all = ArrayList<String>(); for (s in l) { val x = r.app.servers.refresh(s); val p = x.status?.let { StatusProbe.problems(it, nl) } ?: listOf(x.error); all += x.status?.let { StatusProbe.describe(s.name, it, nl) } ?: "${s.name}: ${x.error}"; if (p.isNotEmpty()) bad += "${s.name}: ${p.joinToString("; ")}" }
+            val bad = ArrayList<String>(); val all = ArrayList<String>(); for (s in l) { val x = r.app.servers.refresh(s); val p = x.status?.let { StatusProbe.problems(it, nl) } ?: listOf(x.error); all += x.status?.let { StatusProbe.describe(s.name, it, nl) } ?: "${s.name}: ${x.error}"; if (p.isNotEmpty()) bad += "${s.name}: ${p.joinToString("; ")}"; if (x.status != null && r.app.finder.list().any { it.server == s.id && !it.hidden }) try { r.app.finder.check(s.id).filter { it.server == s.id && !it.hidden && it.health in setOf(Health.DOWN, Health.OFF) }.takeIf { it.isNotEmpty() }?.let { d -> bad += "${s.name}: " + (if (nl) "werkt niet: " else "not working: ") + d.joinToString(", ") { it.name } } } catch (_: Exception) {} }
             val now = bad.joinToString("\n"); val key = now.replace(Regex("[\\d.,]+"), "#"); val old = r.state; r.state = key; val tap = Notes.open(r.app, "servers"); val n = r.rule.id.hashCode()
             if (bad.isNotEmpty()) { if (key != old || r.args.optBoolean("always")) Notes.show(r.app, if (nl) "Serverprobleem" else "Server problem", now, Notes.ALERT, tap, n) } else if (old.isNotEmpty()) Notes.show(r.app, if (nl) "Servers weer in orde" else "Servers are fine again", all.joinToString("\n"), Notes.INFO, tap, n) else if (r.args.optBoolean("always")) Notes.show(r.app, if (nl) "Servers in orde" else "Servers are fine", all.joinToString("\n"), Notes.INFO, tap, n)
             return all.joinToString("\n")

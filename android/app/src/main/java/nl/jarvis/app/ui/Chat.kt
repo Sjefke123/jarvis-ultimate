@@ -121,7 +121,7 @@ class HistoryScreen(m: MainActivity, private val pick: (String) -> Unit) : Scree
 
 /** Full-screen conversation by voice. */
 class VoiceView(private val m: MainActivity) : FrameLayout(m) {
-    private val ui = m.ui; private val v = m.app.voice; private val nl = m.app.nl; private val orb = Orb(m); private val head = ui.text("", 20, C.TEXT, true).apply { gravity = Gravity.CENTER }; private val said = ui.text("", 17, C.MUTED).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.3f) }; private val answer = ui.text("", 18).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.35f) }; private val sc = ScrollView(m); private val mid = LinearLayout(m); private val hands = LinearLayout(m)
+    private val ui = m.ui; private val v = m.app.voice; private val nl get() = m.app.nl; private val orb = Orb(m); private val head = ui.text("", 20, C.TEXT, true).apply { gravity = Gravity.CENTER }; private val said = ui.text("", 17, C.MUTED).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.3f) }; private val answer = ui.text("", 18).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.35f) }; private val sc = ScrollView(m); private val mid = LinearLayout(m); private val hands = LinearLayout(m)
     init {
         setBackgroundColor(0xFF000000.toInt()); isClickable = true; setPadding(ui.dp(22), ui.dp(48), ui.dp(22), ui.dp(34)); sc.isVerticalScrollBarEnabled = false; sc.addView(ui.col(said, answer, gap = 16)); mid.gravity = Gravity.CENTER
         addView(LinearLayout(m).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; addView(orb, LinearLayout.LayoutParams(ui.dp(250), ui.dp(250))); addView(head); addView(sc, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply { topMargin = ui.dp(16); bottomMargin = ui.dp(16) }); addView(mid) }, LayoutParams(MATCH_PARENT, MATCH_PARENT)); orb.contentDescription = "JARVIS"; accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE; update()
@@ -130,7 +130,7 @@ class VoiceView(private val m: MainActivity) : FrameLayout(m) {
     fun update() {
         orb.mode = v.state; orb.level = v.level; head.text = if (v.problem.isNotEmpty()) (if (nl) "Dat lukte niet" else "That didn't work") else when (v.state) { Talk.LISTENING -> if (nl) "Ik luister" else "I'm listening"; Talk.THINKING -> if (nl) "Even denken" else "Thinking"; Talk.SPEAKING -> "JARVIS"; else -> "" }
         said.text = v.problem.ifEmpty { v.heard }; answer.text = if (v.state == Talk.LISTENING) "" else v.answer.split('\n').joinToString("\n") { SentenceSplitter.speakable(it) }.trim(); if (v.state == Talk.SPEAKING || v.state == Talk.THINKING) sc.post { sc.fullScroll(FOCUS_DOWN) }
-        val key = "${v.state}${v.problem.isEmpty()}"; if (mid.tag == key) return; mid.tag = key; mid.removeAllViews()
+        val key = "${v.state}${v.problem.isEmpty()}$nl"; if (mid.tag == key) return; mid.tag = key; mid.removeAllViews()
         fun add(x: View) = mid.addView(x, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { setMargins(ui.dp(5), 0, ui.dp(5), 0) })
         if (v.problem.isNotEmpty()) add(ui.button(if (nl) "Opnieuw" else "Try again", icon = R.drawable.ic_mic) { m.talk() }) else if (v.state == Talk.LISTENING) add(ui.button(if (nl) "Klaar" else "Done", icon = R.drawable.ic_check) { v.release() }) else add(ui.button(if (nl) "Onderbreken" else "Interrupt", icon = R.drawable.ic_mic) { m.app.brain.stop(); m.talk() }); add(ui.button(if (nl) "Sluiten" else "Close", false, icon = R.drawable.ic_x) { m.closeVoice() })
     }

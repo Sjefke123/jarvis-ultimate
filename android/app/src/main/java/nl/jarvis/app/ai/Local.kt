@@ -67,17 +67,37 @@ class Local(private val app: App) {
         app.contentResolver.openInputStream(uri)!!.use { s -> val head = ByteArray(4); if (s.read(head) != 4 || String(head) != "GGUF") throw ApiError(0, "Dit is geen GGUF-model."); part.outputStream().use { o -> o.write(head); s.copyTo(o, 1 shl 18) } }
         part.renameTo(file(id)); app.changed("models"); return installed().first { it.id == id }
     }
+    // ---- graphics chip --------------------------------------------------------------------------------------------
+    private val gbin = File(app.applicationInfo.nativeLibraryDir, "libglama-server-bin.so")
+    /** The engine for the graphics chip is made for Snapdragon phones (Adreno). Others compute on the processor. */
+    val gpu: Boolean by lazy { gbin.canExecute() && listOf("/vendor/lib64/libOpenCL.so", "/system/vendor/lib64/libOpenCL.so").any { File(it).exists() } && (File("/dev/kgsl-3d0").exists() || android.os.Build.HARDWARE.equals("qcom", true) || android.os.Build.VERSION.SDK_INT >= 31 && android.os.Build.SOC_MANUFACTURER.let { it.equals("QTI", true) || it.equals("Qualcomm", true) }) }
+    @Volatile private var force: Boolean? = null; @Volatile var onGpu = false; private set; @Volatile var measuring = false; private set
+    private fun wantsGpu(id: String) = force ?: (gpu && app.prefs.engineOf(id).let { e -> e != "broken" && when (app.prefs.engine) { "gpu" -> true; "cpu" -> false; else -> e == "gpu" } })
+    /** The graphics chip gave up while answering: from now on this model uses the processor. */
+    @Synchronized fun fellBack(): Boolean { if (!onGpu || proc?.isAlive == true) return false; app.prefs.setEngine(running, "broken"); stop(); return true }
+    /** Finds out once, by itself, whether the graphics chip or the processor is faster. */
+    fun tune() { if (measuring || busy > 0 || !available || !gpu || app.prefs.engine != "auto" || power() != Power.FULL || app.voice.state != nl.jarvis.app.voice.Talk.IDLE || app.brain.active) return; val m = pick(PhoneBot.MAIN) ?: return; if (app.prefs.engineOf(m.id).isEmpty()) try { benchmark(m) } catch (e: Exception) { android.util.Log.w("JARVIS", "meten: ${e.message}") } }
+    /** The chosen model, or a smaller one when there is too little free memory right now. */
+    fun ready(bot: PhoneBot, l: Limits): Pair<PhoneModel, Provider>? {
+        val first = pick(bot) ?: return null; var bad: ApiError? = null
+        for (m in listOf(first) + installed().filter { it.mb < first.mb }.sortedByDescending { it.quality }) try { return m to provider(m, l) } catch (e: ApiError) { bad = bad ?: e; if (e.code != "memory") throw e }
+        throw bad!!
+    }
     fun remove(id: String) { if (running == id) stop(); file(id).delete(); File(dir, "$id.part").delete(); downloads.remove(id); app.changed("models") }
 
     // ---- engine -----------------------------------------------------------------------------------------------------
     /** Starts the model when needed and returns a provider that talks to it. */
     @Synchronized fun provider(m: PhoneModel, l: Limits): Provider {
-        if (running == m.id && proc?.isAlive == true && usedCtx >= minOf(l.ctx, 2048) && usedThreads == l.threads) return make()
+        val g = wantsGpu(m.id); if (running == m.id && proc?.isAlive == true && usedCtx >= minOf(l.ctx, 2048) && usedThreads == l.threads && onGpu == g) return make()
+        if (g) try { return start(m, l, true) } catch (e: ApiError) { if (e.code == "memory") throw e; app.prefs.setEngine(m.id, "broken"); if (force == true) throw e }
+        return start(m, l, false)
+    }
+    private fun start(m: PhoneModel, l: Limits, g: Boolean): Provider {
         stop(); if (!available) throw ApiError(0, "Lokale AI werkt niet op dit type processor (${android.os.Build.SUPPORTED_ABIS.first()}).")
-        val info = ActivityManager.MemoryInfo().also { (app.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it) }; if (info.availMem / 1048576 < m.mb * 0.7) throw ApiError(0, "Er is nu te weinig werkgeheugen vrij voor ${m.name}. Sluit een paar apps of kies een kleiner model.")
-        port = ServerSocket(0).use { it.localPort }; key = newKey(); usedCtx = l.ctx; usedThreads = l.threads; log.clear()
-        val p = ProcessBuilder(bin.path, "-m", file(m.id).path, "--host", "127.0.0.1", "--port", "$port", "-c", "${l.ctx}", "-t", "${l.threads}", "--parallel", "1", "--jinja", "--no-ui", "--offline", "--cache-reuse", "256").directory(app.filesDir).redirectErrorStream(true)
-        p.environment()["LD_LIBRARY_PATH"] = app.applicationInfo.nativeLibraryDir; p.environment()["LLAMA_API_KEY"] = key; p.environment()["HOME"] = app.filesDir.path; p.environment()["TMPDIR"] = app.cacheDir.path
+        val info = ActivityManager.MemoryInfo().also { (app.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it) }; if (info.availMem / 1048576 < m.mb * 0.7) throw ApiError(0, "Er is nu te weinig werkgeheugen vrij voor ${m.name}. Sluit een paar apps of kies een kleiner model.", "memory")
+        port = ServerSocket(0).use { it.localPort }; key = newKey(); usedCtx = l.ctx; usedThreads = l.threads; onGpu = g; log.clear()
+        val p = ProcessBuilder(*(if (g) arrayOf(gbin.path, "-ngl", "99", "--device", "GPUOpenCL") else arrayOf(bin.path)), "-m", file(m.id).path, "--host", "127.0.0.1", "--port", "$port", "-c", "${l.ctx}", "-t", "${l.threads}", "--parallel", "1", "--jinja", "--no-ui", "--offline", "--cache-ram", "256", "--swa-full").directory(app.filesDir).redirectErrorStream(true)
+        p.environment()["LD_LIBRARY_PATH"] = app.applicationInfo.nativeLibraryDir + if (g) ":/vendor/lib64:/system/vendor/lib64" else ""; p.environment()["LLAMA_API_KEY"] = key; p.environment()["HOME"] = app.filesDir.path; p.environment()["TMPDIR"] = app.cacheDir.path
         val pr = p.start(); proc = pr; running = m.id; Thread { try { pr.inputStream.bufferedReader().forEachLine { synchronized(log) { log.addLast(it); while (log.size > 60) log.removeFirst() } } } catch (_: Exception) {} }.apply { isDaemon = true }.start(); app.changed("models")
         val end = System.currentTimeMillis() + 180_000
         while (System.currentTimeMillis() < end) {
@@ -95,10 +115,16 @@ class Local(private val app: App) {
     @Synchronized fun stop() { proc?.destroy(); proc = null; if (running.isNotEmpty()) { running = ""; app.changed("models") } }
     fun <T> use(f: () -> T): T { busy++; try { return f() } finally { busy--; lastUse = System.currentTimeMillis() } }
 
-    /** Measures real speed on this phone; the list is ordered by it afterwards. */
+    /** Measures real speed on this phone; the list is ordered by it afterwards. With a graphics chip both are tried and the fastest stays. */
     fun benchmark(m: PhoneModel): Double = use {
-        val l = BatteryPolicy.limits(Power.FULL, cores, ramMb).copy(ctx = 2048); val r = provider(m, l).chat(m.id, JSONArray().put(obj("role" to "user", "content" to "Schrijf een kort verhaal over een vuurtoren.")), null, 96, 0.3, NO_THINK) {}
-        val tps = if (r.tps > 0) r.tps else throw ApiError(0, "Meten mislukt."); app.prefs.setBench(m.id, Math.round(tps * 10) / 10.0); app.changed("models"); tps
+        measuring = true; app.changed("models"); try {
+            val text = "Een vuurtoren staat aan de kust en wijst schepen de weg. De wachter klimt elke avond naar boven, kijkt over het water en steekt de lamp aan. ".repeat(10)
+            fun run(g: Boolean): Reply { force = g; val l = BatteryPolicy.limits(Power.FULL, cores, ramMb).copy(ctx = 2048); return provider(m, l).chat(m.id, JSONArray().put(obj("role" to "user", "content" to "$text\nSchrijf hier een kort verhaal over.")), null, 64, 0.3, NO_THINK) {} }
+            // A normal answer: a few hundred words are read, about sixty are written.
+            fun seconds(r: Reply) = 300 / r.read.coerceAtLeast(0.1) + 60 / r.tps.coerceAtLeast(0.1)
+            val c = run(false); var best = c; if (gpu && app.prefs.engine != "cpu") { val g = try { run(true) } catch (e: ApiError) { null }; if (g != null && g.tps > 0) { val win = seconds(g) < seconds(c); app.prefs.setEngine(m.id, if (win) "gpu" else "cpu"); if (win || app.prefs.engine == "gpu") best = g } else app.prefs.setEngine(m.id, "broken") }
+            if (best.tps <= 0) throw ApiError(0, if (app.nl) "Meten mislukt." else "Measuring failed."); app.prefs.setBench(m.id, Math.round(best.tps * 10) / 10.0); best.tps
+        } finally { force = null; measuring = false; app.changed("models") }
     }
-    companion object { val NO_THINK: JSONObject = obj("chat_template_kwargs" to obj("enable_thinking" to false)) }
+    companion object { val NO_THINK: JSONObject = obj("chat_template_kwargs" to obj("enable_thinking" to false), "repeat_penalty" to 1.05, "top_p" to 0.9) }
 }

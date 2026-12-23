@@ -50,6 +50,12 @@ class Access(private val app: App) {
     }
     fun run(s: ServerInfo, cmd: String, root: Boolean, sure: Boolean, ms: Long = 120_000): String = use(s, cmd, judge(s, cmd), root, sure) { it.run(cmd, root, ms) }
     fun restart(s: ServerInfo, name: String, container: Boolean, sure: Boolean): String { open(); return try { val m = app.servers.machine(s); (if (container) m.restartContainer(name) else m.restart(name)).also { note(s.name, "herstart $name", false, if (sure) "gebruiker" else "JARVIS", 1) } } catch (e: Exception) { note(s.name, "herstart $name", false, if (sure) "gebruiker" else "JARVIS", 0); throw e } }
+    /** Starting and stopping of one service or container; [detail] says what, where, the result and whether a backup is needed. */
+    fun service(s: ServerInfo, what: String, detail: String, sure: Boolean, f: (Machine) -> String): String {
+        open(); val by = if (sure) "gebruiker" else "JARVIS"
+        if (!sure && !app.grants.on("computers") && !Asks.ask(app, if (app.nl) "Uitvoeren op ${s.name}" else "Run on ${s.name}", detail, false)) { note(s.name, what, false, by, 2); throw SshError(if (app.nl) "De gebruiker gaf geen toestemming; er is niets uitgevoerd." else "The user did not give permission; nothing was done.", "denied") }
+        return try { f(app.servers.machine(s)).also { note(s.name, what, false, by, 1) } } catch (e: Exception) { note(s.name, what, false, by, 0); throw e }
+    }
     fun power(s: ServerInfo, restart: Boolean, sure: Boolean): String { val c = HostCommands.power(s.os, restart); if (!s.full) throw SshError(if (app.nl) "Zet eerst volledige toegang aan voor ${s.name}." else "Turn on full access for ${s.name} first.", "root")
         // The connection usually breaks off while the computer goes down.
         return use(s, c, Decision(Need.ALWAYS, if (restart) "start de computer opnieuw op" else "sluit de computer af"), HostCommands.root(s.os, "power"), sure) { m -> try { val o = m.run(c, HostCommands.root(s.os, "power"), 20_000); if (o.startsWith("Mislukt")) throw SshError(o) } catch (e: SshError) { if (e.code !in setOf("lost", "timeout") && "session is down" !in e.message!!) throw e }; Ssh.drop(s.id); if (app.nl) "${s.name} ${if (restart) "start opnieuw op" else "sluit af"}." else "${s.name} is ${if (restart) "restarting" else "shutting down"}." } }

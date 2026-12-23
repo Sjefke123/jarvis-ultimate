@@ -4,6 +4,7 @@ import android.net.ConnectivityManager
 import com.k2fsa.sherpa.onnx.*
 import nl.jarvis.app.App
 import nl.jarvis.app.ai.Download
+import nl.jarvis.app.logic.Script
 import nl.jarvis.app.logic.Tar
 import nl.jarvis.app.logic.Tongue
 import nl.jarvis.app.net.ApiError
@@ -23,6 +24,7 @@ class Ears(private val app: App, private val habit: () -> String) {
         val available get() = Wake.available
         const val MB = 466; private const val SIZE = 488_251_891L; private const val SHA = "a2bc508667e1016024d4a335627c1f3d866a0b9e70a2279fed299b18e756e3d1"
         private const val URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2"
+        private const val JOINER = "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98"; private const val TABLE = 8859; private const val VERSION = "4"
         private val FILES = setOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt")
     }
     private val dir = File(app.filesDir, "ears"); private val home = File(dir, "parakeet"); private val part = File(dir, "parakeet.part")
@@ -35,9 +37,15 @@ class Ears(private val app: App, private val habit: () -> String) {
     private fun threads() = if (Runtime.getRuntime().availableProcessors() >= 6) 4 else 2
     private fun small(l: String) = OfflineRecognizerConfig(featConfig = FeatureConfig(16000, 80, 0f), modelConfig = OfflineModelConfig(whisper = OfflineWhisperModelConfig(encoder = "stt/encoder.model", decoder = "stt/decoder.model", language = l, task = "transcribe"), tokens = "stt/tokens.txt", numThreads = threads()))
     private fun big() = OfflineRecognizerConfig(featConfig = FeatureConfig(16000, 80, 0f), modelConfig = OfflineModelConfig(transducer = OfflineTransducerModelConfig("$home/encoder.int8.onnx", "$home/decoder.int8.onnx", "$home/joiner.int8.onnx"), tokens = "$home/tokens.txt", numThreads = threads(), modelType = "nemo_transducer"))
+    /** Leaves only the letters of Dutch and English. Also for a model that was fetched by an earlier version. */
+    private fun close() {
+        val ok = File(home, "ok"); if (!ok.exists() || ok.readText() == VERSION) return
+        val f = File(home, "joiner.int8.onnx"); val b = f.readBytes(); val sum = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+        if (sum == JOINER) { Script.close(b, TABLE, File(home, "tokens.txt").readText()); val n = File(home, "joiner.new"); n.writeBytes(b); if (!n.renameTo(f)) return }; ok.writeText(VERSION)
+    }
     private fun engine(l: String): OfflineRecognizer {
         val k = if (best) "big" else "small"; engine?.let { if (kind == k) { if (k == "small" && lang != l) { it.setConfig(small(l)); lang = l }; return it }; engine = null; it.release() }
-        return (if (k == "big") OfflineRecognizer(null, big()) else OfflineRecognizer(app.assets, small(l))).also { engine = it; kind = k; lang = l }
+        if (k == "big") close(); return (if (k == "big") OfflineRecognizer(null, big()) else OfflineRecognizer(app.assets, small(l))).also { engine = it; kind = k; lang = l }
     }
     @Synchronized private fun drop() { engine?.release(); engine = null }
     /** The model takes a lot of memory, so it is let go after a while without a question. */
@@ -51,7 +59,7 @@ class Ears(private val app: App, private val habit: () -> String) {
         try {
             val s = FloatArray((wav.size - 44) / 2) { i -> ((wav[44 + 2 * i].toInt() and 255) or (wav[45 + 2 * i].toInt() shl 8)) / 32768f }
             fun run(l: String): OfflineRecognizerResult { val e = engine(l); val st = e.createStream(); try { st.acceptWaveform(s, 16000); e.decode(st); return e.getResult(st) } finally { st.release() } }
-            if (best) return try { run("").text } catch (e: Throwable) { File(home, "ok").delete(); throw e }
+            if (best) return try { run("").text.let { if (Script.foreign(it)) "" else it } } catch (e: Throwable) { File(home, "ok").delete(); throw e }
             // Short sentences are too little for the small model to tell which of a hundred languages it hears.
             if (want != "auto") return run(want).text; if (s.size < 16000 * 6) return run(habit()).text
             val r = run(""); val again = Tongue.again(r.lang, app.prefs.lang); return if (again == null) r.text else run(again).text
@@ -88,7 +96,7 @@ class Ears(private val app: App, private val habit: () -> String) {
                 if (md.digest().joinToString("") { "%02x".format(it) } != SHA) { part.delete(); throw ApiError(0, if (nl) "Het controlegetal klopt niet. De download is verwijderd." else "The checksum is wrong. The download was removed.") }
                 home.deleteRecursively(); home.mkdirs(); val got = HashSet<String>()
                 BZip2InputStream(part.inputStream().buffered(1 shl 18), false).buffered(1 shl 18).use { s -> Tar.each(s) { n, _ -> if (d.stop) throw ApiError(0, "Gestopt."); if (n in FILES && got.add(n)) File(home, n).outputStream().buffered(1 shl 18) else null } }
-                if (got != FILES) throw ApiError(0, if (nl) "Het pakket is niet compleet." else "The package is not complete."); File(home, "ok").writeText("3"); part.delete(); load = null; app.prefs.earsSkip = 0
+                if (got != FILES) throw ApiError(0, if (nl) "Het pakket is niet compleet." else "The package is not complete."); File(home, "ok").writeText("3"); close(); part.delete(); load = null; app.prefs.earsSkip = 0
                 app.toast(if (nl) "JARVIS verstaat je nu veel beter" else "JARVIS now understands you much better"); if (app.visible) warm()
             } catch (e: Exception) { if (!File(home, "ok").exists()) home.deleteRecursively(); d.error = if (e is ApiError) e.message!! else Http.fail(e, "GitHub").message!!; if (d.stop) { part.delete(); load = null } } finally { app.keepAlive("ears", false); app.changed("ears") }
         }

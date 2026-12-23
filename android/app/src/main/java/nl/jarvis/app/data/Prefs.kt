@@ -31,7 +31,7 @@ class Prefs(c: Context) {
     var bubble by P(false); var bubbleX by P(0.8f); var bubbleY by P(0.35f)
     var lock by P(false); var lockMinutes by P(1)
     // on-device model
-    var battFull by P(60); var battBalanced by P(30); var battSaver by P(15); var battCharging by P(true); var battIgnore by P(false); var localOn by P(true)
+    var battFull by P(60); var battBalanced by P(30); var battSaver by P(15); var battCharging by P(true); var battIgnore by P(false); var localOn by P(true); /* what the model computes on: auto, cpu or gpu */ var engine by P("auto"); private var engines by P("{}")
     var syncAt by P(0L); var autoLearn by P(true)
     private var bots by P("{}"); private var benches by P("{}")
 
@@ -40,5 +40,8 @@ class Prefs(c: Context) {
     fun setBot(id: String, p: Prefer, model: String) { bots = JSONObject(bots).put(id, JSONObject().put("prefer", p.key).put("model", model)).toString() }
     val bench: Map<String, Double> get() { val o = JSONObject(benches); return o.keys().asSequence().associateWith { o.getDouble(it) } }
     fun setBench(id: String, tps: Double) { benches = JSONObject(benches).put(id, tps).toString() }
+    /** What turned out best for a model: gpu, cpu, or broken when the graphics chip cannot run it. */
+    fun engineOf(id: String): String = JSONObject(engines).optString(id)
+    fun setEngine(id: String, v: String) { engines = JSONObject(engines).put(id, v).toString() }
     val paired get() = pcUrl.isNotEmpty()
 }

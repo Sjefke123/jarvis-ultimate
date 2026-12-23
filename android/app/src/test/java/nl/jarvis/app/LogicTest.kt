@@ -166,4 +166,37 @@ class LogicTest {
         assertEquals(null, Tongue.again("nl", "en")); assertEquals(null, Tongue.again("<|en|>", "nl")); assertEquals("nl", Tongue.again("af", "en")); assertEquals("en", Tongue.again("ja", "en"))
         assertEquals("", Turns.heard(" Ondertitels ingediend door de Amara.org gemeenschap")); assertEquals("", Turns.heard("[Muziek]")); assertEquals("zet muziek aan", Turns.heard("zet muziek aan"))
     }
+    @Test fun onlyDutchAndEnglish() {
+        assertTrue(Script.foreign("Джа эй Джарферс, воду я.")); assertTrue(Script.foreign("καλημέρα")); assertTrue(Script.foreign("你好")); for (t in listOf("Hé, café één € 5,00 – “ja” 🙂", "Hoe laat is het?", "naïef, coördinatie", "")) assertFalse(t, Script.foreign(t))
+        assertTrue(Script.allowed("vertaal hallo in het Russisch")); assertFalse(Script.allowed("hoe laat is het"))
+        // One number per piece, starting after four other bytes.
+        val b = ByteArray(4 + 4 * 5); assertEquals(2, Script.close(b, 4, "▁de 0\nЯ 1\né 2\nł 3\n<blk> 4")); val f = java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.LITTLE_ENDIAN); assertEquals(listOf(0f, -1000f, 0f, -1000f, 0f), (0..4).map { f.getFloat(4 + 4 * it) })
+    }
+    @Test fun oldTalkIsForgotten() {
+        val m = 60_000L; val l = listOf(Turns.Said("user", "oud", at = 0), Turns.Said("assistant", "OUD", at = m), Turns.Said("user", "Джа эй", at = 60 * m), Turns.Said("assistant", "Привет", at = 61 * m), Turns.Said("user", "nieuw", at = 62 * m), Turns.Said("assistant", "NIEUW", at = 63 * m))
+        fun show(now: Long) = Turns.pairs(Turns.recent(l, now, 10 * m), 4).joinToString("|") { it.text }
+        assertEquals("nieuw|NIEUW", show(65 * m)); assertEquals("", show(90 * m))
+    }
+    @Test fun nothingIsMadeUp() {
+        for (q in listOf("Wie won gisteren de wedstrijd van Ajax?", "wat is het weer morgen", "Wat is het laatste nieuws?", "wie heeft gisteren de wedstrijd gewonnen", "hoe warm wordt het")) assertTrue(q, Honest.live(q)); for (q in listOf("Wat eet een egel?", "ben ik er weer", "doe het weer", "hoe laat is het", "wat is de hoofdstad van Frankrijk")) assertFalse(q, Honest.live(q))
+        for (s in listOf("Ik heb al een alarm gepland voor morgen om 08:00 uur.", "Ik heb een alarm gezet voor morgen om 07:00 uur.", "Ik zet een alarm in voor morgenochtend.", "Het alarm is ingesteld.", "I have set an alarm for you.")) assertTrue(s, Honest.claims(s))
+        for (s in listOf("Ik kan geen alarm zetten.", "Voor welke tijd wilt u het alarm instellen?", "Alexander Graham Bell heeft de telefoon uitgevonden.", "Ik heb het niet gedaan.", "Ik heb je begrepen.")) assertFalse(s, Honest.claims(s))
+        fun run(foreign: Boolean, acted: Boolean, vararg d: String): String { val o = StringBuilder(); val g = Guard(foreign, true, true, { acted }) { o.append(it) }; d.forEach(g::push); g.end(); assertEquals(o.toString().trim(), g.text); return g.text }
+        assertEquals("Goed. Het is 5 graden.", run(false, false, "Go", "ed. Het is", " 5 graden.")); assertEquals("Het alarm is gezet.", run(false, true, "Het alarm is gezet."))
+        assertEquals("Dat is nog niet gedaan. Zeg het nog eens, met alles erbij.", run(false, false, "Ik heb een alarm gezet. ", "Het alarm is ingesteld.")); assertEquals("Dit is een zin die blijft hangen.", run(false, false, "Dit is een zin die blijft hangen. Dit is een zin die blijft hangen. "))
+        try { run(false, false, "При"); fail() } catch (_: Guard.Wrong) {}; assertEquals("Привет", run(true, false, "Привет"))
+    }
+    @Test fun speedAndOfflineByVoice() {
+        fun c(t: String) = Commands.find(t)?.let { (it as? PhoneCommand.Tool)?.args?.toString() }
+        assertEquals("{what=jarvis_offline, value=aan}", c("Jarvis, werk offline")); assertEquals("{what=jarvis_offline, value=aan}", c("doe alles offline")); assertEquals("{what=jarvis_offline, value=uit}", c("ga weer online"))
+        assertEquals("{what=jarvis_engine, value=gpu}", c("gebruik gpu in plaats van cpu")); assertEquals("{what=jarvis_pace, value=snel}", c("wees sneller")); assertEquals("{what=jarvis_pace, value=slim}", c("wees slimmer"))
+    }
+    @Test fun computersByVoice() {
+        fun c(t: String) = Commands.find(t) as? PhoneCommand.Tool
+        val x = c("Jarvis, laat Claude Code op Thuis in project Webshop de titel groter maken en zet er Welkom in")!!; assertEquals("computer_code_start", x.name); assertEquals(mapOf("agent" to "claude", "host" to "Thuis", "project" to "Webshop", "task" to "de titel groter maken en zet er Welkom in"), x.args)
+        assertEquals("opencode", c("vraag opencode in blog om de fout te zoeken")!!.args["agent"]); assertEquals("computer_code_status", c("is claude klaar?")!!.name); assertEquals("server_apps_scan", c("zoek apps op mijn server")!!.name); assertEquals("server_apps", c("welke apps draaien er op mijn server")!!.name)
+        assertEquals("computer_devices", c("welke apparaten zijn online")!!.name); assertEquals(mapOf("site" to "github.com", "new_account" to false), c("log in bij github.com")!!.args); assertEquals(true, c("maak een account bij spotify")!!.args["new_account"])
+        assertNull(c("laat claude maar"))
+        assertEquals("computers", Areas.of("server_app_control")!!.id); assertEquals("apps", Areas.of("site_login")!!.id)
+    }
 }

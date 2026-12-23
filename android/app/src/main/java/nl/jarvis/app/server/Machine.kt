@@ -23,6 +23,19 @@ class Machine(val name: String, private val t: Target, val os: Os = Os.LINUX) {
         val x = Ssh.exec(t, "sudo -k -S -p '' $run", ms, pw + "\n"); if (x.code == 1 && Regex("incorrect password|Sorry, try again|not in the sudoers|not allowed to", RegexOption.IGNORE_CASE).containsMatchIn(x.err)) throw SshError("Het sudo-wachtwoord voor $name klopt niet of ${t.user} mag geen beheerder zijn.", "sudo")
         return if (pw.length >= 4 && (pw in x.out || pw in x.err)) Output(x.code, x.out.replace(pw, "•••"), x.err.replace(pw, "•••"), x.timedOut) else x
     }
+    /** A fixed script of JARVIS itself, given to a plain sh whatever shell the user has. */
+    fun script(s: String, ms: Long = 60_000, input: String? = null) = Ssh.exec(t, "sh -c ${sh(s)}", ms, input)
+    fun dockerRows(): String = docker("ps -a --format '{{.Names}}|{{.Image}}|{{.State}}|{{.Ports}}|{{.Label \"com.docker.compose.project\"}}|{{.Label \"com.docker.compose.service\"}}'").trim()
+    /** Containers with their state, and every port that something listens on. */
+    fun alive(): Pair<Map<String, String>, Set<Int>> { val c = try { docker("ps -a --format '{{.Names}}|{{.State}}'").split('\n').map { it.trim().split('|') }.filter { it.size == 2 }.associate { it[0] to it[1] } } catch (_: SshError) { emptyMap() }
+        return c to AppScan.listening(script(AppScan.PORTS, 20_000).out.split('\n')).map { it.port }.toSet() }
+    /** Starts, stops or restarts one container or service and looks afterwards whether that really happened. */
+    fun control(c: String, u: String, act: String): String {
+        if (act !in setOf("start", "stop", "restart")) throw SshError("Onbekende opdracht: $act.", "name"); val on = act != "stop"
+        if (c.isNotEmpty()) { container(c); docker("$act $c", 120_000); Thread.sleep(800); val up = containers().firstOrNull { it.name == c }?.up ?: false; if (up != on) throw SshError("Container $c ${if (on) "draait niet" else "draait nog"} na deze opdracht. Bekijk het logboek."); return "Container $c op $name ${if (on) "draait" else "is gestopt"}." }
+        unit(u); if (os != Os.LINUX) { if (act == "restart") return restart(u); throw SshError("Starten en stoppen van diensten kan hier alleen op Linux.") }; if (act == "restart") return restart(u)
+        val x = root("systemctl $act ${sh(u)}", 90_000); if (x.code != 0) throw SshError("$u ${if (on) "starten" else "stoppen"} lukt niet: ${why(x)}"); Thread.sleep(800); val st = text("systemctl is-active ${sh(u)}").trim(); if ((st == "active") != on) throw SshError("$u is nu $st. Bekijk het logboek."); return "$u op $name is nu $st."
+    }
     /** Really asks the other side who JARVIS is there. */
     fun testRoot(): String { if (os == Os.WINDOWS) { val a = exec(HostCommands.windowsAdmin, 30_000).out.trim(); if (!a.equals("True", true)) throw SshError("${t.user} is geen beheerder op $name. Meld je aan met een beheerdersaccount.", "root"); return "Beheerder op $name bevestigd (${t.user})." }
         val x = root("id -u", 20_000); if (x.out.trim() != "0") throw SshError("Geen root op $name: ${why(x)}", "root"); return "Root op $name bevestigd (id -u geeft 0)." }

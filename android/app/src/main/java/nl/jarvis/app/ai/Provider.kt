@@ -15,7 +15,7 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 class ToolCall(val id: String, var name: String, val args: StringBuilder)
-class Reply(val text: String, val calls: List<ToolCall>, val model: String, val tokens: Int, val tps: Double, val via: String)
+class Reply(val text: String, val calls: List<ToolCall>, val model: String, val tokens: Int, val tps: Double, val via: String, /** How many words per second were read. */ val read: Double = 0.0)
 
 /** Any OpenAI-compatible service: FreeLLMAPI, OpenRouter, Groq, Ollama, or the model on this phone. */
 class Provider(val name: String, private val base: String, private val key: String?, val local: Boolean = false) {
@@ -28,7 +28,7 @@ class Provider(val name: String, private val base: String, private val key: Stri
     fun chat(model: String, messages: JSONArray, tools: JSONArray? = null, maxTokens: Int = 1500, temperature: Double = 0.5, extra: JSONObject? = null, onCall: (Call) -> Unit = {}, wait: Long = 0, onDelta: (String) -> Unit): Reply {
         val body = obj("model" to model, "messages" to messages, "stream" to true, "max_tokens" to maxTokens, "temperature" to temperature); if (tools != null && tools.length() > 0) body.put("tools", tools); extra?.keys()?.forEach { body.put(it, extra.get(it)) }
         val c = Http.base.newBuilder().readTimeout(if (wait > 0) wait else if (local) 600L else 90L, TimeUnit.SECONDS).build().newCall(req("/chat/completions").post(Http.body(body)).build()); onCall(c)
-        val out = StringBuilder(); val think = ThinkFilter(); val calls = sortedMapOf<Int, ToolCall>(); var used = model; var tokens = 0; var tps = 0.0; var bad: ApiError? = null
+        val out = StringBuilder(); val think = ThinkFilter(); val calls = sortedMapOf<Int, ToolCall>(); var used = model; var tokens = 0; var tps = 0.0; var read = 0.0; var bad: ApiError? = null
         try {
             c.execute().use { r ->
                 if (!r.isSuccessful) throw explain(r.code, r.body?.string() ?: "")
@@ -37,7 +37,7 @@ class Provider(val name: String, private val base: String, private val key: Stri
                     if (d == "[DONE]") return@SseParser
                     val o = try { JSONObject(d) } catch (e: Exception) { return@SseParser }
                     if (o.has("error")) { bad = explain(0, d); return@SseParser }
-                    o.s("model").takeIf { it.isNotEmpty() }?.let { used = it }; o.optJSONObject("usage")?.let { tokens = it.optInt("completion_tokens") }; o.optJSONObject("timings")?.let { tps = it.optDouble("predicted_per_second", 0.0) }
+                    o.s("model").takeIf { it.isNotEmpty() }?.let { used = it }; o.optJSONObject("usage")?.let { tokens = it.optInt("completion_tokens") }; o.optJSONObject("timings")?.let { tps = it.optDouble("predicted_per_second", 0.0); read = it.optDouble("prompt_per_second", 0.0) }
                     val delta = o.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta") ?: return@SseParser
                     think.push(delta.s("content")).takeIf { it.isNotEmpty() }?.let { val t = if (out.isEmpty()) it.trimStart() else it; if (t.isNotEmpty()) { out.append(t); onDelta(t) } }
                     delta.optJSONArray("tool_calls")?.list()?.forEach { t -> val i = t.optInt("index", calls.size); val f = t.optJSONObject("function"); val x = calls.getOrPut(i) { ToolCall(t.s("id").ifEmpty { "call_$i" }, "", StringBuilder()) }; f?.s("name")?.takeIf { it.isNotEmpty() }?.let { x.name = it }; x.args.append(f?.s("arguments") ?: "") }
@@ -45,9 +45,9 @@ class Provider(val name: String, private val base: String, private val key: Stri
                 val rd = r.body!!.charStream(); val buf = CharArray(4096); while (true) { val n = rd.read(buf); if (n < 0) break; sse.feed(java.nio.CharBuffer.wrap(buf, 0, n)) }; sse.end(); bad?.let { throw it }
                 think.end().takeIf { it.isNotEmpty() }?.let { out.append(it); onDelta(it) }
                 if (out.isBlank() && calls.isEmpty()) throw ApiError(0, "$name gaf een leeg antwoord.")
-                return Reply(out.toString().trim(), calls.values.toList(), used, tokens, tps, via)
+                return Reply(out.toString().trim(), calls.values.toList(), used, tokens, tps, via, read)
             }
-        } catch (e: Exception) { throw Http.fail(e, name) }
+        } catch (e: nl.jarvis.app.logic.Guard.Wrong) { c.cancel(); throw e } catch (e: Exception) { throw Http.fail(e, name) }
     }
     fun transcribe(wav: ByteArray, lang: String): String { val b = MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("model", "whisper-1").addFormDataPart("file", "spraak.wav", wav.toRequestBody("audio/wav".toMediaType())); if (lang != "auto") b.addFormDataPart("language", lang); try { Http.base.newCall(req("/audio/transcriptions").post(b.build()).build()).execute().use { val t = it.body?.string() ?: ""; if (!it.isSuccessful) throw explain(it.code, t); return JSONObject(t).s("text").trim() } } catch (e: Exception) { throw Http.fail(e, name) } }
 }

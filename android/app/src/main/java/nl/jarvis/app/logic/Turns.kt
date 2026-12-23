@@ -2,7 +2,9 @@ package nl.jarvis.app.logic
 
 /** Prepares what was said before for a model. */
 object Turns {
-    class Said(val role: String, val text: String, val failed: Boolean = false)
+    class Said(val role: String, val text: String, val failed: Boolean = false, val at: Long = 0)
+    /** Only what belongs to this conversation: after a long silence a new subject starts, and what was misheard is left out. */
+    fun recent(all: List<Said>, now: Long, gap: Long): List<Said> { var from = all.size; var next = now; while (from > 0 && next - all[from - 1].at <= gap) { from--; next = all[from].at }; return all.drop(from).map { if (Script.foreign(it.text)) Said(it.role, it.text, true, it.at) else it }.let { l -> l.filterIndexed { i, x -> !(x.role == "user" && x.failed) && !(x.role == "assistant" && l.getOrNull(i - 1)?.let { p -> p.role == "user" && p.failed } == true) } } }
     /** Only whole question-and-answer pairs: many local models refuse two questions in a row or a conversation that starts with an answer. */
     fun pairs(all: List<Said>, max: Int): List<Said> { val out = ArrayList<Said>(); var q: Said? = null; for (m in all) { if (m.role == "user") q = m else { val u = q; if (u != null && !m.failed && m.text.isNotBlank()) { out.add(u); out.add(m) }; q = null } }; return out.takeLast(max * 2) }
     private val GHOST = Regex("^\\W*(ondertitel(ing|s|d).{0,60}|.{0,20}amara\\.org.{0,20}|bedankt voor het kijken|thank(s| you) for watching|tv gelderland.{0,12}|\\[?(muziek|music|stilte|silence|blank_audio)]?)\\W*$", RegexOption.IGNORE_CASE)

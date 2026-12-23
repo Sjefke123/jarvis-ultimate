@@ -17,13 +17,13 @@ object Models {
     fun isModel(type: String, size: Long) = size > 5_000_000 && !type.contains("mmproj") && (type.contains("gguf") || type.contains("model.weight"))
 
     val catalog = listOf(
-        PhoneModel("qwen3.5-0.8b", "Qwen3.5 0.8B", 533, 0.8, 40, "Heel snel, voor korte vragen en opdrachten", "Very fast, for short questions and commands", hub = "ai/qwen3.5:0.8b-q4_K_M"),
+        PhoneModel("qwen3.5-0.8b", "Qwen3.5 0.8B", 533, 0.8, 36, "Heel snel, maar maakt veel fouten in het Nederlands", "Very fast, but makes many mistakes in Dutch", hub = "ai/qwen3.5:0.8b-q4_K_M"),
         PhoneModel("lfm2.5-1.2b", "LFM2.5 1.2B", 731, 1.2, 42, "Zeer snel, sterker in Engels dan Nederlands", "Very fast, stronger in English than Dutch", hf = "LiquidAI/LFM2.5-1.2B-Instruct-GGUF"),
         PhoneModel("qwen3.5-2b", "Qwen3.5 2B", 1281, 2.0, 50, "Beste keuze voor de meeste telefoons", "Best choice for most phones", hub = "ai/qwen3.5:2b-q4_K_M", code = true),
-        PhoneModel("gemma4-e2b", "Gemma 4 E2B", 3107, 2.3, 57, "Goed Nederlands, voor 8 GB werkgeheugen", "Good Dutch, for 8 GB of memory", hub = "ai/gemma4:e2b-q4_K_M"),
+        PhoneModel("gemma4-e2b", "Gemma 4 E2B", 3107, 2.3, 64, "Beste Nederlands en verzint het minst, vanaf 6 GB werkgeheugen", "Best Dutch and makes up the least, from 6 GB of memory", hub = "ai/gemma4:e2b-q4_K_M"),
         PhoneModel("qwen3.5-4b", "Qwen3.5 4B", 2741, 4.0, 58, "Slimst op een telefoon, voor 8 GB of meer", "Smartest on a phone, for 8 GB or more", hub = "ai/qwen3.5:4b-q4_K_M", code = true),
         PhoneModel("qwen3-0.6b", "Qwen3 0.6B", 397, 0.6, 33, "Allersnelst en kleinst, voor simpele vragen", "Fastest and smallest, for simple questions", hub = "ai/qwen3:0.6b-q4_K_M"),
-        PhoneModel("gemma3-1b", "Gemma 3 1B", 806, 1.0, 43, "Snel en redelijk goed Nederlands, voor gesprekken", "Fast with decent Dutch, for conversations", hub = "ai/gemma3:1b-q4_K_M"),
+        PhoneModel("gemma3-1b", "Gemma 3 1B", 806, 1.0, 43, "Snel, maar verzint vaker iets", "Fast, but makes things up more often", hub = "ai/gemma3:1b-q4_K_M"),
         PhoneModel("qwen3-1.7b", "Qwen3 1.7B", 1107, 1.7, 46, "Klein model dat goed met opdrachten omgaat", "Small model that handles commands well", hub = "ai/qwen3:1.7b-q4_K_M", code = true),
         PhoneModel("smollm3-3b", "SmolLM3 3B", 1915, 3.0, 49, "Open model, sterk in Engels en andere Europese talen", "Open model, strong in English and other European languages", hub = "ai/smollm3:Q4_K_M"),
         PhoneModel("granite-4-h-micro", "Granite 4.0 H Micro 3B", 1943, 3.0, 49, "Zuinig met geheugen bij lange teksten", "Light on memory with long texts", hub = "ai/granite-4.0-h-micro:3B-Q4_K_M", code = true),

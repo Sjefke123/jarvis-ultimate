@@ -22,6 +22,8 @@ STRIP="$(command -v llvm-strip || true)"; [ -n "$STRIP" ] || STRIP="$(ls /usr/li
 fetch "$GH/k2-fsa/sherpa-onnx/releases/download/v$SHERPA/sherpa-onnx-$SHERPA.aar" sherpa-$SHERPA.aar 633c24321e06b1fe79feafa03ea16cbc0f8a286641e2da3559bac91bdb13bd96
 fetch "$GH/k2-fsa/sherpa-onnx/releases/download/kws-models/$KWS.tar.bz2" kws.tar.bz2 f170013b4716e41b62b9bfd809687c207cef798ef9bc6534d524e17af9b6561a
 fetch "$GH/ggml-org/llama.cpp/releases/download/$LLAMA/llama-$LLAMA-bin-android-arm64.tar.gz" llama.tar.gz 14ad0974fe07b253c62b83ce334ad3245390bb38e98a7de1615791e68ad3f1a5
+# The same program made for the graphics chip of Snapdragon phones (Adreno, through OpenCL), also by the makers of llama.cpp.
+fetch "$GH/ggml-org/llama.cpp/releases/download/$LLAMA/llama-$LLAMA-bin-android-arm64-snapdragon.tar.gz" llama-gpu.tar.gz a8ce5aa9a213bf1d891486eac721333fd9bf29dacb6532d2a88bd9ca0f72a51d
 fetch "$GH/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-nl_NL-ronnie-medium-int8.tar.bz2" voice-nl.tar.bz2 eb16022c9c8ee48b75dc833e8a8b04e08730929ea68cde9b67e2dc712f988978
 fetch "$GH/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_GB-alan-medium-int8.tar.bz2" voice-en.tar.bz2 f0b2526c9600657141ccbbe412f6159dceedab5bab4ba4e8857d9443acb50de4
 fetch "$GH/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-base.tar.bz2" ears.tar.bz2 911b2083efd7c0dca2ac3b358b75222660dc09fb716d64fbfc417ba6c99ff3de
@@ -29,7 +31,7 @@ fetch "$GH/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx" vad.
 fetch "$MVN/wang/harlon/quickjs/wrapper-android/3.2.3/wrapper-android-3.2.3.aar" quickjs-3.2.3.aar b1d0c550818f07e411b6e6f0eb21b28d83ed2e227d6129395be9e5a2167f4f0c
 fetch "$MVN/wang/harlon/quickjs/wrapper-java/3.2.3/wrapper-java-3.2.3.jar" quickjs-java-3.2.3.jar 2f795c28787ecf77b7081fdc9764ce75dc7f9d39402c56b09161625d3ce97de3
 J="${APP:?}/src/main/jniLibs"; K="${APP:?}/src/main/assets/kws"; V="${APP:?}/src/main/assets/tts"; H="${APP:?}/src/main/assets/stt"
-rm -rf "${W:?}/native" "${J:?}" "${K:?}" "${V:?}" "${H:?}"; mkdir -p "$H" "$W/native/ears" "$APP/libs" "$W/native/sherpa" "$W/native/llama" "$W/native/kws" "$K"
+rm -rf "${W:?}/native" "${J:?}" "${K:?}" "${V:?}" "${H:?}"; mkdir -p "$H" "$W/native/ears" "$APP/libs" "$W/native/sherpa" "$W/native/llama" "$W/native/llama-gpu" "$W/native/kws" "$K"
 unzip -qo "$TOOLS/sherpa-$SHERPA.aar" -d "$W/native/sherpa"; cp "$W/native/sherpa/classes.jar" "$APP/libs/sherpa-onnx.jar"
 tar xzf "$TOOLS/llama.tar.gz" -C "$W/native/llama" --strip-components=1; tar xjf "$TOOLS/kws.tar.bz2" -C "$W/native/kws" --strip-components=1
 for abi in $ABIS; do
@@ -39,6 +41,12 @@ for abi in $ABIS; do
   for f in libggml-base libggml libllama libllama-common libmtmd libllama-server-impl; do cp "$W/native/llama/$f.so" "$J/$abi/"; done
   cp "$W"/native/llama/libggml-cpu-*.so "$J/$abi/"; cp "$W/native/llama/llama-server" "$J/$abi/libllama-server-bin.so"
   "$STRIP" --strip-unneeded "$J/$abi"/libggml*.so "$J/$abi"/libllama*.so "$J/$abi/libmtmd.so"
+  # Android keeps all libraries of an app in one folder, so the ones for the graphics chip get other names, of the same length.
+  G="$W/native/llama-gpu"; tar xzf "$TOOLS/llama-gpu.tar.gz" -C "$G" --strip-components=1; cp "$G/bin/llama-server" "$J/$abi/libglama-server-bin.so"
+  for f in libggml-base libggml libggml-cpu libggml-rpc libggml-opencl libggml-hexagon libllama libllama-common libmtmd libllama-server-impl libadreno-opencl-kernels; do
+    n="${f/libggml/libgpum}"; n="${n/libllama/libglama}"; n="${n/libmtmd/libgtmd}"; cp "$G/lib/$f.so" "$J/$abi/$n.so"; "$STRIP" --strip-unneeded "$J/$abi/$n.so"
+  done
+  LC_ALL=C sed -i 's/libggml/libgpum/g; s/libllama/libglama/g; s/libmtmd/libgtmd/g' "$J/$abi"/libg{pum,lama,tmd}*.so
 done
 P=epoch-12-avg-2-chunk-16-left-64; for n in encoder decoder joiner; do cp "$W/native/kws/$n-$P.int8.onnx" "$K/$n.onnx"; done
 cp "$W/native/kws/tokens.txt" "$A/keywords.txt" "$K/"
@@ -85,7 +93,7 @@ aapt2 link -o "$B/base.apk" -I "$TOOLS/android34-res.jar" --manifest "$B/Android
 find "$B/gen" -name '*.java' -print0 | xargs -0 javac -nowarn --release 17 -d "$B/classes"
 if [ $TEST = 1 ]; then
   fetch "$MVN/junit/junit/4.13.2/junit-4.13.2.jar" junit.jar 8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3; fetch "$MVN/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar" hamcrest.jar 66fdef91e9739348df7a096aa384a5685f4e875584cce89386a7a47251c4d8e9
-  SSH="$TOOLS/jsch-2.28.9.jar:$TOOLS/bcprov-1.87.jar"; "$TOOLS/kotlinc/bin/kotlinc" -nowarn -d "$B/test" -cp "$TOOLS/junit.jar:$SSH" "$APP/src/main/java/nl/jarvis/app/logic" "$APP/src/main/java/nl/jarvis/app/server/Ssh.kt" "$APP/src/main/java/nl/jarvis/app/server/Machine.kt" "$APP/src/test/java"
+  SSH="$TOOLS/jsch-2.28.9.jar:$TOOLS/bcprov-1.87.jar"; "$TOOLS/kotlinc/bin/kotlinc" -nowarn -d "$B/test" -cp "$TOOLS/junit.jar:$SSH" "$APP/src/main/java/nl/jarvis/app/logic" "$APP/src/main/java/nl/jarvis/app/server/Ssh.kt" "$APP/src/main/java/nl/jarvis/app/server/Machine.kt" "$APP/src/main/java/nl/jarvis/app/server/Web.kt" "$APP/src/test/java"
   java -cp "$B/test:$TOOLS/junit.jar:$TOOLS/hamcrest.jar:$SSH:$STD" org.junit.runner.JUnitCore nl.jarvis.app.LogicTest nl.jarvis.app.ServerTest
 fi
 JDK="$(java -XshowSettings:properties -version 2>&1 | sed -n "s/^ *java.home = //p")"

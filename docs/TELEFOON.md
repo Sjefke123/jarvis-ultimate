@@ -23,7 +23,28 @@ De microfoon gaat alleen aan na een tik, of na “Hey JARVIS” als je dat apart
 
 ## Verstaan
 
-JARVIS gebruikt de spraakherkenning van je telefoon. Ontbreekt die of werkt hij niet, dan neemt de ingebouwde herkenning het vanzelf over. Die werkt zonder internet, hoort zelf of je Nederlands of Engels praat, en je geluid verlaat de telefoon niet. Kiezen kan bij **Meer → Stem en spraak → Spraakherkenning**.
+De beste herkenning is **Beter verstaan** (Parakeet, 466 MB). Die haalt JARVIS één keer op via wifi en werkt daarna zonder internet. Hij kan alleen nog Nederlandse en Engelse letters kiezen; Russisch of Grieks kan er dus niet meer uitkomen. Is die er nog niet, dan gebruikt JARVIS met internet de herkenning van je telefoon en zonder internet de ingebouwde (Whisper base). Kiezen kan bij **Meer → Stem en spraak**.
+
+## Snelheid en offline
+
+Alles staat bij **Meer → Snelheid en offline**. Je kunt het ook zeggen.
+
+| Keuze | Zeg | Wat het doet |
+|---|---|---|
+| Alles op deze telefoon | “werk offline”, “ga weer online” | Verstaan, denken en praten zonder internet. Is er geen internet, dan gaat dit vanzelf |
+| Antwoorden | “wees sneller”, “wees slimmer” | Een kleiner en sneller model, of een groter model met minder fouten |
+| Rekenen op | “gebruik gpu”, “gebruik cpu” | De GPU werkt alleen op telefoons met een Snapdragon-chip. Automatisch meet allebei en houdt de snelste. Lukt de GPU niet, dan neemt de CPU het over |
+
+Vanaf 6 GB werkgeheugen is **Gemma 4 E2B** de beste keuze: goed Nederlands en weinig verzinsels. Heel kleine modellen, zoals Qwen3.5 0.8B, maken veel fouten.
+
+## Geen onzin en geen oude praat
+
+- Na 10 minuten stilte begint een gesproken gesprek opnieuw. JARVIS komt dan niet terug op iets ouds.
+- Zegt een model dat het iets gedaan heeft terwijl er niets gebeurd is, dan houdt de app die zin tegen.
+- Weer, nieuws en uitslagen zoekt JARVIS op. Zonder internet zegt hij dat hij het niet kan nakijken.
+- Antwoorden komen alleen in het Nederlands of Engels, behalve als je om een vertaling vraagt.
+
+Een model kan nog steeds fouten maken over gewone feiten. Controleer belangrijke dingen.
 
 ## Wat kan zonder computer
 
@@ -46,6 +67,24 @@ JARVIS gebruikt de spraakherkenning van je telefoon. Ontbreekt die of werkt hij 
 
 Lezen gaat direct. Wijzigen vraagt toestemming, tenzij je “Computers en servers via SSH” op **Aan** zet. Gevaarlijke opdrachten vragen elke keer en vernietigende opdrachten worden altijd geweigerd. Alles staat in het logboek. **Alle toegang uitzetten** stopt alles meteen.
 
+## Apps op je servers
+
+**Meer → Apps** zoekt via SSH wat er op je servers draait (Docker, diensten, websites) en zet het op één plek. Een adres komt er pas in als het echt antwoord gaf. Is een app alleen op de server zelf bereikbaar, dan opent JARVIS hem via een beveiligde SSH-tunnel. Starten, stoppen en herstarten vraagt toestemming.
+
+Heb je **ServerDeck**, dan neem je je servers en apps over met een export of QR-code.
+
+## Claude Code en OpenCode
+
+Zeg bijvoorbeeld: “laat Claude Code in project webshop de titel groter maken”. Het programma moet op je computer staan en daar zijn ingelogd. JARVIS bewaart eerst hoe het project was, volgt het werk, en toont wat er echt veranderde. Terugzetten kan.
+
+## Tailscale
+
+**Meer → Mijn apparaten** toont de apparaten in je netwerk. De lijst komt van een computer met Tailscale die je bij Servers hebt toegevoegd. JARVIS verandert geen toegangsregels.
+
+## Wachtwoorden en inloggen
+
+JARVIS werkt samen met Proton Pass. Zeg “log in bij …” of “maak een account bij …”. Bij een nieuw account maakt JARVIS een sterk wachtwoord en vraagt jou om elke stap goed te keuren. JARVIS bewaart geen wachtwoorden van websites en vraagt nooit om je Proton-hoofdwachtwoord. Opslaan in Proton gaat via de Proton-app, of via het officiële `pass-cli` op je eigen computer.
+
 ## Apps en plugins maken
 
 1. Koppel GitHub bij **Meer → GitHub** met een eigen sleutel.
@@ -56,4 +95,4 @@ Lezen gaat direct. Wijzigen vraagt toestemming, tenzij je “Computers en server
 
 ## Lokale modellen
 
-**Meer → AI-modellen** toont wat op jouw telefoon past, de snelste bovenaan. De batterijgrenzen stel je daar in. Android-batterijbesparing laat JARVIS een kleiner model gebruiken en zet lokale AI pas uit onder je eigen ondergrens.
+**Meer → AI-modellen** toont wat op jouw telefoon past, de snelste bovenaan. Hoe snel JARVIS antwoordt kies je bij Snelheid en offline. De batterijgrenzen stel je daar in. Android-batterijbesparing laat JARVIS een kleiner model gebruiken en zet lokale AI pas uit onder je eigen ondergrens.
