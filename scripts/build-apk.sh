@@ -24,12 +24,15 @@ fetch "$GH/k2-fsa/sherpa-onnx/releases/download/kws-models/$KWS.tar.bz2" kws.tar
 fetch "$GH/ggml-org/llama.cpp/releases/download/$LLAMA/llama-$LLAMA-bin-android-arm64.tar.gz" llama.tar.gz 14ad0974fe07b253c62b83ce334ad3245390bb38e98a7de1615791e68ad3f1a5
 fetch "$GH/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-nl_NL-ronnie-medium-int8.tar.bz2" voice-nl.tar.bz2 eb16022c9c8ee48b75dc833e8a8b04e08730929ea68cde9b67e2dc712f988978
 fetch "$GH/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_GB-alan-medium-int8.tar.bz2" voice-en.tar.bz2 f0b2526c9600657141ccbbe412f6159dceedab5bab4ba4e8857d9443acb50de4
+fetch "$MVN/wang/harlon/quickjs/wrapper-android/3.2.3/wrapper-android-3.2.3.aar" quickjs-3.2.3.aar b1d0c550818f07e411b6e6f0eb21b28d83ed2e227d6129395be9e5a2167f4f0c
+fetch "$MVN/wang/harlon/quickjs/wrapper-java/3.2.3/wrapper-java-3.2.3.jar" quickjs-java-3.2.3.jar 2f795c28787ecf77b7081fdc9764ce75dc7f9d39402c56b09161625d3ce97de3
 J="${APP:?}/src/main/jniLibs"; K="${APP:?}/src/main/assets/kws"; V="${APP:?}/src/main/assets/tts"
 rm -rf "${W:?}/native" "${J:?}" "${K:?}" "${V:?}"; mkdir -p "$APP/libs" "$W/native/sherpa" "$W/native/llama" "$W/native/kws" "$K"
 unzip -qo "$TOOLS/sherpa-$SHERPA.aar" -d "$W/native/sherpa"; cp "$W/native/sherpa/classes.jar" "$APP/libs/sherpa-onnx.jar"
 tar xzf "$TOOLS/llama.tar.gz" -C "$W/native/llama" --strip-components=1; tar xjf "$TOOLS/kws.tar.bz2" -C "$W/native/kws" --strip-components=1
 for abi in $ABIS; do
   mkdir -p "$J/$abi"; cp "$W/native/sherpa/jni/$abi/libonnxruntime.so" "$W/native/sherpa/jni/$abi/libsherpa-onnx-jni.so" "$J/$abi/"
+  unzip -qoj "$TOOLS/quickjs-3.2.3.aar" "jni/$abi/libquickjs-android-wrapper.so" -d "$J/$abi"
   [ "$abi" = arm64-v8a ] || continue
   for f in libggml-base libggml libllama libllama-common libmtmd libllama-server-impl; do cp "$W/native/llama/$f.so" "$J/$abi/"; done
   cp "$W"/native/llama/libggml-cpu-*.so "$J/$abi/"; cp "$W/native/llama/llama-server" "$J/$abi/libllama-server-bin.so"
@@ -43,6 +46,9 @@ for l in nl en; do
   cp "$W/native/voice-$l"/*.onnx "$V/$l/voice.onnx"; cp "$W/native/voice-$l/tokens.txt" "$V/$l/"
 done
 E="$W/native/voice-nl/espeak-ng-data"; mkdir -p "$V/espeak/lang/gmw"; cp "$E"/{phondata,phonindex,phontab,intonations,nl_dict,en_dict} "$V/espeak/"; cp "$E"/lang/gmw/{nl,en,en-US} "$V/espeak/lang/gmw/"
+unzip -qoj "$TOOLS/quickjs-3.2.3.aar" classes.jar -d "$W/native"; mv "$W/native/classes.jar" "$APP/libs/quickjs-android.jar"; cp "$TOOLS/quickjs-java-3.2.3.jar" "$APP/libs/quickjs.jar"
+# The skills and safety checks of the computer, made ready for the phone.
+(cd "$ROOT" && node scripts/phone-skills.mjs)
 if [ $NATIVES = 1 ]; then echo "Onderdelen staan klaar voor Gradle."; exit 0; fi
 
 # ---- tools --------------------------------------------------------------------------------------------------------
@@ -56,7 +62,7 @@ fetch "$MVN/com/squareup/okio/okio-jvm/3.6.0/okio-jvm-3.6.0.jar" okio.jar 67543f
 fetch "$MVN/com/google/zxing/core/3.5.3/core-3.5.3.jar" zxing.jar 8d8064c1636fdaef7189dd9055c7d59950a8940a12f2293956446ec3c109fd82
 [ -x "$TOOLS/kotlinc/bin/kotlinc" ] || { unzip -qo "$TOOLS/kotlinc.zip" -d "$TOOLS"; chmod +x "$TOOLS/kotlinc/bin/kotlinc"; }
 for t in aapt2 zipalign apksigner java javac zip; do command -v $t >/dev/null || { echo "$t ontbreekt (apt install aapt zipalign apksigner zip default-jdk-headless)." >&2; exit 1; }; done
-STD="$TOOLS/kotlinc/lib/kotlin-stdlib.jar"; LIBS="$TOOLS/okhttp.jar:$TOOLS/okio.jar:$TOOLS/zxing.jar:$APP/libs/sherpa-onnx.jar"
+STD="$TOOLS/kotlinc/lib/kotlin-stdlib.jar"; LIBS="$TOOLS/okhttp.jar:$TOOLS/okio.jar:$TOOLS/zxing.jar:$APP/libs/sherpa-onnx.jar:$APP/libs/quickjs.jar:$APP/libs/quickjs-android.jar"
 
 # ---- resources ----------------------------------------------------------------------------------------------------
 B="${W:?}/work"; rm -rf "${B:?}"; mkdir -p "$B/gen" "$B/classes" "$B/dex" "$B/pack/lib" "$B/test"
@@ -74,7 +80,7 @@ if [ $TEST = 1 ]; then
 fi
 JDK="$(java -XshowSettings:properties -version 2>&1 | sed -n "s/^ *java.home = //p")"
 (cd "$B/classes" && zip -qr "$B/classes.jar" . -x 'META-INF/*')
-java -Xmx2g -cp "$TOOLS/r8.jar" com.android.tools.r8.R8 --release --min-api 28 --lib "$TOOLS/android35.jar" --lib "$JDK" --pg-conf "$A/proguard-rules.pro" --output "$B/dex" "$B/classes.jar" "$STD" "$TOOLS/okhttp.jar" "$TOOLS/okio.jar" "$TOOLS/zxing.jar" "$APP/libs/sherpa-onnx.jar"
+java -Xmx2g -cp "$TOOLS/r8.jar" com.android.tools.r8.R8 --release --min-api 28 --lib "$TOOLS/android35.jar" --lib "$JDK" --pg-conf "$A/proguard-rules.pro" --output "$B/dex" "$B/classes.jar" "$STD" "$TOOLS/okhttp.jar" "$TOOLS/okio.jar" "$TOOLS/zxing.jar" "$APP/libs/sherpa-onnx.jar" "$APP/libs/quickjs.jar" "$APP/libs/quickjs-android.jar"
 
 # ---- package and sign -----------------------------------------------------------------------------------------------
 cp "$B"/dex/*.dex "$B/pack/"; cp -r "$J"/* "$B/pack/lib/"; unzip -qo "$TOOLS/okhttp.jar" 'okhttp3/internal/publicsuffix/publicsuffixes.gz' -d "$B/pack"

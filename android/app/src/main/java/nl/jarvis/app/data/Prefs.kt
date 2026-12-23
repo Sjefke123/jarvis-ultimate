@@ -9,6 +9,8 @@ import kotlin.reflect.KProperty
 
 class Prefs(c: Context) {
     val sp = c.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+    fun state(k: String): String = sp.getString("s:$k", "")!!
+    fun state(k: String, v: String) = sp.edit().putString("s:$k", v).apply()
     private inner class P<T : Any>(val d: T) : ReadWriteProperty<Any?, T> {
         @Suppress("UNCHECKED_CAST") override fun getValue(thisRef: Any?, property: KProperty<*>): T = when (d) { is Boolean -> sp.getBoolean(property.name, d); is Int -> sp.getInt(property.name, d); is Long -> sp.getLong(property.name, d); is Float -> sp.getFloat(property.name, d); else -> sp.getString(property.name, d as String)!! } as T
         override fun setValue(thisRef: Any?, property: KProperty<*>, value: T) = sp.edit().run { when (value) { is Boolean -> putBoolean(property.name, value); is Int -> putInt(property.name, value); is Long -> putLong(property.name, value); is Float -> putFloat(property.name, value); else -> putString(property.name, value as String) }; apply() }

@@ -19,7 +19,7 @@ fun pretty(v: Any?, depth: Int = 0): String = when (v) {
 }
 
 class ControlScreen(m: MainActivity) : Screen(m) {
-    override val title = t("Bediening", "Control"); private lateinit var top: LinearLayout; private lateinit var devs: LinearLayout
+    override val title get() = t("Bediening", "Control"); private lateinit var top: LinearLayout; private lateinit var devs: LinearLayout
     override fun build(): View {
         top = ui.col(gap = 10); devs = ui.col(gap = 10)
         val phone = listOf(Triple(R.drawable.ic_flash, t("Zaklamp aan", "Flashlight on"), "phone_flashlight" to obj("on" to true)), Triple(R.drawable.ic_flash, t("Zaklamp uit", "Flashlight off"), "phone_flashlight" to obj("on" to false)), Triple(R.drawable.ic_music, t("Afspelen of pauze", "Play or pause"), "phone_media" to obj("action" to "play-pauze")), Triple(R.drawable.ic_mute, t("Geluid dempen", "Mute"), "phone_volume" to obj("percent" to 0)))

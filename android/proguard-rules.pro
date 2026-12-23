@@ -5,6 +5,8 @@
 -keep class nl.jarvis.app.ui.MainActivity { <init>(); }
 -keep class nl.jarvis.app.service.* { <init>(); }
 # Read and written by native code
+-keep class com.whl.quickjs.** { *; }
+-keep class nl.jarvis.app.skills.SandboxService { <init>(); }
 -keep class com.k2fsa.sherpa.onnx.** { *; }
 # Enum names are stored in settings and conversations
 -keepclassmembers enum * { public static **[] values(); public static ** valueOf(java.lang.String); }

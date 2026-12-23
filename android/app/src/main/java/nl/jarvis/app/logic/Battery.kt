@@ -23,7 +23,9 @@ object BatteryPolicy {
         if (r.ignore) return if (hot) Power.SAVER else Power.FULL
         val base = when {
             s.charging && r.chargingFull -> Power.FULL
-            s.powerSave || s.level < r.saver -> Power.OFF
+            s.level < r.saver -> Power.OFF
+            // Battery saver asks for less, not for nothing: with a full battery the phone can still answer by itself.
+            s.powerSave -> if (s.level >= r.full) Power.BALANCED else Power.SAVER
             s.level >= r.full -> Power.FULL
             s.level >= r.balanced -> Power.BALANCED
             else -> Power.SAVER

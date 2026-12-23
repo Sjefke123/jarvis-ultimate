@@ -25,6 +25,9 @@ import nl.jarvis.app.net.*
 import nl.jarvis.app.service.CheckJob
 import nl.jarvis.app.service.Keep
 import nl.jarvis.app.service.Notes
+import nl.jarvis.app.skills.Factory
+import nl.jarvis.app.skills.Skills
+import nl.jarvis.app.ui.MainActivity
 import nl.jarvis.app.voice.Voice
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
@@ -32,13 +35,15 @@ import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Executors
 
 class App : Application(), Application.ActivityLifecycleCallbacks {
-    lateinit var prefs: Prefs; lateinit var secrets: Secrets; lateinit var store: Store; lateinit var pc: Pc; lateinit var sync: Sync; lateinit var tools: Tools; lateinit var local: Local; lateinit var brain: Brain; lateinit var voice: Voice
+    lateinit var prefs: Prefs; lateinit var secrets: Secrets; lateinit var store: Store; lateinit var pc: Pc; lateinit var sync: Sync; lateinit var tools: Tools; lateinit var local: Local; lateinit var brain: Brain; lateinit var voice: Voice; lateinit var skills: Skills; lateinit var factory: Factory
+    @Volatile private var screen: MainActivity? = null
     val main = Handler(Looper.getMainLooper()); val listeners = CopyOnWriteArraySet<(String) -> Unit>(); val reasons: MutableSet<String> = ConcurrentHashMap.newKeySet(); private val pool = Executors.newCachedThreadPool { Thread(it).apply { isDaemon = true } }
     @Volatile var visible = false; private set
     val nl get() = prefs.lang == "nl"
 
     override fun onCreate() {
-        super.onCreate(); prefs = Prefs(this); secrets = Secrets(this); store = Store(this); pc = Pc(this); sync = Sync(this); tools = Tools(this); local = Local(this); brain = Brain(this); voice = Voice(this)
+        super.onCreate(); if (android.os.Process.isIsolated()) return // the sandbox for skills has no access to anything
+        prefs = Prefs(this); secrets = Secrets(this); store = Store(this); pc = Pc(this); sync = Sync(this); tools = Tools(this); local = Local(this); brain = Brain(this); voice = Voice(this); skills = Skills(this); factory = Factory(this)
         Notes.channels(this); registerActivityLifecycleCallbacks(this)
         registerReceiver(object : BroadcastReceiver() { private var last = 0L; override fun onReceive(c: Context, i: Intent) { changed("battery"); if (local.running.isNotEmpty() && local.limits().threads == 0) io { local.stop() }; if (System.currentTimeMillis() - last > 60_000) { last = System.currentTimeMillis(); pc.sendInfo() } } }, IntentFilter(Intent.ACTION_BATTERY_CHANGED).apply { addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED) })
     }
@@ -54,7 +59,11 @@ class App : Application(), Application.ActivityLifecycleCallbacks {
     fun event(name: String, d: JSONObject) { when (name) { "notification" -> { prefs.lastNote = maxOf(prefs.lastNote, d.optLong("ts")); note(d) }; "approval.request" -> if (!visible) Notes.approval(this, d); "approval.done" -> Notes.cancel(this, d.s("id").hashCode()); "voice.stop" -> main.post { voice.stop() }; "chat.message", "settings.changed" -> io { sync.run() }; "status" -> {} }; changed("event:$name") }
     fun note(d: JSONObject) { if (prefs.notify != "uit") Notes.show(this, d.s("title"), d.s("body"), if (d.s("level") in setOf("error", "warn")) Notes.ALERT else Notes.INFO, id = d.s("id").hashCode()) }
 
-    override fun onActivityStarted(a: Activity) { visible = true; voice.prepare(); if (prefs.paired) { pc.connect(); io { pc.probe() } }; applyBackground() }
+    override fun onActivityStarted(a: Activity) { visible = true; screen = a as? MainActivity; voice.prepare(); if (prefs.paired) { pc.connect(); io { pc.probe() } }; applyBackground() }
     override fun onActivityStopped(a: Activity) { visible = false; if (prefs.notify != "direct") main.postDelayed({ if (!visible && "link" !in reasons && voice.state == Talk.IDLE) pc.disconnect() }, 60_000) }
-    override fun onActivityCreated(a: Activity, b: Bundle?) {}; override fun onActivityResumed(a: Activity) {}; override fun onActivityPaused(a: Activity) {}; override fun onActivitySaveInstanceState(a: Activity, b: Bundle) {}; override fun onActivityDestroyed(a: Activity) {}
+    override fun onActivityCreated(a: Activity, b: Bundle?) {}; override fun onActivityResumed(a: Activity) {}; override fun onActivityPaused(a: Activity) {}; override fun onActivitySaveInstanceState(a: Activity, b: Bundle) {}; override fun onActivityDestroyed(a: Activity) { if (screen === a) screen = null }
+    /** Shows Android's own question and waits for the answer; only works while JARVIS is on screen. Call from a background thread. */
+    fun askPermission(p: String): Boolean { if (checkSelfPermission(p) == android.content.pm.PackageManager.PERMISSION_GRANTED) return true; return wait { s, done -> s.ask(p) { done(it) } } ?: false }
+    fun askFolder(): android.net.Uri? = wait { s, done -> s.folder { done(it) } }
+    private fun <T : Any> wait(f: (MainActivity, (T) -> Unit) -> Unit): T? { val s = screen; if (!visible || s == null || Looper.myLooper() == Looper.getMainLooper()) return null; val l = java.util.concurrent.CountDownLatch(1); var r: T? = null; main.post { f(s) { r = it; l.countDown() } }; l.await(90, java.util.concurrent.TimeUnit.SECONDS); return r }
 }
