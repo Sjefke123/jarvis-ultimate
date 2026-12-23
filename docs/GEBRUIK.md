@@ -3,12 +3,13 @@
 ## Eerste keer
 
 1. Open JARVIS en kies een wachtwoord van minstens tien tekens.
-2. Voeg bij **Modellen** AI toe:
+2. Kies wat JARVIS mag bedienen: alles, alles na vragen, zelf kiezen of alleen praten. Aanpassen kan bij **Beveiliging**.
+3. Voeg bij **Modellen** AI toe:
    - **FreeLLMAPI**: adres `http://localhost:3001/v1` en je `freellmapi-…`-sleutel. Bundelt gratis aanbieders.
    - een andere OpenAI-compatibele dienst, met adres en sleutel;
    - **Ollama** of **LM Studio** als die al draait;
    - een **lokaal model**: JARVIS toont wat op je computer past, de snelste bovenaan, en downloadt het voor je.
-3. Stel een vraag.
+4. Stel een vraag.
 
 Bij elk antwoord staat welk model het gaf en of dat lokaal of online was.
 

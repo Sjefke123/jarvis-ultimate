@@ -75,10 +75,11 @@ class Sandbox(private val app: App) {
     @Synchronized private fun service(): IBinder {
         app.main.removeCallbacks(idle); link?.takeIf { it.isBinderAlive }?.let { return it }; drop(); val l = CountDownLatch(1)
         val c = object : ServiceConnection { override fun onServiceConnected(n: ComponentName, b: IBinder) { link = b; l.countDown() }; override fun onServiceDisconnected(n: ComponentName) { link = null } }
-        if (!app.bindService(Intent(app, SandboxService::class.java), Context.BIND_AUTO_CREATE, { it.run() }, c)) throw ApiError(0, "De zandbak voor skills start niet."); conn = c
+        if (!bind(Intent(app, SandboxService::class.java), c)) throw ApiError(0, "De zandbak voor skills start niet."); conn = c
         if (!l.await(20, TimeUnit.SECONDS)) { drop(); throw ApiError(0, "De zandbak voor skills start niet op tijd.") }; return link!!
     }
-    private fun Context.bindService(i: Intent, flags: Int, x: java.util.concurrent.Executor, c: ServiceConnection) = if (android.os.Build.VERSION.SDK_INT >= 29) bindService(i, flags, x, c) else bindService(i, c, flags)
+    /** A member function always wins from an extension with the same name, so this has its own name. */
+    private fun bind(i: Intent, c: ServiceConnection) = if (android.os.Build.VERSION.SDK_INT >= 29) app.bindService(i, Context.BIND_AUTO_CREATE, { it.run() }, c) else app.bindService(i, c, Context.BIND_AUTO_CREATE)
     @Synchronized private fun drop() { conn?.let { try { app.unbindService(it) } catch (_: Exception) {} }; conn = null; link = null }
     private val idle = Runnable { if (users == 0) drop() }
 

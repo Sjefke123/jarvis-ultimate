@@ -25,13 +25,16 @@ import org.json.JSONArray
 /** Visible background work: live connection, model download and the wake word. Stops as soon as no reason is left. */
 class Keep : Service() {
     private var wake: Wake? = null; private var bubble: Bubble? = null; private val app get() = application as App; private val watch: (String) -> Unit = { if (it == "voice") talk() else if (it == "wake" || it == "pc" || it == "models" || it == "make") note() }
+    companion object { @Volatile var up = false; private set }
     override fun onBind(i: Intent?): IBinder? = null
     override fun onCreate() { super.onCreate(); app.listeners.add(watch) }
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
-        if (i?.action == "bubble-off") { app.prefs.bubble = false; app.keepAlive("bubble", false); return START_NOT_STICKY }
-        if (i?.action == "wake-off") { app.prefs.wake = false; app.keepAlive("wake", false); return START_NOT_STICKY }
-        if (!note()) { stopSelf(); return START_NOT_STICKY }; if ("wake" in app.reasons) { if (wake == null) wake = Wake(app) { heard() }.also { it.start() } } else { wake?.stop(); wake = null }; if ("bubble" in app.reasons) { if (bubble == null) bubble = Bubble(app).also { it.start() } } else { bubble?.stop(); bubble = null }; if ("link" in app.reasons) app.pc.connect(); return START_STICKY
+        if (i?.action == "bubble-off") { app.prefs.bubble = false; app.reasons.remove("bubble") }
+        if (i?.action == "wake-off") { app.prefs.wake = false; app.reasons.remove("wake") }
+        if (!note()) { quit(); return START_NOT_STICKY }; if ("wake" in app.reasons) { if (wake == null) wake = Wake(app) { heard() }.also { it.start() } } else { wake?.stop(); wake = null }; if ("bubble" in app.reasons) { if (bubble == null) bubble = Bubble(app).also { it.start() } } else { bubble?.stop(); bubble = null }; if ("link" in app.reasons) app.pc.connect(); return START_STICKY
     }
+    /** Android ends the app when a service that was started this way stops without ever having shown itself. */
+    private fun quit() { if (!up) try { startForeground(1, Notes.builder(app, Notes.LINK).setContentTitle("JARVIS").build()) } catch (_: Exception) {}; @Suppress("DEPRECATION") stopForeground(true); stopSelf() }
     private fun note(): Boolean {
         if (i18nReasons().isEmpty()) return false; val n = app.nl; val w = "wake" in app.reasons
         val b = Notes.builder(app, Notes.LINK).setOngoing(true).setAutoCancel(false).setContentTitle(if (w) (if (wake?.error?.isNotEmpty() == true) (if (n) "Hey JARVIS is gestopt" else "Hey JARVIS stopped") else if (app.voice.state != Talk.IDLE) (if (n) "JARVIS is in gesprek" else "JARVIS is talking") else if (n) "JARVIS luistert naar “Hey JARVIS”" else "JARVIS is listening for “Hey JARVIS”") else "JARVIS").setContentText(i18nReasons().joinToString(" · ")).setContentIntent(Notes.open(app, "chat"))
@@ -41,13 +44,13 @@ class Keep : Service() {
         return up(b, w || "bubble" in app.reasons && app.voice.granted) || up(b, false)
     }
     private fun up(b: android.app.Notification.Builder, mic: Boolean): Boolean {
-        return try { if (Build.VERSION.SDK_INT >= 29) { var t = 0; if (mic && Build.VERSION.SDK_INT >= 30) t = t or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE; if (app.reasons.any { it == "model" || it == "make" || it == "skill" }) t = t or ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC; if ("link" in app.reasons || t == 0) t = t or (if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC); startForeground(1, b.build(), t) } else startForeground(1, b.build()); true } catch (e: Exception) { false }
+        return try { if (Build.VERSION.SDK_INT >= 29) { var t = 0; if (mic && Build.VERSION.SDK_INT >= 30) t = t or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE; if (app.reasons.any { it == "model" || it == "make" || it == "skill" }) t = t or ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC; if ("link" in app.reasons || t == 0) t = t or (if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC); startForeground(1, b.build(), t) } else startForeground(1, b.build()); up = true; true } catch (e: Exception) { false }
     }
     private fun i18nReasons() = app.reasons.map { when (it) { "link" -> if (app.pc.live) (if (app.nl) "Verbonden met ${app.pc.host}" else "Connected to ${app.pc.host}") else if (app.nl) "Zoekt ${app.pc.host}" else "Looking for ${app.pc.host}"; "model" -> app.local.downloads.values.firstOrNull { d -> d.error.isEmpty() }?.let { d -> (if (app.nl) "Model downloaden " else "Downloading model ") + (if (d.total > 0) "${d.done * 100 / d.total}%" else "") } ?: "Model"; "make" -> nl.jarvis.app.make.Makes.of(app).status(); "skill" -> if (app.nl) "Skill bouwen en testen" else "Building and testing a skill"; "bubble" -> if (app.nl) "Zweeft op je scherm" else "Floating on your screen"; else -> wake?.error?.ifEmpty { null } ?: if (app.nl) "Alleen op deze telefoon, er wordt niets bewaard" else "Only on this phone, nothing is stored" } }
     private fun heard() { getSystemService(Vibrator::class.java)!!?.vibrate(VibrationEffect.createOneShot(60, 120)); if (bubble != null && !app.visible) { app.main.postDelayed({ bubble?.talk() }, 250); return }; if (app.visible || Build.VERSION.SDK_INT < 29 || android.provider.Settings.canDrawOverlays(this)) startActivity(Intent(this, MainActivity::class.java).putExtra("screen", "voice").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)); app.main.postDelayed({ app.voice.listen(app.prefs.handsfree) }, 250) }
     private fun talk() { val w = wake ?: return; if (app.voice.state == Talk.IDLE) app.main.postDelayed({ if (app.voice.state == Talk.IDLE) w.paused = false }, 600) else w.paused = true; note() }
     override fun onTimeout(startId: Int, type: Int) { app.reasons.removeAll(setOf("model", "make", "skill")); if (!note()) stopSelf() }
-    override fun onDestroy() { app.listeners.remove(watch); wake?.stop(); wake = null; bubble?.stop(); bubble = null; super.onDestroy() }
+    override fun onDestroy() { up = false; app.listeners.remove(watch); wake?.stop(); wake = null; bubble?.stop(); bubble = null; super.onDestroy() }
 }
 
 /** Battery-friendly check every 15 minutes: new notifications, permission requests and synchronising. */

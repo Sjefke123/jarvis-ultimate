@@ -27,7 +27,7 @@ class GrantsScreen(m: MainActivity, private val next: (() -> Unit)? = null) : Sc
 
     private fun draw() { val g = app.grants
         if (!own) return out.swap(ui.space(26), ui.text(t("Wat mag JARVIS bedienen?", "What may JARVIS control?"), 25, C.TEXT, true), ui.text(t("Je kunt dit later altijd aanpassen bij Meer.", "You can always change this later under More."), 15, C.MUTED), ui.space(8),
-            ui.group(ui.item(R.drawable.ic_zap, t("Alles bedienen", "Control everything"), t("Apps, instellingen, agenda, contacten, bestanden en computers", "Apps, settings, calendar, contacts, files and computers"), ui.arrow()) { g.all(Level.ON); rights { finish() } },
+            ui.group(ui.item(R.drawable.ic_zap, t("Alles bedienen", "Control everything"), t("Apps, instellingen, agenda, contacten, bestanden en computers", "Apps, settings, calendar, contacts, files and computers"), ui.arrow()) { g.all(Level.ON); app.prefs.bubble = true; rights { finish() } },
                 ui.item(R.drawable.ic_shield, t("Alles, maar eerst vragen", "Everything, but ask first"), t("Jij keurt elke actie goed", "You approve every action"), ui.arrow()) { g.all(Level.ASK); finish() },
                 ui.item(R.drawable.ic_settings, t("Zelf kiezen", "Choose myself"), t("Per onderdeel aan, vragen of uit", "On, ask or off for each part"), ui.arrow()) { own = true; g.all(Level.ASK); draw() },
                 ui.item(R.drawable.ic_chat, t("Alleen praten", "Only talk"), t("JARVIS bedient niets", "JARVIS controls nothing"), ui.arrow()) { g.all(Level.OFF); finish() }), ui.note(t("Gevaarlijke opdrachten, berichten verzenden en publiceren vragen altijd om jouw tik.", "Dangerous commands, sending messages and publishing always need your tap.")))

@@ -7,6 +7,7 @@ import nl.jarvis.app.data.newId
 import nl.jarvis.app.logic.StatusProbe
 import nl.jarvis.app.net.*
 import nl.jarvis.app.service.Notes
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -34,7 +35,7 @@ interface AutoAction {
 }
 
 object Actions {
-    private val list = CopyOnWriteArrayList<AutoAction>(listOf(Notify, Ask, ServerCheck, Tool))
+    private val list = CopyOnWriteArrayList<AutoAction>(listOf(Notify, Ask, ServerCheck, SkillRun, Tool))
     fun register(a: AutoAction) { list.removeAll { it.id == a.id }; list += a }
     val all: List<AutoAction> get() = list
     fun get(id: String) = list.firstOrNull { it.id == id }
@@ -77,6 +78,18 @@ object Actions {
             if (bad.isNotEmpty()) { if (key != old || r.args.optBoolean("always")) Notes.show(r.app, if (nl) "Serverprobleem" else "Server problem", now, Notes.ALERT, tap, n) } else if (old.isNotEmpty()) Notes.show(r.app, if (nl) "Servers weer in orde" else "Servers are fine again", all.joinToString("\n"), Notes.INFO, tap, n) else if (r.args.optBoolean("always")) Notes.show(r.app, if (nl) "Servers in orde" else "Servers are fine", all.joinToString("\n"), Notes.INFO, tap, n)
             return all.joinToString("\n")
         }
+    }
+    /** Runs an installed skill and shows what it says. */
+    private object SkillRun : AutoAction {
+        override val id = "skill"; override val inputs get() = "skill (id.actie) en de invoer als arg.<naam>"; override val icon = R.drawable.ic_puzzle; override val network = true
+        override fun title(nl: Boolean) = if (nl) "Skill uitvoeren" else "Run a skill"
+        private fun choices(app: App) = app.skills.list().filter { it.optBoolean("on") }.flatMap { o -> val m = app.skills.man(o); m.getJSONObject("actions").let { a -> a.keys().asSequence().map { k -> Triple("${app.skills.id(o)}.$k", "${m.s("name")}: ${a.getJSONObject(k).s("description")}", a.getJSONObject(k)) }.toList() } }
+        private fun params(app: App, k: String) = choices(app).firstOrNull { it.first == k }?.third
+        override fun fields(app: App, args: JSONObject): List<Field> { val l = choices(app); val out = arrayListOf(Field("skill", "Skill", Field.Kind.CHOICE, false, l.map { it.first to it.second })); params(app, args.s("skill"))?.let { a -> val req = a.optJSONArray("required")?.strings().orEmpty(); val ps = a.optJSONObject("params") ?: JSONObject(); for (k in ps.keys()) { val x = ps.getJSONObject(k); out += Field("arg.$k", x.s("description").ifEmpty { k }, when (x.s("type")) { "boolean" -> Field.Kind.BOOL; "integer", "number" -> Field.Kind.NUMBER; else -> Field.Kind.TEXT }, k !in req) } }; return out }
+        override fun summary(app: App, args: JSONObject) = (choices(app).firstOrNull { it.first == args.s("skill") }?.second ?: args.s("skill")) + args.keys().asSequence().filter { it.startsWith("arg.") && args.s(it).isNotEmpty() }.joinToString("") { " · " + args.s(it) }
+        override fun run(r: Run): String { val (id, act) = r.args.s("skill").split('.', limit = 2).let { it[0] to it.getOrElse(1) { "" } }; val ps = params(r.app, r.args.s("skill"))?.optJSONObject("params") ?: if (r.app.skills[id] == null) throw ApiError(404, if (r.app.nl) "Deze skill staat niet meer op de telefoon." else "This skill is no longer on the phone.") else JSONObject(); val a = JSONObject()
+            for (k in ps.keys()) { val v = r.args.s("arg.$k"); if (v.isNotEmpty()) a.put(k, when (ps.getJSONObject(k).s("type")) { "boolean" -> v == "true"; "integer" -> v.toDouble().toInt(); "number" -> v.toDouble(); "array" -> JSONArray(v.split(',').map { it.trim() }); else -> v }) }
+            val text = r.app.skills.say(r.app.skills.run(id, act, a)); Notes.show(r.app, r.rule.name, text.take(1500), id = r.rule.id.hashCode()); return text }
     }
     /** Runs a function of the phone. The ones that need permission still ask for it every time. */
     private object Tool : AutoAction {

@@ -29,6 +29,7 @@ Open daarna `http://127.0.0.1:7700`, kies een wachtwoord en voeg bij **Modellen*
 |---|---|
 | [Installatie](docs/INSTALLATIE.md) | Alle systemen, telefoon koppelen, bijwerken, verwijderen |
 | [Gebruik](docs/GEBRUIK.md) | Wat kan ik vragen, modellen, automatiseringen, servers, spraak |
+| [Telefoon](docs/TELEFOON.md) | Zonder computer, zwevende JARVIS, SSH, apps maken |
 | [Skills](docs/SKILLS.md) | Skills maken, testen, delen |
 | [Beveiliging](docs/BEVEILIGING.md) | Toestemmingen, zandbak, kluis, netwerk |
 | [Herstel](docs/HERSTEL.md) | Back-ups, terugzetten, problemen oplossen |

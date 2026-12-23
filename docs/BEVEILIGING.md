@@ -6,6 +6,8 @@ Elke actie valt onder een permissie met een risico en een standaard: **toestaan*
 
 Voor de gevaarlijkste acties bestaat “altijd toestaan” niet: gevaarlijke terminalopdrachten, systeeminstellingen, bestanden verwijderen of buiten de toegestane mappen, programma's of skills installeren, serveropdrachten en serverupdates, en instellingen van JARVIS zelf. Vernietigende opdrachten zoals het wissen van een hele schijf worden geweigerd, ook met toestemming.
 
+Bij de eerste start kies je per onderdeel **aan**, **eerst vragen** of **uit**. Ook met alles aan blijven de gevaarlijkste acties om je akkoord vragen.
+
 JARVIS kan zijn eigen beveiliging of code niet zelf aanpassen. Verbeteringen zijn voorstellen die jij goedkeurt.
 
 ## Skills in een zandbak
