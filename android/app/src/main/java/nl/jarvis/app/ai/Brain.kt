@@ -32,7 +32,7 @@ class Brain(private val app: App) {
 
     /** Runs on a background thread and always ends with [Turn.done]. */
     fun send(text: String, chat0: String, images: List<String>, voice: Boolean, t: Turn) {
-        stopped = false; active = true; pcChat = ""; val chat = chat0.ifEmpty { newId("cnv") }; val at = System.currentTimeMillis()
+        stopped = false; active = true; pcChat = ""; val chat = chat0.ifEmpty { newId("cnv") }; app.servers.access.begin(chat); val at = System.currentTimeMillis()
         try {
             if (images.isEmpty()) Commands.match(text)?.let { c ->
                 val r = when (c) { is PhoneCommand.Say -> c.text; is PhoneCommand.Tool -> try { app.tools.say(app.tools.run(c.name, JSONObject(c.args))) } catch (e: ApiError) { if (e.code == "unknown_app" && app.pc.online) null else e.message!! } }
@@ -46,7 +46,7 @@ class Brain(private val app: App) {
             var last: ApiError? = null
             for (o in order) { if (stopped) break; try { if (o == "pc") viaPc(text, chat, images, voice, t) else alone(o, bot, text, chat, images, voice, at, t); return } catch (e: ApiError) { if (e.code == "stopped" || stopped) return finish(chat, text, at, if (nl) "Gestopt." else "Stopped.", false, obj("stopped" to true), t); if (o == "pc" && e.status in 400..499) return finish(chat, text, at, e.message!!, false, obj("error" to true), t); last = e; t.reset() } }
             finish(chat, text, at, last?.message ?: "Mislukt", false, obj("error" to true), t)
-        } catch (e: Exception) { finish(chat, text, at, e.message ?: "Mislukt", false, obj("error" to true), t) } finally { active = false; call = null; pcChat = "" }
+        } catch (e: Exception) { finish(chat, text, at, e.message ?: "Mislukt", false, obj("error" to true), t) } finally { app.servers.access.end(); active = false; call = null; pcChat = "" }
     }
     private fun nothing(bot: PhoneBot): String { val p = app.local.power(); return if (app.local.installed().isNotEmpty() && p == Power.OFF) (if (nl) "Lokale AI staat nu uit (${BatteryPolicy.why(app.battery(), app.prefs.rules, true)}). Sluit de lader aan, pas de batterijgrenzen aan bij Modellen, of koppel een computer of online aanbieder." else "Local AI is off now (${BatteryPolicy.why(app.battery(), app.prefs.rules, false)}). Plug in the charger, change the battery limits under Models, or link a computer or online provider.") else if (nl) "Er is nog geen AI ingesteld. Koppel je computer, vul een online aanbieder in of download een model op deze telefoon. Dat kan bij Meer." else "No AI is set up yet. Link your computer, add an online provider or download a model on this phone, under More." }
     private fun finish(chat: String, user: String, at: Long, text: String, ok: Boolean, meta: JSONObject, t: Turn) { if (app.store.rows("SELECT 1 x FROM messages WHERE chat=? AND created_at=?", chat, at).isEmpty()) app.store.addMessage(chat, "user", user, at = at); app.store.addMessage(chat, "assistant", text, meta); t.done(text, ok, meta, chat) }

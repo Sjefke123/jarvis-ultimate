@@ -70,20 +70,6 @@ class ToolsScreen(m: MainActivity, private val dev: JSONObject? = null) : Screen
     private fun exec(x: JSONObject, a: JSONObject) { val w = ui.sheet(t("Bezig…", "Working…"), ui.text(label(x), 14, C.MUTED)); load({ if (dev == null) { val r = app.pc.post("/api/tools/${x.s("name")}", obj("args" to a), 600) as JSONObject; if (!r.optBoolean("ok")) throw ApiError(0, r.s("error").ifEmpty { "Mislukt" }); r.opt("value") } else { val r = app.pc.post("/api/devices/${dev.s("id")}/call", obj("tool" to x.s("name"), "args" to a), 300); if (r is JSONObject && r.has("ok")) { if (!r.optBoolean("ok")) throw ApiError(0, r.s("error")); r.opt("value") } else r } }, { w.dismiss(); ui.sheet(t("Dat lukte niet", "That didn't work"), ui.text(it, 15)) }) { w.dismiss(); ui.sheet(t("Resultaat", "Result"), ui.text(pretty(it).take(12000), 14).apply { setTextIsSelectable(true) }) } }
 }
 
-class ServersScreen(m: MainActivity) : Screen(m) {
-    override val title = "Servers"; private lateinit var out: LinearLayout
-    override fun build(): View { out = ui.col(gap = 10); return ui.page(out).first }
-    override fun actions() = listOf(ui.iconButton(R.drawable.ic_refresh, t("Vernieuwen", "Refresh"), C.MUTED) { fetch() })
-    override fun shown() = fetch()
-    override fun event(what: String) { if (what == "event:server.status" || what == "pc") fetch() }
-    private fun fetch() {
-        if (!app.prefs.paired) return out.swap(ui.empty(R.drawable.ic_server, t("Nog geen servers", "No servers yet"), t("Je computer houdt je servers in de gaten. Koppel hem en je ziet ze hier.", "Your computer keeps an eye on your servers. Link it to see them here."), ui.button(t("Computer koppelen", "Link computer"), icon = R.drawable.ic_link) { m.open(PairScreen(m)) }))
-        app.store.cache("servers")?.let { if (out.childCount == 0) draw(JSONArray(it).list(), true) }
-        load({ (app.pc.get("/api/servers") as JSONArray).also { app.store.cache("servers", it.toString()) }.list() }, { e -> if (out.childCount == 0) out.swap(ui.empty(R.drawable.ic_server, t("Geen verbinding", "No connection"), e)) }) { draw(it, false) }
-    }
-    private fun draw(l: List<JSONObject>, old: Boolean) { if (l.isEmpty()) return out.swap(ui.empty(R.drawable.ic_server, t("Nog geen servers", "No servers yet"), t("Voeg een server toe in het dashboard op je computer. Daar blijft ook de SSH-sleutel veilig bewaard.", "Add a server in the dashboard on your computer. The SSH key stays safely there."))); out.removeAllViews(); if (old || !app.pc.online) out.addView(ui.note(t("Laatst bekende stand", "Last known state"), C.WARN)); for (s in l) out.addView(card(s), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ui.dp(10) }) }
-    private fun card(s: JSONObject): View { val st = s.optJSONObject("status"); val err = s.s("last_error"); val bad = err.isNotEmpty(); return ui.card(ui.row(ui.icon(R.drawable.ic_server, if (bad) C.BAD else C.ACCENT), ui.grow(ui.col(ui.text(s.s("name"), 16, C.TEXT, true, 1), ui.note(if (bad) err else st?.s("os")?.ifEmpty { null } ?: s.s("host"), if (bad) C.BAD else C.MUTED), gap = 3)), ui.arrow()), *(if (st != null && !bad) arrayOf<View>(meters(m, st)) else emptyArray()), gap = 14) { m.open(ServerScreen(m, s)) } }
-}
 /** The core may send plain percentages or objects with a percentage inside. */
 fun pct(o: JSONObject, vararg k: String): Double? { for (n in k) { val v = o.opt(n); if (v is Number) return v.toDouble(); if (v is JSONObject) for (q in listOf("pct", "percent", "usedPct", "used_pct")) if (v.opt(q) is Number) return v.getDouble(q); if (v is JSONArray && v.length() > 0) return (0 until v.length()).mapNotNull { v.optJSONObject(it)?.let { x -> pct(x, "pct", "percent", "usedPct", "used_pct") } }.maxOrNull() }; return null }
 fun meters(m: MainActivity, st: JSONObject): View { val ui = m.ui; return ui.row(ui.meter("CPU", pct(st, "cpu", "cpuPct")), ui.meter(if (m.app.nl) "Geheugen" else "Memory", pct(st, "ram", "ramPct", "mem", "memory")), ui.meter(if (m.app.nl) "Schijf" else "Disk", pct(st, "disk", "diskPct", "disks")), gap = 16) }

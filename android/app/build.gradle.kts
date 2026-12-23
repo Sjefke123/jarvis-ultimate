@@ -18,6 +18,8 @@ android {
 dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.google.zxing:core:3.5.3")
+    implementation("com.github.mwiede:jsch:2.28.9")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
     implementation(files("libs/sherpa-onnx.jar", "libs/quickjs.jar", "libs/quickjs-android.jar"))
     testImplementation("junit:junit:4.13.2")
 }

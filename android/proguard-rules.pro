@@ -6,6 +6,8 @@
 -keep class nl.jarvis.app.service.* { <init>(); }
 -keep class nl.jarvis.app.make.InstallResult { <init>(); }
 -keep class nl.jarvis.app.make.Shared { <init>(); }
+-keep class nl.jarvis.app.auto.AutoJob { <init>(); }
+-keep class nl.jarvis.app.auto.AutoReceiver { <init>(); }
 # Read and written by native code
 -keep class com.whl.quickjs.** { *; }
 -keep class nl.jarvis.app.skills.SandboxService { <init>(); }
@@ -20,3 +22,11 @@
 -dontwarn javax.annotation.**
 -dontwarn java.lang.invoke.StringConcatFactory
 -dontwarn org.jetbrains.annotations.**
+# SSH: the library looks up its ciphers and keys by class name
+-keep class com.jcraft.jsch.** { *; }
+-dontwarn com.jcraft.jsch.**
+-dontwarn com.sun.jna.**
+-dontwarn org.newsclub.net.unix.**
+-dontwarn org.slf4j.**
+-dontwarn org.apache.logging.log4j.**
+-dontwarn org.ietf.jgss.**
