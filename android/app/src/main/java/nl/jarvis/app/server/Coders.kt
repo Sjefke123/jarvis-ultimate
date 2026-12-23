@@ -48,7 +48,7 @@ class Coders(private val app: App) {
         job.save = r; store(listOf(job) + jobs()); follow(id); return job
     }
     /** Looks at a running task every few seconds, also with the app in the background; the task itself doesn't need the phone. */
-    fun follow(id: String) { if (!watching.add(id)) return; app.keepAlive("code", true); app.io { try { var n = 0; var bad = 0; while (true) { Thread.sleep(if (n++ < 20) 3000 else 10_000); val j = get(id) ?: break; if (j.state != "loopt") break; try { refresh(j); bad = 0 } catch (e: SshError) { if (++bad > 30 || e.code == "paused") break } } } finally { watching.remove(id); if (watching.isEmpty()) app.keepAlive("code", false) } } }
+    fun follow(id: String) { if (!watching.add(id)) return; app.keepAlive("code", true); app.io { try { var n = 0; var bad = 0; while (true) { Thread.sleep(if (n++ < 20) 3000 else if (app.visible) 10_000 else 30_000); val j = get(id) ?: break; if (j.state != "loopt") break; try { refresh(j); bad = 0 } catch (e: SshError) { if (++bad > 30 || e.code == "paused") break } } } finally { watching.remove(id); if (watching.isEmpty()) app.keepAlive("code", false) } } }
     /** After a restart of the app the open tasks are picked up again. */
     fun resume() = jobs().filter { it.state == "loopt" }.forEach { follow(it.id) }
 

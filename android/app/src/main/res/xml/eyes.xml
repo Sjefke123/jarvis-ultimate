@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No event types: Android sends nothing about the screen until JARVIS asks, and JARVIS only asks after a question. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android" android:description="@string/eyes_about" android:canRetrieveWindowContent="true" android:canTakeScreenshot="true" android:accessibilityFeedbackType="feedbackGeneric" android:accessibilityFlags="flagRetrieveInteractiveWindows"/>

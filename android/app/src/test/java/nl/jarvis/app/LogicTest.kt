@@ -199,4 +199,17 @@ class LogicTest {
         assertNull(c("laat claude maar"))
         assertEquals("computers", Areas.of("server_app_control")!!.id); assertEquals("apps", Areas.of("site_login")!!.id)
     }
+    @Test fun looksOnlyWhenAsked() {
+        for (q in listOf("Wat staat er op mijn scherm?", "Jarvis, wat zie ik hier?", "kijk naar mijn scherm", "wat zie je op mijn screen", "leg uit wat er op het scherm staat", "what is on my screen", "wat staat er op mijn skerm")) assertEquals(q, Look.Ask.SCREEN, Look.ask(q))
+        for (q in listOf("Wat betekent dit?", "lees dit voor", "vertaal dit naar het Nederlands", "is dit nep?", "wat moet ik hier doen", "explain this")) assertEquals(q, Look.Ask.THIS, Look.ask(q))
+        for (q in listOf("hoe laat is het", "zet het scherm helderder", "maak mijn scherm donkerder", "wat is de hoofdstad van Spanje", "wat betekent dit woord: fiets", "wat kost een nieuw scherm", "vertaal dit: goedemorgen", "is dit weekend de Formule 1", "zet een timer van vijf minuten", "bescherm mijn computer", "dankjewel", "")) assertEquals(q, Look.Ask.NONE, Look.ask(q))
+        for (p in listOf("proton.android.pass", "com.x8bit.bitwarden", "com.google.android.apps.authenticator2", "nl.rabobank.android", "com.ing.mobile", "com.bunq.android", "nl.digid")) assertTrue(p, Look.closed(p))
+        for (p in listOf("com.google.android.youtube", "com.whatsapp", "org.mozilla.firefox", "com.android.settings", "com.booking")) assertFalse(p, Look.closed(p))
+        assertEquals("Titel\nTekst", Look.tidy(listOf(" Titel ", "Tekst", "Titel", "x", "Te lang voor deze ruimte"), 14))
+    }
+    @Test fun listeningSavesBattery() {
+        val b = BatteryState(80, false); assertTrue(WakeRule.listen("auto", true, 0, b)); assertTrue(WakeRule.listen("auto", false, 60_000, b)); assertFalse("in een broekzak", WakeRule.listen("auto", false, 11 * 60_000L, b))
+        assertTrue("lader", WakeRule.listen("auto", false, 99 * 60_000L, b.copy(charging = true))); assertFalse(WakeRule.listen("screen", false, 0, b)); assertTrue(WakeRule.listen("always", false, 99 * 60_000L, b))
+        assertFalse("bijna leeg", WakeRule.listen("auto", true, 0, b.copy(level = 12))); assertFalse("batterijbesparing", WakeRule.listen("auto", true, 0, b.copy(powerSave = true))); assertFalse(WakeRule.listen("always", true, 0, b.copy(level = 4)))
+    }
 }

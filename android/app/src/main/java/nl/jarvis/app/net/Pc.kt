@@ -94,7 +94,7 @@ class Pc(private val app: App) {
     fun sendInfo() { if (ready) ws?.send(obj("type" to "device.info", "info" to app.tools.info()).toString()) }
     private fun open() {
         val token = app.secrets["token"] ?: return; val base = p.pcUrl; try { guard(base) } catch (e: ApiError) { return }
-        ws = client.newBuilder().pingInterval(25, TimeUnit.SECONDS).readTimeout(0, TimeUnit.SECONDS).build().newWebSocket(Request.Builder().url("$base/ws").header("Authorization", "Bearer $token").build(), object : WebSocketListener() {
+        ws = client.newBuilder().pingInterval(60, TimeUnit.SECONDS).readTimeout(0, TimeUnit.SECONDS).build().newWebSocket(Request.Builder().url("$base/ws").header("Authorization", "Bearer $token").build(), object : WebSocketListener() {
             override fun onOpen(w: WebSocket, response: Response) { w.send(obj("type" to "hello", "token" to token, "device" to if (p.allowControl) obj("name" to deviceName(), "platform" to "android", "info" to app.tools.info(), "tools" to app.tools.describe()) else null).toString()) }
             override fun onMessage(w: WebSocket, text: String) {
                 val m = try { JSONObject(text) } catch (e: Exception) { return }
@@ -109,7 +109,7 @@ class Pc(private val app: App) {
             override fun onFailure(w: WebSocket, t: Throwable, response: Response?) = lost(w, response?.code ?: 0)
         })
     }
-    private fun lost(w: WebSocket, code: Int) { if (ws !== w) return; ws = null; ready = false; app.changed("live"); if (!wanted || code == 4001 || code == 401) return; main.postDelayed({ if (wanted && ws == null) app.io { probe(); if (wanted && ws == null) open() } }, delay); delay = (delay * 2).coerceAtMost(120_000) }
+    private fun lost(w: WebSocket, code: Int) { if (ws !== w) return; ws = null; ready = false; app.changed("live"); if (!wanted || code == 4001 || code == 401) return; main.postDelayed({ if (wanted && ws == null) app.io { probe(); if (wanted && ws == null) open() } }, delay); delay = (delay * 2).coerceAtMost(if ((app as App).visible) 120_000L else 900_000L) }
 
     companion object { fun deviceName(): String { val m = Build.MODEL ?: "Telefoon"; return if (m.startsWith(Build.MANUFACTURER, true)) m else "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} $m" } }
 }

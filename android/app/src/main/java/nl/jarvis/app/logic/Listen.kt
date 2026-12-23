@@ -13,6 +13,11 @@ class SpeechGate {
 }
 
 /** Says per 100 ms whether listening for the name is worth the work. In a silent room nothing is computed, which saves most of the battery. */
+/** When the microphone may listen for the name. Quiet hours in a pocket cost the most battery and bring nothing. */
+object WakeRule {
+    const val AFTER = 10 * 60_000L
+    fun listen(mode: String, screenOn: Boolean, offFor: Long, b: BatteryState): Boolean = when { b.charging -> true; b.level <= 5 -> false; mode == "always" -> true; b.powerSave || b.level <= 15 -> false; mode == "screen" -> screenOn; else -> screenOn || offFor < AFTER }
+}
 class Hush { private var floor = 200.0; private var awake = 15; private var n = 0
     fun push(rms: Double): Boolean {
         if (rms > floor * 1.4 + 45) awake = 15 else if (awake > 0) awake--

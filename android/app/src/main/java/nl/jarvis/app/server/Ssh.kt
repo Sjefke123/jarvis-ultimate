@@ -85,13 +85,15 @@ object Ssh {
             if (off) { s.disconnect(); throw SshError("Alle toegang tot computers en servers staat uit.", "paused") }; return Live(s, System.currentTimeMillis(), 1).also { synchronized(live) { live[t.id] = it } }
         }
     }
-    fun exec(t: Target, cmd: String, timeoutMs: Long = 60_000, input: String? = null): Output {
+    fun exec(t: Target, cmd: String, timeoutMs: Long = 60_000, input: String? = null, again: Boolean = true): Output {
         val l = open(t); var ch: ChannelExec? = null
         try {
             val c = l.s.openChannel("exec") as ChannelExec; ch = c; c.setCommand(cmd.toByteArray()); c.setInputStream((input ?: "").byteInputStream()); val o = Limited(); val e = Limited(); c.setOutputStream(o); c.setErrStream(e); c.connect(15_000)
             val end = System.nanoTime() + timeoutMs * 1_000_000; while (!c.isClosed && System.nanoTime() < end) { if (!l.s.isConnected) throw SshError("De verbinding met de server viel weg.", "lost"); Thread.sleep(20) }
             val late = !c.isClosed; if (late) try { c.sendSignal("TERM") } catch (_: Exception) {}; return Output(if (late) -1 else c.exitStatus, o.toString(), e.toString(), late)
-        } catch (e: Exception) { if (e is InterruptedException) Thread.currentThread().interrupt(); drop(t.id); throw friendly(e) }
+        } catch (e: Exception) { if (e is InterruptedException) Thread.currentThread().interrupt(); drop(t.id)
+            // An old connection that turns out to be gone: the command never reached the server, so one new try is safe.
+            if (again && e is JSchException && (ch == null || e.message.orEmpty().contains("channel is not opened"))) return exec(t, cmd, timeoutMs, input, false); throw friendly(e) }
         finally { ch?.disconnect(); synchronized(live) { l.users--; l.last = System.currentTimeMillis() }; timer.schedule({ sweep() }, IDLE + 1000, TimeUnit.MILLISECONDS) }
     }
     /** File transfer as the signed-in user. */

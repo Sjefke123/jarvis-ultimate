@@ -99,7 +99,8 @@ class ServerTest {
         fun sh(c: String) { val p = ProcessBuilder("sh", "-c", c).directory(d).redirectErrorStream(true).start(); val o = p.inputStream.bufferedReader().readText(); assertEquals(o, 0, p.waitFor()) }
         sh("ssh-keygen -q -t ed25519 -N '' -f host"); val (key, pub) = Ssh.newKey("t"); File(d, "auth").writeText(pub + "\n"); File(d, "cfg").writeText("Port $port\nListenAddress 127.0.0.1\nHostKey $d/host\nPidFile $d/pid\nAuthorizedKeysFile $d/auth\nPasswordAuthentication no\nPermitRootLogin yes\nStrictModes no\nUsePAM no\n")
         val p = ProcessBuilder(bin.path, "-D", "-e", "-f", "$d/cfg").redirectErrorStream(true).redirectOutput(File(d, "log")).start()
-        val web = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0); web.createContext("/") { x -> val b = "<html><title>Grafana - Login</title><input type=password></html>".toByteArray(); x.responseHeaders.add("Content-Type", "text/html"); x.sendResponseHeaders(200, b.size.toLong()); x.responseBody.use { it.write(b) } }; web.start(); val wp = web.address.port
+        val web = ServerSocket(0, 20, java.net.InetAddress.getByName("127.0.0.1")); val wp = web.localPort
+        Thread { while (!web.isClosed) try { web.accept().use { c -> val r = c.getInputStream().bufferedReader(); while (true) { val l = r.readLine() ?: break; if (l.isEmpty()) break }; val b = "<html><title>Grafana - Login</title><input type=password></html>"; c.getOutputStream().apply { write("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: ${b.length}\r\nConnection: close\r\n\r\n$b".toByteArray()); flush() } } } catch (_: Exception) {} }.apply { isDaemon = true; start() }
         try {
             for (i in 0..50) if (Web.reachable("127.0.0.1", port, 500)) break else Thread.sleep(100); val t = Target("apps", "127.0.0.1", port, "root", Ssh.probe("127.0.0.1", port), Login(privateKey = key)); val m = Machine("Test", t)
             // The scan runs in full on this machine.
@@ -126,7 +127,7 @@ class ServerTest {
             go("taaklang", "$d/los", "lang"); assertTrue("@alive\nja" in run(CodeRun.look("taaklang")).out); run(CodeRun.stop("taaklang")); val st = run(CodeRun.look("taaklang")).out; assertTrue(st, "@code\ngestopt" in st && "@alive\nja" !in st); assertTrue("er loopt nog iets", run("pgrep -f '^sleep 31.7'").out.isBlank())
             // The project's own tests: passing, failing and none at all.
             File(d, "mk").mkdirs(); File(d, "mk/Makefile").writeText("test:\n\t@echo prima\n"); assertTrue(run(CodeRun.tests("$d/mk")).out.let { "prima" in it && "@code 0" in it }); File(d, "mk/Makefile").writeText("test:\n\t@exit 3\n"); assertTrue(run(CodeRun.tests("$d/mk")).out.let { "@code " in it && "@code 0" !in it }); assertTrue("@geen" in run(CodeRun.tests("$d/los")).out)
-        } finally { web.stop(0); Ssh.closeTunnels("apps"); Ssh.drop("apps"); p.destroy(); p.waitFor(); d.deleteRecursively() }
+        } finally { web.close(); Ssh.closeTunnels("apps"); Ssh.drop("apps"); p.destroy(); p.waitFor(); d.deleteRecursively() }
     }
     @Test fun scanText() {
         val o = """@os

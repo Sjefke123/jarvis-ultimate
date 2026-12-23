@@ -4,4 +4,6 @@
     <string name="s_talk">Talk</string>
     <string name="s_new">New conversation</string>
     <string name="s_servers">Servers</string>
+    <string name="eyes">Look along with JARVIS</string>
+    <string name="eyes_about">JARVIS only looks at your screen when you ask about it, for example: What is on my screen? In between, JARVIS receives nothing from your screen. It never reads passwords.</string>
 </resources>

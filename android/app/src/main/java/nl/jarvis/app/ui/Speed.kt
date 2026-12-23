@@ -5,6 +5,12 @@ import android.widget.LinearLayout
 import nl.jarvis.app.R
 import nl.jarvis.app.logic.*
 
+private val WAKES = listOf("auto", "screen", "always")
+fun Screen.wakeName(): String = when (app.prefs.wakeWhen) { "screen" -> t("Alleen met het scherm aan", "Only with the screen on"); "always" -> t("Altijd, kost de meeste batterij", "Always, uses the most battery"); else -> t("Slim", "Smart") }
+/** Listening for the name is what costs most battery, so its hours are a choice. */
+fun Screen.wakeWhen(done: () -> Unit) { val now = app.prefs.wakeWhen
+    ui.choose(t("Wanneer luisteren naar “Jarvis”?", "When to listen for “Jarvis”?"), listOf(Triple(t("Slim", "Smart"), t("Scherm aan, aan de lader, en 10 minuten daarna", "Screen on, on the charger, and 10 minutes after"), now == "auto"), Triple(t("Alleen met het scherm aan", "Only with the screen on"), t("Spaart het meest", "Saves the most"), now == "screen"), Triple(t("Altijd", "Always"), t("Ook uren in je zak. Kost de meeste batterij", "Also for hours in your pocket. Uses the most battery"), now == "always"))) { app.prefs.wakeWhen = WAKES[it]; if (app.prefs.wake) app.keepAlive("wake", true); app.changed("wakewhen"); done() } }
+
 /** How fast JARVIS answers, what it computes on, and whether it may use the internet. */
 class SpeedScreen(m: MainActivity) : Screen(m) {
     override val title get() = t("Snelheid en offline", "Speed and offline"); private lateinit var box: LinearLayout; private var bad = ""
@@ -27,6 +33,8 @@ class SpeedScreen(m: MainActivity) : Screen(m) {
         if (now != null) v += ui.button(if (l.measuring) t("Bezig met meten, ongeveer een minuut", "Measuring, about a minute") else t("Meet wat het snelst is", "Measure what is fastest"), false, icon = R.drawable.ic_zap) { if (!l.measuring) { bad = ""; load({ l.benchmark(now) }, { bad = it; draw() }) { draw(); app.toast("%.0f ".format(it) + t("woorddelen per seconde", "tokens per second")) } } }
         if (now != null) p.bench[now.id]?.let { v += ui.note(t("${now.name}: gemeten ", "${now.name}: measured ") + "%.0f ".format(it) + t("woorddelen per seconde. Boven de 8 praat JARVIS zonder haperen.", "tokens per second. Above 8 JARVIS speaks without stalling.")) }
         if (bad.isNotEmpty()) v += ui.note(bad, C.WARN)
+        v += ui.section(t("Batterij", "Battery")); v += ui.group(ui.item(R.drawable.ic_mic, t("Wanneer luisteren naar “Jarvis”", "When to listen for “Jarvis”"), if (p.wake) wakeName() else t("Luisteren staat uit", "Listening is off"), ui.arrow()) { wakeWhen { draw() } })
+        v += ui.note(t("Onder 15% of met batterijbesparing stopt het luisteren vanzelf. Aan de lader luistert JARVIS altijd. AI op de telefoon kost ook batterij; de grenzen staan bij AI-modellen.", "Below 15% or with battery saver, listening stops by itself. On the charger JARVIS always listens. AI on the phone also uses battery; its limits are under AI models."))
         box.swap(*v.toTypedArray())
     }
     private fun engine() {

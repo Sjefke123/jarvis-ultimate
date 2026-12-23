@@ -26,4 +26,6 @@
         <item name="android:windowAnimationStyle">@android:style/Animation.InputMethod</item>
         <item name="android:windowCloseOnTouchOutside">true</item>
     </style>
+    <string name="eyes">Meekijken met JARVIS</string>
+    <string name="eyes_about">JARVIS kijkt alleen naar je scherm als jij er iets over vraagt, bijvoorbeeld: Wat staat er op mijn scherm? Tussendoor krijgt JARVIS niets van je scherm te zien. Wachtwoorden leest hij nooit.</string>
 </resources>
