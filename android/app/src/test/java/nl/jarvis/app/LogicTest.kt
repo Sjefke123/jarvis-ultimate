@@ -79,4 +79,8 @@ class LogicTest {
         assertEquals("Kop\n\nEén & twee", Html.text("<nav>menu</nav><h1>Kop</h1><script>x()</script><p>E&eacute;n &amp; twee</p>"))
         val d = Html.duck("<a rel=\"nofollow\" class=\"result__a\" href=\"//duckduckgo.com/l/?uddg=https%3A%2F%2Fknmi.nl%2F&amp;rut=1\"><b>KNMI</b> weer</a><a class=\"result__snippet\" href=\"x\">Het weer</a>"); assertEquals(1, d.size); assertEquals("https://knmi.nl/", d[0].second); assertEquals("KNMI weer", d[0].first); assertEquals("Het weer", d[0].third)
     }
+    @Test fun everyToolBelongsToOneChoice() {
+        for (t in listOf("phone_timer", "phone_open_app", "setting_change", "contacts_search", "calendar_add", "location", "web_read", "file_write", "skill_make", "app_make", "github_repos", "automation_create", "server_run", "computer_run")) assertEquals(t, 1, Areas.all.count { it.has(t) })
+        assertTrue(Areas.free("memory_save")); assertNull(Areas.of("iets_nieuws")); assertEquals(Areas.all.size, Areas.all.map { it.id }.toSet().size)
+    }
 }

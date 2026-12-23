@@ -10,6 +10,7 @@ import { HttpError, HttpServer, isLoopback, isTailnet, type Ctx } from '../lib/h
 import { fingerprint, selfSigned } from '../lib/cert.ts';
 import { errMsg, id } from '../lib/util.ts';
 import { PERMISSIONS } from '../security/permissions.ts';
+import { Areas } from '../security/areas.ts';
 import { PRESETS } from '../ai/providers.ts';
 import { AGENTS } from '../agents/defs.ts';
 import { EVENTS, RECIPES } from '../automation/engine.ts';
@@ -89,6 +90,9 @@ export async function serve(k: Core, o: { port?: number; host?: string; staticDi
   r('POST /api/approvals/:id', async (c) => { const b = await J(c); k.perms.decide(c.params.id, b.approve === true, ['once', 'run', 'always'].includes(b.scope) ? b.scope : 'once', c.session!.device_name); return ok; });
   r('GET /api/permissions', () => ({ defs: PERMISSIONS.map((p) => ({ id: p.id, nl: p.nl, en: p.en, risk: p.risk, def: p.def, max: p.max })), policies: k.perms.policies().map((p) => ({ actor: p.scope, permission: p.permission, effect: p.effect })) }));
   r('PUT /api/permissions', async (c) => { const b = await J(c), a = String(b.actor || '*'); if (!/^(\*|(agent|skill|automation):[\w-]+)$/.test(a)) throw new HttpError(400, 'Onbekende uitvoerder.'); k.perms.setPolicy(a, b.permission, b.effect); return ok; });
+  const areas = new Areas(k.perms);
+  r('GET /api/control', () => ({ areas: areas.list() }));
+  r('PUT /api/control', async (c) => { const b = await J(c); areas.set(String(b.area || ''), b.level); return { areas: areas.list() }; });
   r('GET /api/security', () => k.securityReport());
   r('GET /api/secrets', () => k.vault.list().filter((s) => s.name !== 'tls:key'));
   r('DELETE /api/secrets/:name', (c) => { if (c.params.name === 'tls:key') throw new HttpError(400, 'Deze sleutel is nodig voor de beveiligde verbinding.'); k.vault.delete(c.params.name); k.audit.add('user', 'secret.delete', c.params.name); k.ai.reload(); return ok; });

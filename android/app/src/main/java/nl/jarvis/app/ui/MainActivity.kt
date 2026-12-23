@@ -40,7 +40,7 @@ abstract class Screen(val m: MainActivity) {
 
 class MainActivity : Activity() {
     val app get() = application as App; lateinit var ui: Ui; private lateinit var body: FrameLayout; private lateinit var nav: LinearLayout; private lateinit var head: LinearLayout; private lateinit var root: FrameLayout; private var cover: View? = null; private val stack = ArrayList<Screen>(); private var chat: ChatScreen? = null; private var left = 0L; private var unlocking = false; private var perm: ((Boolean) -> Unit)? = null; private var pick: ((Uri) -> Unit)? = null; private var voiceView: VoiceView? = null
-    private val listen: (String) -> Unit = { w -> stack.lastOrNull()?.event(w); chat?.takeIf { it !== stack.lastOrNull() }?.event(w); if (w == "voice" || w == "level") voice(w); if (w == "event:approval.request") Sheets.approvals(this); if (w == "skill.ready") app.factory.jobs.lastOrNull { it.state == "klaar" }?.let { SkillSheets.review(this, it) }; if (w == "signedout") app.toast(if (app.nl) "Deze telefoon is afgemeld op de computer. Koppel opnieuw." else "This phone was signed out on the computer. Pair again.") }
+    private val listen: (String) -> Unit = { w -> stack.lastOrNull()?.event(w); chat?.takeIf { it !== stack.lastOrNull() }?.event(w); if (w == "voice" || w == "level") voice(w); if (w == "ask" && cover == null && app.visible) nl.jarvis.app.device.Asks.show(this); if (w == "event:approval.request") Sheets.approvals(this); if (w == "skill.ready") app.factory.jobs.lastOrNull { it.state == "klaar" }?.let { SkillSheets.review(this, it) }; if (w == "signedout") app.toast(if (app.nl) "Deze telefoon is afgemeld op de computer. Koppel opnieuw." else "This phone was signed out on the computer. Pair again.") }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(null); ui = Ui(this); window.statusBarColor = 0; window.navigationBarColor = 0; if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
@@ -86,6 +86,7 @@ class MainActivity : Activity() {
 
     // ---- permissions, files and lock --------------------------------------------------------------------------------------
     fun ask(p: String, f: (Boolean) -> Unit) { if (checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED) f(true) else { perm = f; requestPermissions(arrayOf(p), 5) } }
+    fun askAll(l: List<String>, f: () -> Unit) { perm = { f() }; requestPermissions(l.toTypedArray(), 5) }
     fun askNotify(f: (Boolean) -> Unit) { if (Build.VERSION.SDK_INT < 33) f(true) else ask(Manifest.permission.POST_NOTIFICATIONS, f) }
     override fun onRequestPermissionsResult(c: Int, p: Array<String>, r: IntArray) { perm?.invoke(r.isNotEmpty() && r[0] == PackageManager.PERMISSION_GRANTED); perm = null }
     fun file(type: String, f: (Uri) -> Unit) { pick = f; try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type), 6) } catch (e: Exception) { app.toast(if (app.nl) "Er is geen app om bestanden te kiezen." else "There is no app to choose files.") } }
@@ -93,7 +94,7 @@ class MainActivity : Activity() {
     override fun onActivityResult(c: Int, r: Int, d: Intent?) { if (c == 6) { if (r == RESULT_OK) d?.data?.let { pick?.invoke(it) }; pick = null } else if (c == 7) { unlocking = false; if (r == RESULT_OK) unlocked() } }
     fun canLock() = getSystemService(KeyguardManager::class.java)!!.isDeviceSecure
     override fun onResume() { super.onResume(); secure(); if (app.prefs.lock && canLock() && (cover != null || left == 0L || SystemClock.elapsedRealtime() - left > app.prefs.lockMinutes * 60_000L)) lock() else unlocked(); if (app.prefs.wake) app.applyBackground() }
-    override fun onPause() { super.onPause(); if (cover == null) left = SystemClock.elapsedRealtime() }
+    override fun onPause() { super.onPause(); if (cover == null) left = SystemClock.elapsedRealtime(); nl.jarvis.app.device.Asks.show(this) }
     fun secure() { if (app.prefs.lock) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
     private fun lock() { if (cover == null) { cover = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(C.BG); isClickable = true; addView(Orb(this@MainActivity), LinearLayout.LayoutParams(ui.dp(170), ui.dp(170))); addView(ui.text(if (app.nl) "JARVIS is vergrendeld" else "JARVIS is locked", 18, C.TEXT, true).apply { setPadding(0, ui.dp(8), 0, ui.dp(22)) }); addView(ui.button(if (app.nl) "Ontgrendelen" else "Unlock", icon = R.drawable.ic_lock) { prove() }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)) }; root.addView(cover, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }; prove() }
     private fun unlocked() { cover?.let { root.removeView(it) }; cover = null; left = SystemClock.elapsedRealtime() }

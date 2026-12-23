@@ -85,17 +85,19 @@ class Voice(private val app: App) : TextToSpeech.OnInitListener {
         silent = 0; heard = t; if (Regex("^(jarvis )?(stop|stil|annuleer|laat maar|cancel|never ?mind|dat was het)( maar)?[.!]?$", RegexOption.IGNORE_CASE).matches(t.trim())) { hands = false; return set(Talk.IDLE) }
         ask(t)
     }
-    fun ask(t: String) {
+    /** @param typed show the question as heard and stay silent */
+    fun ask(t: String, typed: Boolean = false) {
+        val aloud = app.prefs.speak && !typed; if (typed) { heard = t; hands = false }
         round++; val me = round; split.reset(); queued = 0; spoken = 0; finished = false; answer = ""; problem = ""; set(Talk.THINKING); onHeard?.invoke(t); val m = mirror
         app.io { app.brain.send(t, chat, emptyList(), true, object : Turn {
             fun ui(f: () -> Unit) = app.main.post { if (me == round) f() }
             override fun route(label: String, local: Boolean) { m?.route(label, local) }
-            override fun delta(t: String) { m?.delta(t); ui { answer += t; if (app.prefs.speak) split.push(t).forEach(::say); app.changed("voice") } }
+            override fun delta(t: String) { m?.delta(t); ui { answer += t; if (aloud) split.push(t).forEach(::say); app.changed("voice") } }
             override fun reset() { m?.reset(); ui { answer = ""; split.reset(); tts?.stop(); own.stop(); queued = 0; spoken = 0 } }
             override fun step(title: String, state: Int) { m?.step(title, state) }
-            override fun approval(d: JSONObject) { m?.approval(d); ui { if (app.prefs.speak) say(if (app.nl) "Hiervoor heb ik je toestemming nodig: ${d.s("title")}." else "I need your permission for this: ${d.s("title")}.") } }
+            override fun approval(d: JSONObject) { m?.approval(d); ui { if (aloud) say(if (app.nl) "Hiervoor heb ik je toestemming nodig: ${d.s("title")}." else "I need your permission for this: ${d.s("title")}.") } }
             override fun approvalDone(id: String) { m?.approvalDone(id) }
-            override fun done(text: String, ok: Boolean, meta: JSONObject, chat: String) { m?.done(text, ok, meta, chat); ui { this@Voice.chat = chat; if (answer.isEmpty()) { answer = text; if (app.prefs.speak) split.push(text).forEach(::say) }; if (app.prefs.speak) split.end().forEach(::say); finished = true; check() } }
+            override fun done(text: String, ok: Boolean, meta: JSONObject, chat: String) { m?.done(text, ok, meta, chat); ui { this@Voice.chat = chat; if (answer.isEmpty()) { answer = text; if (aloud) split.push(text).forEach(::say) }; if (aloud) split.end().forEach(::say); finished = true; check() } }
         }) }
     }
     private fun say(s: String) {

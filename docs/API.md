@@ -48,6 +48,7 @@ SSE-gebeurtenissen (`event:` + `data:` json): `run.start {convId,messageId,runId
 |---|---|---|
 | GET /api/approvals | | `{pending:[{id,permission,title,detail,actor,created_at,risk}],history:[...]}` |
 | POST /api/approvals/:id | `{approve:bool,scope:"once"\|"run"\|"always"}` | |
+| GET /api/control · PUT /api/control | `{area:"*"\|"apps"\|…,level:"off"\|"ask"\|"on"}` | `{areas:[{id,icon,nl,en,nlInfo,enInfo,level,canOn}]}` |
 | GET /api/permissions · PUT /api/permissions | `{actor,permission,effect:"allow"\|"ask"\|"deny"\|null}` | `{defs:[{id,nl,en,risk}],policies:[{actor,permission,effect}]}` |
 | GET /api/security | | `{score,items:[{id,name,ok,text,fix?}]}` |
 | GET /api/secrets · DELETE /api/secrets/:name | | `[{name,note,updated_at}]` (nooit waarden) |

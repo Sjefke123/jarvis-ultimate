@@ -83,7 +83,7 @@ class Skills(private val app: App) {
             "store.get" -> kv.opt(arg(0)); "store.keys" -> JSONArray(kv.keys().asSequence().toList()); "store.delete" -> synchronized(o) { kv.remove(arg(0)); save(o); true }
             "store.set" -> synchronized(o) { val k = arg(0); if (k.isEmpty() || k.length > 200) throw ApiError(400, "Ongeldige sleutel."); val v = a.opt(1) ?: JSONObject.NULL; if (kv.toString().length + v.toString().length > 1_000_000) throw ApiError(400, "De opslag van deze skill is vol (1 MB)."); kv.put(k, v); save(o); true }
             "sleep" -> { Thread.sleep(a.optLong(0).coerceIn(0, 10_000)); true }; "log" -> true
-            "tool" -> { val p = app.tools.skillPermission(arg(0)) ?: throw ApiError(404, "De telefoonfunctie ${arg(0)} bestaat niet voor skills."); need(p); app.tools.run(arg(0), a.optJSONObject(1) ?: JSONObject()) }
+            "tool" -> { val p = app.tools.skillPermission(arg(0)) ?: throw ApiError(404, "De telefoonfunctie ${arg(0)} bestaat niet voor skills."); need(p); app.tools.run(arg(0), a.optJSONObject(1) ?: JSONObject(), nl.jarvis.app.device.By.AI) }
             "skill" -> { need("skill.run"); if (depth >= 3) throw ApiError(0, "Skills roepen elkaar te diep aan."); run(arg(0), arg(1), a.optJSONObject(2) ?: JSONObject(), depth + 1) }
             else -> throw ApiError(404, "Dit kan alleen op de computer: $name")
         }

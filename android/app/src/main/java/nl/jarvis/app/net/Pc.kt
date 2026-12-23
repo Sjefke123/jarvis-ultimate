@@ -101,7 +101,7 @@ class Pc(private val app: App) {
                 when (m.s("type")) {
                     "ready" -> { ready = true; delay = 2000; setOnline(true); app.changed("live"); app.io { app.sync.run() } }
                     "event" -> app.event(m.s("name"), m.optJSONObject("data") ?: JSONObject())
-                    "device.call" -> app.io { val r = obj("type" to "device.result", "id" to m.s("id")); try { val v = app.tools.run(m.s("tool"), m.optJSONObject("args") ?: JSONObject()); r.put("ok", true).put("value", v).put("data", v) } catch (e: Exception) { r.put("ok", false).put("error", e.message ?: "Mislukt") }; w.send(r.toString()) }
+                    "device.call" -> app.io { val r = obj("type" to "device.result", "id" to m.s("id")); try { val v = app.tools.run(m.s("tool"), m.optJSONObject("args") ?: JSONObject(), nl.jarvis.app.device.By.PC); r.put("ok", true).put("value", v).put("data", v) } catch (e: Exception) { r.put("ok", false).put("error", e.message ?: "Mislukt") }; w.send(r.toString()) }
                 }
             }
             override fun onClosed(w: WebSocket, code: Int, reason: String) = lost(w, code)

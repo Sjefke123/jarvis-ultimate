@@ -19,6 +19,7 @@ import nl.jarvis.app.ai.Local
 import nl.jarvis.app.data.Prefs
 import nl.jarvis.app.data.Secrets
 import nl.jarvis.app.data.Store
+import nl.jarvis.app.device.Grants
 import nl.jarvis.app.device.Tools
 import nl.jarvis.app.logic.BatteryState
 import nl.jarvis.app.net.*
@@ -54,16 +55,19 @@ class App : Application(), Application.ActivityLifecycleCallbacks {
 
     /** Starts, updates or stops the visible background service. */
     fun keepAlive(why: String, on: Boolean) { if (on) reasons.add(why) else reasons.remove(why); val i = Intent(this, Keep::class.java); main.post { try { if (reasons.isEmpty()) stopService(i) else startForegroundService(i) } catch (e: Exception) { android.util.Log.w("JARVIS", "achtergronddienst mag nu niet starten") } } }
-    fun applyBackground() { keepAlive("link", prefs.notify == "direct" && prefs.paired); if (prefs.wake && prefs.wakeConsent && voice.granted) keepAlive("wake", true) else if ("wake" in reasons) keepAlive("wake", false); CheckJob.plan(this) }
+    fun applyBackground() { keepAlive("link", prefs.notify == "direct" && prefs.paired); if (prefs.wake && prefs.wakeConsent && voice.granted) keepAlive("wake", true) else if ("wake" in reasons) keepAlive("wake", false); keepAlive("bubble", prefs.bubble && android.provider.Settings.canDrawOverlays(this)); CheckJob.plan(this) }
 
     fun event(name: String, d: JSONObject) { when (name) { "notification" -> { prefs.lastNote = maxOf(prefs.lastNote, d.optLong("ts")); note(d) }; "approval.request" -> if (!visible) Notes.approval(this, d); "approval.done" -> Notes.cancel(this, d.s("id").hashCode()); "voice.stop" -> main.post { voice.stop() }; "chat.message", "settings.changed" -> io { sync.run() }; "status" -> {} }; changed("event:$name") }
     fun note(d: JSONObject) { if (prefs.notify != "uit") Notes.show(this, d.s("title"), d.s("body"), if (d.s("level") in setOf("error", "warn")) Notes.ALERT else Notes.INFO, id = d.s("id").hashCode()) }
 
-    override fun onActivityStarted(a: Activity) { visible = true; screen = a as? MainActivity; voice.prepare(); if (prefs.paired) { pc.connect(); io { pc.probe() } }; applyBackground() }
-    override fun onActivityStopped(a: Activity) { visible = false; if (prefs.notify != "direct") main.postDelayed({ if (!visible && "link" !in reasons && voice.state == Talk.IDLE) pc.disconnect() }, 60_000) }
+    override fun onActivityStarted(a: Activity) { visible = true; changed("visible"); screen = a as? MainActivity; voice.prepare(); if (prefs.paired) { pc.connect(); io { pc.probe() } }; applyBackground() }
+    override fun onActivityStopped(a: Activity) { visible = false; changed("visible"); if (prefs.notify != "direct") main.postDelayed({ if (!visible && "link" !in reasons && voice.state == Talk.IDLE) pc.disconnect() }, 60_000) }
     override fun onActivityCreated(a: Activity, b: Bundle?) {}; override fun onActivityResumed(a: Activity) {}; override fun onActivityPaused(a: Activity) {}; override fun onActivitySaveInstanceState(a: Activity, b: Bundle) {}; override fun onActivityDestroyed(a: Activity) { if (screen === a) screen = null }
     /** Shows Android's own question and waits for the answer; only works while JARVIS is on screen. Call from a background thread. */
     fun askPermission(p: String): Boolean { if (checkSelfPermission(p) == android.content.pm.PackageManager.PERMISSION_GRANTED) return true; return wait { s, done -> s.ask(p) { done(it) } } ?: false }
+    val grants by lazy { Grants(this) }
+    /** The floating JARVIS is on the screen and can show a question. */
+    @Volatile var floating = false; get() = field && !prefs.lock
     fun askFolder(): android.net.Uri? = wait { s, done -> s.folder { done(it) } }
     private fun <T : Any> wait(f: (MainActivity, (T) -> Unit) -> Unit): T? { val s = screen; if (!visible || s == null || Looper.myLooper() == Looper.getMainLooper()) return null; val l = java.util.concurrent.CountDownLatch(1); var r: T? = null; main.post { f(s) { r = it; l.countDown() } }; l.await(90, java.util.concurrent.TimeUnit.SECONDS); return r }
 }

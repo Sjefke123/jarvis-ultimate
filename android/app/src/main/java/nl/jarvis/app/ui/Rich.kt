@@ -40,5 +40,5 @@ class Rich(private val ui: Ui) {
             is Block.Table -> HorizontalScrollView(ui.a).apply { isHorizontalScrollBarEnabled = false; background = ui.box(C.CARD, 14); addView(android.widget.TableLayout(ui.a).apply { setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6)); b.rows.forEachIndexed { i, r -> addView(android.widget.TableRow(ui.a).apply { r.forEach { c -> addView(ui.text(inline(c), 13.5f, if (i == 0) C.MUTED else C.TEXT, i == 0).apply { maxWidth = ui.dp(230); setPadding(0, ui.dp(7), ui.dp(18), ui.dp(7)) }) } }) } }) }
         }
     }
-    fun copy(s: String) { ui.a.getSystemService(ClipboardManager::class.java)!!.setPrimaryClip(ClipData.newPlainText("JARVIS", s)); if (android.os.Build.VERSION.SDK_INT < 33) (ui.a.application as nl.jarvis.app.App).toast("Gekopieerd") }
+    fun copy(s: String) { ui.a.getSystemService(ClipboardManager::class.java)!!.setPrimaryClip(ClipData.newPlainText("JARVIS", s)); if (android.os.Build.VERSION.SDK_INT < 33) (ui.a.applicationContext as nl.jarvis.app.App).toast("Gekopieerd") }
 }

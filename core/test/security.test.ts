@@ -10,6 +10,7 @@ import { Auth } from '../src/security/auth.ts';
 import { Vault } from '../src/security/vault.ts';
 import { Files } from '../src/tools/files.ts';
 import { PERMISSIONS } from '../src/security/permissions.ts';
+import { AREAS, Areas } from '../src/security/areas.ts';
 
 test('kluis: versleuteld op schijf, onleesbaar met andere sleutel, onbruikbaar na manipulatie', async () => {
   const t = tmp(), b = base(t.dir);
@@ -79,4 +80,14 @@ test('bestanden: grenzen, links, beschermde paden, prullenbak en ongedaan maken'
   const d = f.remove(p, 'user'); assert.ok(!existsSync(p)); f.undo(d.undo); assert.equal(readFileSync(p, 'utf8'), 'een'); assert.throws(() => f.remove(map, 'user'), /hoofdmap/);
   for (const n of ['foto.JPG', 'brief.pdf', 'lied.mp3', 'raar.zzz']) writeFileSync(join(map, n), n); const plan = f.planOrganize(map); assert.equal(plan.moves.length, 5); assert.ok(existsSync(join(map, 'foto.JPG')), 'een plan verplaatst nog niets'); assert.equal(f.applyOrganize(plan, 'user').moved, 5); assert.ok(existsSync(join(map, 'Afbeeldingen/foto.JPG')) && existsSync(join(map, 'Overig/raar.zzz')));
   assert.equal(f.search({ root: map, name: '*.pdf' }).found, 1); assert.equal(f.search({ root: map, content: 'BRIEF' }).items[0].line, 1); await b.close(); t.clean();
+});
+
+test('keuze bij de start: alles, vragen of uit werkt per onderdeel en gevaarlijke acties blijven vragen', async () => {
+  const t = tmp(), b = base(t.dir), a = new Areas(b.perms), lv = (id: string): string => a.list().find((x) => x.id === id)!.level;
+  a.set('*', 'on'); assert.equal(b.perms.effect('shell.exec', 'agent:x'), 'allow'); for (const p of ['shell.danger', 'fs.delete', 'app.install', 'system.settings']) assert.equal(b.perms.effect(p, 'agent:x'), 'ask', p);
+  assert.ok(a.list().every((x) => x.level === (x.canOn ? 'on' : 'ask')));
+  a.set('*', 'off'); assert.ok(a.list().every((x) => x.level === 'off')); await assert.rejects(b.perms.require({ actor: { type: 'agent', id: 'x' }, permission: 'app.launch', title: 'x' }), /Niet toegestaan/);
+  a.set('files', 'ask'); assert.equal(lv('files'), 'ask'); assert.equal(b.perms.effect('fs.read', '*'), 'allow'); assert.equal(b.perms.effect('fs.write', '*'), 'ask'); assert.equal(lv('apps'), 'off');
+  assert.throws(() => a.set('files', 'alles')); assert.throws(() => a.set('bestaat-niet', 'on')); assert.equal(new Set(AREAS.flatMap((x) => x.permissions)).size, AREAS.flatMap((x) => x.permissions).length);
+  await b.close(); t.clean();
 });

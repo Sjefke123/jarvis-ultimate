@@ -25,6 +25,10 @@ class Prefs(c: Context) {
     var speak by P(true); var speed by P(1.0f); var pitch by P(1.0f); var volume by P(1.0f); var voice by P(""); var handsfree by P(false); var offlineSpeech by P(false); var sttLang by P("auto"); var wake by P(false); var wakeConsent by P(false); var wakeSense by P(0.5f)
     // notifications: "direct" keeps a connection open, "zuinig" looks every 15 minutes, "uit"
     var notify by P("zuinig"); var lastNote by P(0L)
+    /** What JARVIS may control, chosen at the first start. */
+    var grants by P("{}")
+    /** The small JARVIS over other apps; its place is kept as a part of the screen, so it survives turning the phone. */
+    var bubble by P(false); var bubbleX by P(0.8f); var bubbleY by P(0.35f)
     var lock by P(false); var lockMinutes by P(1)
     // on-device model
     var battFull by P(60); var battBalanced by P(30); var battSaver by P(15); var battCharging by P(true); var battIgnore by P(false); var localOn by P(true)
