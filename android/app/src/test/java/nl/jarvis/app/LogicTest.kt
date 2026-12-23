@@ -83,4 +83,14 @@ class LogicTest {
         for (t in listOf("phone_timer", "phone_open_app", "setting_change", "contacts_search", "calendar_add", "location", "web_read", "file_write", "skill_make", "app_make", "github_repos", "automation_create", "server_run", "computer_run")) assertEquals(t, 1, Areas.all.count { it.has(t) })
         assertTrue(Areas.free("memory_save")); assertNull(Areas.of("iets_nieuws")); assertEquals(Areas.all.size, Areas.all.map { it.id }.toSet().size)
     }
+
+    private fun gate(vararg parts: Pair<Int, Double>): Pair<SpeechGate.Step, Int> { val g = SpeechGate(); var n = 0; for ((k, v) in parts) repeat(k) { n++; val s = g.push(v); if (s != SpeechGate.Step.GO) return s to n }; return SpeechGate.Step.GO to n }
+    @Test fun recordingStopsAfterSpeech() {
+        assertEquals(SpeechGate.Step.END to 34, gate(5 to 60.0, 20 to 3000.0, 30 to 60.0)); assertEquals(SpeechGate.Step.NOTHING, gate(100 to 60.0).first)
+        assertEquals("ventilator", SpeechGate.Step.NOTHING, gate(100 to 1000.0).first); assertEquals("praten bij een ventilator", SpeechGate.Step.END to 34, gate(5 to 1000.0, 20 to 5000.0, 30 to 1000.0)); assertEquals("meteen praten", SpeechGate.Step.END, gate(15 to 4000.0, 30 to 100.0).first)
+    }
+    @Test fun voiceKeepsTheLanguage() {
+        assertTrue(Tongue.english("Timer set.", false)); assertTrue(Tongue.english("Volume 30%.", true)); assertFalse(Tongue.english("Volume 30%.", false)); assertFalse(Tongue.english("De timer staat aan.", true)); assertTrue(Tongue.english("The lights are on.", false))
+        assertEquals("Het is 20 graden buiten", Tongue.spoken("Het is 20°C buiten \uD83D\uDE00", false)); assertEquals("It is 5 degrees", Tongue.spoken("It is 5° ✅", true)); assertEquals("Dat kost € 5", Tongue.spoken("Dat kost € 5", false))
+    }
 }

@@ -89,7 +89,7 @@ class ServerTest {
             sh("ssh-keygen", "-q", "-t", "rsa", "-m", "PEM", "-N", "", "-f", "$d/u1"); sh("ssh-keygen", "-q", "-t", "ed25519", "-N", "geheim", "-f", "$d/u2"); auth.appendText(File(d, "u1.pub").readText() + File(d, "u2.pub").readText())
             assertEquals("1", Ssh.exec(target("u1", File(d, "u1").readText()), "echo 1").out.trim()); val u2 = File(d, "u2").readText(); assertEquals("2", Ssh.exec(target("u2", u2, pass = "geheim"), "echo 2").out.trim()); fails("key") { Ssh.publicOf(u2, "fout") }; assertTrue(Ssh.publicOf(u2, "geheim").startsWith("ssh-ed25519"))
             // The server restarts: the open connection is replaced. Afterwards it has only one kind of key.
-            p.destroy(); p.waitFor(); ProcessBuilder("pkill", "-P", p.pid().toString()).start().waitFor(); Ssh.drop("d"); p = start("ed25519"); val h = Ssh.probe("127.0.0.1", port); assertEquals(HostPrint("ssh-ed25519", print("ed25519")), h); assertEquals("terug", Ssh.exec(target("d", h = h), "echo terug").out.trim())
+            p.destroy(); p.waitFor(); ProcessBuilder("pkill", "-P", Process::class.java.getMethod("pid").invoke(p).toString()).start().waitFor(); Ssh.drop("d"); p = start("ed25519"); val h = Ssh.probe("127.0.0.1", port); assertEquals(HostPrint("ssh-ed25519", print("ed25519")), h); assertEquals("terug", Ssh.exec(target("d", h = h), "echo terug").out.trim())
         } finally { for (i in listOf("d", "u1", "u2", "ked25519", "kecdsa", "krsa")) Ssh.drop(i); p.destroy(); p.waitFor(); d.deleteRecursively() }
     }
 }

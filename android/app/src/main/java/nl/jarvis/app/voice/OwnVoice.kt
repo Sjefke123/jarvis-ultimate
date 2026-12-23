@@ -11,7 +11,7 @@ import java.util.concurrent.Executors
 /** The voice that comes with JARVIS: Dutch and English, made on the phone itself, without internet or another app. */
 class OwnVoice(private val app: App, private val done: (Int, Boolean) -> Unit) {
     companion object { const val PREFIX = "jarvis:"; val available get() = Wake.available }
-    private val worker = Executors.newSingleThreadExecutor { Thread(it, "voice") }; @Volatile private var turn = 0; @Volatile private var track: AudioTrack? = null; private var engine: OfflineTts? = null; private var lang = ""
+    private val worker = Executors.newSingleThreadExecutor { Thread(it, "voice") }; private val player = Executors.newSingleThreadExecutor { Thread(it, "voice-out") }; @Volatile private var turn = 0; @Volatile private var track: AudioTrack? = null; private var engine: OfflineTts? = null; private var lang = ""
     @Volatile var error = ""; private set
 
     /** The pronunciation data has to be real files; the voice itself is read straight from the app. */
@@ -22,11 +22,17 @@ class OwnVoice(private val app: App, private val done: (Int, Boolean) -> Unit) {
     }
     private fun engine(l: String): OfflineTts { engine?.let { if (lang == l) return it; engine = null; it.release() }; return OfflineTts(app.assets, OfflineTtsConfig(model = OfflineTtsModelConfig(vits = OfflineTtsVitsModelConfig(model = "tts/$l/voice.onnx", tokens = "tts/$l/tokens.txt", dataDir = data()), numThreads = 2))).also { engine = it; lang = l } }
 
+    /** Loads the voice ahead of time, so the first answer starts sooner. */
+    fun warm(l: String) { if (lang != l) worker.execute { try { engine(l) } catch (e: Throwable) { android.util.Log.e("JARVIS", "Eigen stem", e) } } }
+    /** The next sentence is made while this one plays, so there is no gap between them. */
     fun say(text: String, l: String, round: Int) {
-        val me = turn; worker.execute {
-            var ok = false
-            try { if (me == turn) { val a = engine(l).generate(text, 0, app.prefs.speed.coerceIn(0.5f, 2f)); if (me == turn && a.samples.isNotEmpty()) { play(a.samples, a.sampleRate, me); ok = true } }; error = "" } catch (e: Throwable) { error = e.message ?: e.javaClass.simpleName; android.util.Log.e("JARVIS", "Eigen stem", e) }
-            app.main.post { if (me == turn) done(round, ok) }
+        val me = turn; fun end(ok: Boolean) = app.main.post { if (me == turn) done(round, ok) }
+        worker.execute {
+            if (me != turn) return@execute
+            try {
+                val a = engine(l).generate(text, 0, app.prefs.speed.coerceIn(0.5f, 2f)); error = ""
+                player.execute { var ok = false; try { if (me == turn && a.samples.isNotEmpty()) { play(a.samples, a.sampleRate, me); ok = true } } catch (e: Throwable) { error = e.message ?: e.javaClass.simpleName; android.util.Log.e("JARVIS", "Afspelen", e) }; end(ok) }
+            } catch (e: Throwable) { error = e.message ?: e.javaClass.simpleName; android.util.Log.e("JARVIS", "Eigen stem", e); player.execute { end(false) } }
         }
     }
     private fun play(s: FloatArray, rate: Int, me: Int) {
@@ -36,7 +42,8 @@ class OwnVoice(private val app: App, private val done: (Int, Boolean) -> Unit) {
             // A short silence at the end keeps the last sound from being cut off.
             val pcm = ShortArray(s.size + rate / 8) { i -> if (i < s.size) (s[i].coerceIn(-1f, 1f) * 32767).toInt().toShort() else 0 }; t.play(); var i = 0
             while (i < pcm.size && me == turn) { val n = t.write(pcm, i, minOf(2048, pcm.size - i)); if (n <= 0) break; i += n }
-            if (me == turn) { t.stop(); val end = System.currentTimeMillis() + 1500; while (me == turn && t.playbackHeadPosition < pcm.size && System.currentTimeMillis() < end) Thread.sleep(20) }
+            // stop() plays what is left, but resets the position: so work out beforehand how long that takes.
+            if (me == turn) { val left = (pcm.size - t.playbackHeadPosition).coerceAtLeast(0) * 1000L / rate; t.stop(); val end = System.currentTimeMillis() + left; while (me == turn && System.currentTimeMillis() < end) Thread.sleep(10) }
         } finally { track = null; try { t.release() } catch (_: Exception) {} }
     }
     fun stop() { turn++; try { track?.pause(); track?.flush() } catch (_: Exception) {} }

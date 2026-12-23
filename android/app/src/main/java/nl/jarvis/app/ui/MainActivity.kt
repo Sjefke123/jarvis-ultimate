@@ -81,7 +81,7 @@ class MainActivity : Activity() {
 
     // ---- voice ---------------------------------------------------------------------------------------------------------
     fun talk(hands: Boolean = app.prefs.handsfree) { ask(Manifest.permission.RECORD_AUDIO) { ok -> if (ok) { chat?.attachVoice(); app.voice.listen(hands) } else app.toast(if (app.nl) "Zonder microfoon kan JARVIS je niet horen. Je kunt dit aanzetten bij de app-instellingen van Android." else "JARVIS can't hear you without the microphone. You can turn it on in Android's app settings.") } }
-    private fun voice(w: String) { val s = app.voice.state; if (w == "level") { voiceView?.level(); return }; if (s == Talk.IDLE && app.voice.problem.isEmpty()) { voiceView?.let { root.removeView(it); voiceView = null }; return }; val v = voiceView ?: (if (s == Talk.IDLE) null else VoiceView(this).also { voiceView = it; root.addView(it, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)); it.appear() }); v?.update() }
+    private fun voice(w: String) { val s = app.voice.state; if (w == "level") { voiceView?.level(); return }; if (s == Talk.IDLE && app.voice.problem.isEmpty()) { voiceView?.let { root.removeView(it); voiceView = null }; return }; if (s == Talk.IDLE && voiceView == null) { if (app.visible) app.toast(app.voice.problem); return }; val v = voiceView ?: (if (s == Talk.IDLE) null else VoiceView(this).also { voiceView = it; root.addView(it, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)); it.appear() }); v?.update() }
     fun closeVoice() { app.voice.stop(); voiceView?.let { root.removeView(it) }; voiceView = null }
 
     // ---- permissions, files and lock --------------------------------------------------------------------------------------
