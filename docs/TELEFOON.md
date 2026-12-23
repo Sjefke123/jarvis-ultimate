@@ -31,6 +31,22 @@ De microfoon gaat alleen aan na een tik, of na “Hey JARVIS” als je dat apart
 
 De beste herkenning is **Beter verstaan** (Parakeet, 466 MB). Die haalt JARVIS één keer op via wifi en werkt daarna zonder internet. Hij kan alleen nog Nederlandse en Engelse letters kiezen; Russisch of Grieks kan er dus niet meer uitkomen. Is die er nog niet, dan gebruikt JARVIS met internet de herkenning van je telefoon en zonder internet de ingebouwde (Whisper base). Kiezen kan bij **Meer → Stem en spraak**.
 
+## AI kiezen
+
+Alles staat bij **Meer → AI kiezen**. Tik je in het gesprek bovenaan op JARVIS, dan kan het ook.
+
+| Keuze | Wat het doet |
+|---|---|
+| Automatisch | Met wifi: online AI. Zonder wifi: het model op je telefoon. Is er een computer gekoppeld, dan gaat die voor |
+| Alleen online | Alleen de API's die jij hebt aangezet |
+| Alleen op je telefoon | Niets gaat naar internet |
+
+- **Online AI**: zet aan wat JARVIS mag gebruiken: FreeLLMAPI, Google Gemini, Groq, OpenRouter, Cerebras, Mistral, OpenAI, Claude, DeepSeek, Ollama of een eigen adres. Elke dienst heeft een eigen sleutel.
+- Doet de eerste het niet, dan neemt JARVIS de volgende. Een dienst die net fout ging, staat even achteraan.
+- **Mobiele data**: je telefoon antwoordt eerst. Kan die het niet, dan toch online. Met “Online ook met mobiele data” gaat online altijd voor.
+- Wisselen gaat vanzelf als wifi komt of weggaat. Zonder internet heb je wel een model op je telefoon nodig.
+- Je kunt ook zeggen: “gebruik lokale AI” of “gebruik de API”.
+
 ## Snelheid en offline
 
 Alles staat bij **Meer → Snelheid en offline**. Je kunt het ook zeggen.

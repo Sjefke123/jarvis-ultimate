@@ -13,6 +13,24 @@ class LogicTest {
         assertEquals(Power.FULL, p(5, charging = true)); assertEquals(Power.BALANCED, p(90, save = true)); assertEquals(Power.OFF, p(10, save = true))
         assertEquals(Power.OFF, p(5, charging = true, rules = r.copy(chargingFull = false)))
     }
+    private val wifi = Link(true, false, true); private val cell = Link(false, true, true); private val none = Link(false, false, false)
+    private fun way(l: Link, route: String = "auto", pr: Prefer = Prefer.AUTO, more: Boolean = false, pc: Boolean = false, up: Boolean = false, on: Boolean = l.net, ph: Boolean = true) = Route.order(route, pr, l, more, pc, up, on, ph)
+    @Test fun wifiChoosesOnlineAndWithoutItThePhone() {
+        assertEquals(listOf("online", "phone"), way(wifi)); assertEquals(listOf("phone"), way(none)); assertEquals(listOf("phone", "online"), way(cell)); assertEquals(listOf("online", "phone"), way(cell, more = true))
+        assertEquals(listOf("online", "phone"), way(wifi, pr = Prefer.FAST)); assertEquals(listOf("phone", "online"), way(wifi, pr = Prefer.LOCAL)); assertEquals(listOf("online", "phone"), way(cell, pr = Prefer.ONLINE))
+        assertEquals(listOf("online"), way(cell, ph = false)); assertEquals(listOf("phone"), way(wifi, "phone")); assertEquals(listOf("online"), way(wifi, "online")); assertEquals(emptyList<String>(), way(none, "online"))
+        assertEquals(listOf("pc", "online", "phone"), way(wifi, pc = true, up = true)); assertEquals(listOf("online", "phone", "pc"), way(wifi, pc = true)); assertEquals(emptyList<String>(), way(none, ph = false))
+    }
+    @Test fun onlyTickedAndReachableOnlineAiIsUsed() {
+        val a = Source("p1", "Groq", "https://api.groq.com/openai/v1", "x"); val b = Source("b", "Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "y", false); val home = Source("c", "FreeLLMAPI", "http://192.168.1.5:3001/v1", "auto"); val tail = Source("d", "Thuis", "http://100.101.1.2:3001/v1", ""); val all = listOf(a, b, home, tail)
+        fun ids(l: Link, tired: Set<String> = emptySet()) = Route.usable(all, l) { it in tired }.map { it.id }
+        assertEquals(listOf("p1", "c", "d"), ids(wifi)); assertEquals(listOf("p1", "d"), ids(cell)); assertEquals(emptyList<String>(), ids(none)); assertEquals(listOf("c", "d"), ids(Link(true, false, false)))
+        assertEquals(listOf("c", "d", "p1"), ids(wifi, setOf("p1"))); assertEquals(listOf("p1", "c", "d"), ids(cell.copy(vpn = true))); assertTrue(home.free && tail.free && !a.free); assertEquals("provider", a.secret); assertEquals("provider.c", home.secret); assertEquals("192.168.1.5", home.host)
+    }
+    @Test fun aUsableModelIsSuggested() {
+        assertEquals("auto", Route.suggest(listOf("gpt-4o", "auto"))); assertEquals("models/gemini-2.5-flash", Route.suggest(listOf("models/gemini-2.5-pro", "models/gemini-2.5-flash", "models/gemini-2.5-flash-image", "models/gemini-2.5-flash-preview-tts"))); assertEquals("mistral-small-latest", Route.suggest(listOf("codestral-latest", "mistral-small-latest"))); assertEquals("", Route.suggest(emptyList())); assertEquals("iets", Route.suggest(listOf("iets")))
+        assertTrue(Route.known.all { it.url.startsWith("https://") || Pairing.privateHost(Source("", "", it.url, "").host) }); assertEquals(Route.known.size, Route.known.map { it.name }.distinct().size)
+    }
     @Test fun heatAlwaysWins() { assertEquals(Power.SAVER, p(100, charging = true, heat = 3)); assertEquals(Power.OFF, p(100, charging = true, heat = 4)); assertEquals(Power.BALANCED, p(100, heat = 2)); assertEquals(Power.OFF, p(100, heat = 4, rules = r.copy(ignore = true))); assertEquals(Power.FULL, p(3, rules = r.copy(ignore = true))) }
     @Test fun thresholdsStayOrdered() { val n = BatteryRules(full = 10, balanced = 5, saver = 40).normalized(); assertTrue(n.saver <= n.balanced && n.balanced <= n.full); assertEquals(Power.OFF, p(39, rules = BatteryRules(10, 5, 40))) }
     @Test fun limitsShrinkWithPower() { val l = Power.entries.map { BatteryPolicy.limits(it, 8, 8000) }; assertTrue(l[0].maxModelMb > l[1].maxModelMb && l[1].maxModelMb > l[2].maxModelMb); assertEquals(0, l[3].threads); assertTrue(l[0].threads <= 6) }
@@ -188,7 +206,7 @@ class LogicTest {
     }
     @Test fun speedAndOfflineByVoice() {
         fun c(t: String) = Commands.find(t)?.let { (it as? PhoneCommand.Tool)?.args?.toString() }
-        assertEquals("{what=jarvis_offline, value=aan}", c("Jarvis, werk offline")); assertEquals("{what=jarvis_offline, value=aan}", c("doe alles offline")); assertEquals("{what=jarvis_offline, value=uit}", c("ga weer online"))
+        assertEquals("{what=jarvis_offline, value=aan}", c("Jarvis, werk offline")); assertEquals("{what=jarvis_offline, value=aan}", c("doe alles offline")); assertEquals("{what=jarvis_offline, value=uit}", c("ga weer online")); assertEquals("{what=jarvis_offline, value=aan}", c("gebruik lokale ai")); assertEquals("{what=jarvis_offline, value=uit}", c("gebruik de api")); assertEquals("{what=jarvis_offline, value=uit}", c("kies automatisch de ai"))
         assertEquals("{what=jarvis_engine, value=gpu}", c("gebruik gpu in plaats van cpu")); assertEquals("{what=jarvis_pace, value=snel}", c("wees sneller")); assertEquals("{what=jarvis_pace, value=slim}", c("wees slimmer"))
     }
     @Test fun computersByVoice() {

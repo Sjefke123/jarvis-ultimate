@@ -57,7 +57,7 @@ class Voice(private val app: App) : TextToSpeech.OnInitListener {
     /** The phone has a voice of its own; without one JARVIS uses the voice that comes with the app. */
     val phoneSpeech get() = ttsOk || !ttsKnown; val hasSpeech get() = ttsOk || OwnVoice.available; val hasRecognizer get() = SpeechRecognizer.isRecognitionAvailable(app)
     val canListen get() = hasRecognizer || canRecord
-    private val canRecord get() = Ears.available || !app.offline && app.pc.online || !app.offline && app.prefs.provUrl.isNotEmpty()
+    private val canRecord get() = Ears.available || !app.offline && app.pc.online || !app.offline && app.brain.sources().isNotEmpty()
     /** The phone's own recognition is used first, unless it recently turned out not to work or the user chose the built-in one. */
     val phoneListens get() = hasRecognizer && !(app.offline && Ears.available) && when (app.prefs.ears) { "own" -> !canRecord; "phone" -> true; else -> !canRecord || !ears.best && (app.internet() || !Ears.available) && System.currentTimeMillis() > app.prefs.earsSkip }
     private fun skip() { if (app.prefs.ears == "auto") app.prefs.earsSkip = System.currentTimeMillis() + 7 * 86_400_000L }
@@ -117,7 +117,7 @@ class Voice(private val app: App) : TextToSpeech.OnInitListener {
         if (!ears.speech(wav)) return ""
         val l = app.prefs.sttLang; val own = app.prefs.ears == "own" || ears.best; val ways = ArrayList<() -> String>()
         if (app.pc.online && !own && !app.offline) ways.add { app.pc.transcribe(wav, l) }; if (Ears.available) ways.add { ears.hear(wav, l) }; if (app.pc.online && own && !app.offline) ways.add { app.pc.transcribe(wav, l) }
-        if (app.prefs.provUrl.isNotEmpty() && !app.offline) ways.add { Provider(app.prefs.provName, app.prefs.provUrl, app.secrets["provider"]).transcribe(wav, l) }
+        if (!app.offline) for (s in app.brain.sources()) ways.add { app.brain.provider(s).transcribe(wav, l) }
         var bad: Throwable? = null; for (w in ways) try { val t = w(); if (Script.foreign(t)) continue; return t } catch (e: Throwable) { android.util.Log.e("JARVIS", "Verstaan", e); if (bad == null) bad = e }
         if (bad == null) return ""; throw ApiError(0, bad.message ?: if (app.nl) "Verstaan lukte niet." else "Speech recognition failed.")
     }

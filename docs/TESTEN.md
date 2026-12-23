@@ -56,7 +56,7 @@ Uitgevoerd met de ondertekende APK 1.0.2 in een virtuele Android 9 (x86_64). De 
 
 | Test | Uitkomst |
 |---|---|
-| Automatische tests van de app, met een echte SSH-server | 56 geslaagd, 0 mislukt |
+| Automatische tests van de app, met een echte SSH-server | 64 geslaagd, 0 mislukt |
 | Installeren over de vorige versie heen, met behoud van gegevens | geslaagd |
 | Kiezen wat JARVIS mag bedienen, en een onderdeel uitzetten | geslaagd |
 | Toestemming vragen; zonder antwoord gebeurt er niets | geslaagd |
@@ -64,6 +64,8 @@ Uitgevoerd met de ondertekende APK 1.0.2 in een virtuele Android 9 (x86_64). De 
 | Skill laten maken: ingebouwde fout gevonden, hersteld, getest, geïnstalleerd en gebruikt | geslaagd |
 | Zwevend logo boven een andere app: slepen, één keer tikken om te luisteren, twee keer voor de balk | geslaagd |
 | Opdracht typen en toestemming vragen in de zwevende balk | geslaagd |
+| Meer online AI's (versie 1.0.3): eerste onbereikbaar, tweede aan de limiet | de derde gaf antwoord; de volgende vraag ging er direct heen |
+| Wifi uit en weer aan terwijl de app open staat (1.0.3) | JARVIS ziet het direct en gaat vanzelf weer online. Het model op de telefoon zelf draait niet in dit testtoestel; die volgorde is alleen met automatische tests gecontroleerd |
 | Computer koppelen via SSH met vingerafdruk, eigen sleutel en live cijfers | geslaagd |
 | Volledige toegang aanzetten en na toestemming als root een bestand schrijven | geslaagd |
 | Alle 14 aangeboden modellen vindbaar bij de bron | geslaagd |

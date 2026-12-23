@@ -3,6 +3,8 @@ package nl.jarvis.app.data
 import android.content.Context
 import nl.jarvis.app.logic.BatteryRules
 import nl.jarvis.app.logic.Prefer
+import nl.jarvis.app.logic.Source
+import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
@@ -20,7 +22,14 @@ class Prefs(c: Context) {
     var pcUrls by P(""); var pcUrl by P(""); var pcFp by P(""); var pcName by P(""); var deviceId by P(""); var allowControl by P(true)
     // where answers come from: auto, pc, online, phone
     var route by P("auto")
-    var provUrl by P(""); var provModel by P(""); var provName by P("")
+    // from before there could be more than one online AI; read once by [sources]
+    private var provUrl by P(""); private var provModel by P(""); private var provName by P(""); private var provs by P("")
+    /** Without wifi the AI on the phone answers first; with this on, online AI is also first over mobile data. */
+    var mobileAi by P(false)
+    /** The online AIs, in the order in which JARVIS tries them. */
+    var sources: List<Source>
+        get() = if (provs.isEmpty()) (if (provUrl.isEmpty()) emptyList() else listOf(Source(Source.FIRST, provName.ifEmpty { "Online" }, provUrl, provModel))) else JSONArray(provs).let { a -> (0 until a.length()).map { a.getJSONObject(it) }.map { Source(it.getString("id"), it.getString("name"), it.getString("url"), it.optString("model"), it.optBoolean("on", true)) } }
+        set(v) { provs = JSONArray(v.map { JSONObject().put("id", it.id).put("name", it.name).put("url", it.url).put("model", it.model).put("on", it.on) }).toString() }
     // voice
     var speak by P(true); var speed by P(1.0f); var pitch by P(1.0f); var volume by P(1.0f); var voice by P(""); var handsfree by P(false); var offlineSpeech by P(false); var sttLang by P("auto"); /* who listens: auto, phone or own */ var ears by P("auto"); /* until when the phone's own recognition is skipped, because it does not work here */ var earsSkip by P(0L); /* fetch the better recognition by itself over wifi */ /* "Jarvis" is enough, without "hey" */ var wakeShort by P(true); var wakeAsked by P(false); var earsAuto by P(true); var earsAsked by P(0L); /* bigger, more open text, short sentences and typed answers read aloud */ var easy by P(false); var wake by P(false); var wakeConsent by P(false); var wakeSense by P(0.5f)
     // notifications: "direct" keeps a connection open, "zuinig" looks every 15 minutes, "uit"

@@ -26,6 +26,7 @@ import nl.jarvis.app.git.GitHub
 import nl.jarvis.app.logic.Models
 import nl.jarvis.app.logic.PhoneBot
 import nl.jarvis.app.logic.Prefer
+import nl.jarvis.app.logic.Source
 import nl.jarvis.app.net.*
 import nl.jarvis.app.service.Notes
 import org.json.JSONArray
@@ -66,7 +67,7 @@ class Makes private constructor(private val app: App) {
     fun resume() { for (p in all.values) if (p.step.busy && !busy(p)) start(p); if (running.isNotEmpty()) app.keepAlive("make", true) }
     fun status(): String = running.keys.mapNotNull { all[it] }.joinToString(" · ") { "${it.title}: ${it.status}" }.ifEmpty { t("Apps maken", "Making apps") }
 
-    private fun maker(coder: Coder = Coder(app)) = Maker(nl, { coder.also { it.check() } }, ::hub, { listOfNotNull(app.secrets["github"], app.secrets["provider"], app.secrets["token"]) }, { app.changed("make") }, ::sign, { me -> all.values.filter { it !== me }.map { it.slug }.toSet() })
+    private fun maker(coder: Coder = Coder(app)) = Maker(nl, { coder.also { it.check() } }, ::hub, { listOfNotNull(app.secrets["github"], app.secrets["token"]) + app.prefs.sources.mapNotNull { app.secrets[it.secret] } }, { app.changed("make") }, ::sign, { me -> all.values.filter { it !== me }.map { it.slug }.toSet() })
     private fun start(p: Project) {
         val c = Coder(app); val m = maker(c); if (running.putIfAbsent(p.id, m) != null) return; coders[p.id] = c; app.keepAlive("make", true); app.changed("make")
         app.io {
@@ -106,19 +107,22 @@ class Makes private constructor(private val app: App) {
 class Coder(private val app: App) : Ai {
     @Volatile private var call: okhttp3.Call? = null
     fun stop() { call?.cancel() }
-    private fun order(): List<String> { val b = PhoneBot.CODING; val on = app.prefs.provUrl.isNotEmpty(); val ph = app.local.pick(b) != null; val pr = app.prefs.bot(b.id).first; val l = when (app.prefs.route) { "online" -> listOf("online"); "phone" -> listOf("phone"); else -> if (pr == Prefer.LOCAL) listOf("phone", "online") else listOf("online", "phone") }; return l.filter { it == "online" && on || it == "phone" && ph } }
+    private fun order(): List<String> { val b = PhoneBot.CODING; val on = app.brain.sources().isNotEmpty(); val ph = app.local.pick(b) != null; val pr = app.prefs.bot(b.id).first; val l = when (app.prefs.route) { "online" -> listOf("online"); "phone" -> listOf("phone"); else -> if (pr == Prefer.LOCAL) listOf("phone", "online") else listOf("online", "phone") }; return l.filter { it == "online" && on || it == "phone" && ph } }
     fun ready() = order().isNotEmpty()
     fun check() { if (!ready()) throw ApiError(0, if (app.nl) "Stel eerst een AI in bij Meer → AI-modellen: een online aanbieder of een model op dit toestel." else "Set up an AI first under More → AI models: an online provider or a model on this phone.", "noai") }
     override val chars: Int get() = if (order().firstOrNull() == "phone") (app.local.limits().ctx * 3 / 2).coerceAtLeast(3000) else 60_000
     override fun ask(system: String, user: String, code: Boolean): String {
         check(); var last: ApiError? = null; val msgs = JSONArray().put(obj("role" to "system", "content" to system)).put(obj("role" to "user", "content" to user))
-        for (kind in order()) for (i in 0 until if (kind == "online") 3 else 1) try {
-            return if (kind == "phone") phone(msgs, code) else { val pv = Provider(app.prefs.provName.ifEmpty { "Online" }, app.prefs.provUrl, app.secrets["provider"]); pv.chat(model(), msgs, null, if (code) 8000 else 3000, 0.2, null, { call = it }) {}.text }
-        } catch (e: ApiError) { if (e.code == "stopped") throw e; last = e; if (kind == "online" && i < 2) { if (e.status in setOf(401, 403, 404) || e.code == "plain") break; Thread.sleep(if (e.status == 429) 25_000 else 4_000) } }
+        for (kind in order()) { if (kind == "phone") try { return phone(msgs, code) } catch (e: ApiError) { if (e.code == "stopped") throw e; last = e; continue }
+            // Every ticked AI gets a turn before waiting and starting over.
+            val left = app.brain.sources().toMutableList(); for (i in 0..2) { var busy = false
+                for (s in left.toList()) try { return app.brain.provider(s).chat(model(s), msgs, null, if (code) 8000 else 3000, 0.2, null, { call = it }) {}.text.also { app.brain.worked(s) } }
+                catch (e: ApiError) { if (e.code == "stopped") throw e; last = e; app.brain.failed(s, e); if (e.status in setOf(401, 403, 404) || e.code == "plain") left.remove(s) else if (e.status == 429) busy = true }
+                if (left.isEmpty()) break; if (i < 2) Thread.sleep(if (busy) 25_000 else 4_000) } }
         throw last!!
     }
     /** Same choice as in conversations: the programming model, or the smartest one of FreeLLMAPI. */
-    private fun model(): String { val own = app.prefs.bot(PhoneBot.CODING.id).second.takeIf { it.isNotEmpty() && Models.catalog.none { m -> m.id == it } && !it.startsWith("eigen-") }; return own ?: if (app.prefs.provUrl.contains(":3001") || app.prefs.provName == "FreeLLMAPI") "auto:smart" else app.prefs.provModel }
+    private fun model(s: Source): String { val own = app.prefs.bot(PhoneBot.CODING.id).second.takeIf { it.isNotEmpty() && Models.catalog.none { m -> m.id == it } && !it.startsWith("eigen-") }; return own ?: if (s.free) "auto:smart" else s.model }
     private fun phone(msgs: JSONArray, code: Boolean): String = synchronized(Coder::class.java) {
         val lim = app.local.limits(); if (lim.threads == 0) throw ApiError(0, if (app.nl) "De batterij is te laag of de telefoon te warm voor een model op dit toestel. Leg hem aan de lader en ga dan verder." else "The battery is too low or the phone too hot for a model on this phone. Charge it and then continue.", "battery"); val m = app.local.pick(PhoneBot.CODING) ?: throw ApiError(0, "Geen model op dit toestel.")
         app.local.use { app.local.provider(m, lim).chat(m.id, msgs, null, if (code) lim.ctx / 2 else minOf(lim.ctx / 3, 1200), 0.2, Local.NO_THINK, { call = it }) {}.text }

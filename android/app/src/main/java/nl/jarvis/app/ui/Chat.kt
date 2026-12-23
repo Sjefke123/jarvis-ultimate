@@ -35,8 +35,8 @@ class ChatScreen(m: MainActivity) : Screen(m) {
     fun header(): View = LinearLayout(m).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ui.dp(10), 0, 0, 0); isFocusable = true; background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x2234D399), null, null); contentDescription = t("Kies waar antwoorden vandaan komen", "Choose where answers come from"); setOnClickListener { route() }
         addView(ui.col(ui.text("JARVIS", 18, C.TEXT, true), LinearLayout(m).apply { gravity = Gravity.CENTER_VERTICAL; dot = View(m); addView(dot, LinearLayout.LayoutParams(ui.dp(7), ui.dp(7)).apply { marginEnd = ui.dp(6) }); source = ui.text("", 12.5f, C.MUTED, false, 1); addView(source) }, gap = 3), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)); status() }
     override fun actions() = listOf(ui.iconButton(R.drawable.ic_history, t("Eerdere gesprekken", "Past conversations"), C.MUTED) { m.open(HistoryScreen(m) { open(it) }) }, ui.iconButton(R.drawable.ic_plus, t("Nieuw gesprek", "New conversation"), C.MUTED) { fresh() })
-    private fun status() { app.io { val s = app.brain.current(); app.main.post { source?.text = s; dot?.background = ui.box(if (s.startsWith("Nog geen") || s.startsWith("No AI")) C.WARN else C.ACCENT, 4, null) } } }
-    private fun route() { val k = listOf("auto", "pc", "online", "phone"); ui.choose(t("Waar komen antwoorden vandaan?", "Where do answers come from?"), listOf(t("Automatisch", "Automatic") to t("Je computer als die bereikbaar is, anders online of op dit toestel", "Your computer when reachable, otherwise online or on this phone"), t("Alleen mijn computer", "Only my computer") to (if (app.prefs.paired) app.pc.host + if (app.pc.online) t(" · bereikbaar", " · reachable") else t(" · niet bereikbaar", " · not reachable") else t("Nog niet gekoppeld", "Not linked yet")), t("Alleen online aanbieder", "Only online provider") to app.prefs.provName.ifEmpty { t("Nog niet ingevuld", "Not set up yet") }, t("Alleen op dit toestel", "Only on this phone") to t("Niets verlaat je telefoon", "Nothing leaves your phone")).mapIndexed { i, (a, b) -> Triple(a, b, app.prefs.route == k[i]) }) { app.prefs.route = k[it]; status() } }
+    private fun status() { app.io { val s = app.brain.current(); app.main.post { source?.text = s; dot?.background = ui.box(if (s.startsWith("Nog geen") || s.startsWith("Geen ") || s.startsWith("No ")) C.WARN else C.ACCENT, 4, null) } } }
+    private fun route() = pickRoute(m) { status() }
 
     override fun build(): View {
         list = ui.col(gap = 0).apply { setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(16)) }; scroll = ScrollView(m).apply { isVerticalScrollBarEnabled = false; isFillViewport = true; addView(list, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) }
@@ -49,7 +49,7 @@ class ChatScreen(m: MainActivity) : Screen(m) {
     }
     private var hold = false
     override fun shown() { attachVoice(); status() }
-    override fun event(what: String) { if (what in setOf("pc", "models", "battery", "status")) status() }
+    override fun event(what: String) { if (what in setOf("pc", "models", "battery", "status", "net")) status() }
     fun prefill(s: String) { input.setText(s); input.setSelection(s.length); input.requestFocus() }
     fun fresh() { if (busy) app.brain.stop(); live = null; id = ""; app.voice.chat = ""; start(); button() }
     private fun button() { val typing = input.text.isNotBlank() || images.isNotEmpty(); val (ic, l) = if (busy) R.drawable.ic_stop to t("Stoppen", "Stop") else if (typing) R.drawable.ic_send to t("Versturen", "Send") else R.drawable.ic_mic to t("Praten. Houd ingedrukt om te praten en laat los om te versturen", "Talk. Hold to speak and release to send"); action.setImageResource(ic); action.contentDescription = l; action.background = ui.ripple(ui.box(C.ACCENT, 23, null), 23); action.imageTintList = android.content.res.ColorStateList.valueOf(0xFF00130C.toInt()) }

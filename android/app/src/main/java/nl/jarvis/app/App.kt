@@ -23,6 +23,7 @@ import nl.jarvis.app.device.Browser
 import nl.jarvis.app.device.Grants
 import nl.jarvis.app.device.Tools
 import nl.jarvis.app.logic.BatteryState
+import nl.jarvis.app.logic.Link
 import nl.jarvis.app.make.Makes
 import nl.jarvis.app.net.*
 import nl.jarvis.app.auto.Auto
@@ -57,12 +58,17 @@ class App : Application(), Application.ActivityLifecycleCallbacks {
         super.onCreate(); if (android.os.Process.isIsolated()) return // the sandbox for skills has no access to anything
         prefs = Prefs(this); secrets = Secrets(this); store = Store(this); pc = Pc(this); sync = Sync(this); tools = Tools(this); local = Local(this); brain = Brain(this); voice = Voice(this); skills = Skills(this); factory = Factory(this)
         Ssh.onTunnels = { n -> keepAlive("tunnel", n > 0); changed("tunnels") }
-        auto.start(); Notes.channels(this); registerActivityLifecycleCallbacks(this)
+        auto.start(); watchNet(); Notes.channels(this); registerActivityLifecycleCallbacks(this)
         registerReceiver(object : BroadcastReceiver() { private var last = 0L; override fun onReceive(c: Context, i: Intent) { changed("battery"); if (local.running.isNotEmpty() && local.limits().threads == 0) io { local.stop() }; if (System.currentTimeMillis() - last > 60_000) { last = System.currentTimeMillis(); pc.sendInfo() } } }, IntentFilter(Intent.ACTION_BATTERY_CHANGED).apply { addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED) })
     }
     fun io(f: () -> Unit) { pool.execute { try { f() } catch (e: Exception) { android.util.Log.w("JARVIS", "achtergrondtaak: ${e.javaClass.simpleName}") } } }
     /** Is there really internet, not just a wifi network without it? */
     fun internet(): Boolean = try { val c = getSystemService(android.net.ConnectivityManager::class.java)!!; c.getNetworkCapabilities(c.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true } catch (e: Exception) { true }
+    /** Wifi or mobile data, and whether it really has internet. */
+    fun link(): Link = try { val c = getSystemService(android.net.ConnectivityManager::class.java)!!; val n = c.getNetworkCapabilities(c.activeNetwork); if (n == null) Link(false, false, false) else { val cell = n.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR); Link(!cell || n.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI), cell, n.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED), n.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)) } } catch (e: Exception) { Link(true, false, true) }
+    /** Follows the connection, so the right AI is ready the moment wifi comes or goes. */
+    private fun watchNet() { var was = link(); val look = Runnable { val now = link(); if (now != was) { was = now; brain.rested(); changed("net"); if (visible) brain.warm() } }
+        try { getSystemService(android.net.ConnectivityManager::class.java)!!.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() { private fun soon() { main.removeCallbacks(look); main.postDelayed(look, 700) }; override fun onAvailable(n: android.net.Network) = soon(); override fun onLost(n: android.net.Network) = soon(); override fun onCapabilitiesChanged(n: android.net.Network, c: android.net.NetworkCapabilities) = soon() }) } catch (_: RuntimeException) {} }
     /** The user wants everything to stay on this phone. */
     val offline get() = prefs.route == "phone"
     fun changed(what: String) { if (Looper.myLooper() == Looper.getMainLooper()) listeners.forEach { it(what) } else main.post { listeners.forEach { it(what) } } }
