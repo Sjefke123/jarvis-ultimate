@@ -80,7 +80,19 @@ Uitgevoerd met de ondertekende APK 1.0.2 in een virtuele Android 9 (x86_64). De 
 | Spraakherkenning van de telefoon faalt met fout 5: JARVIS neemt het over met de ingebouwde herkenning en voert de ingesproken opdracht uit, zonder server | geslaagd |
 | Wekmodel uit de app met dezelfde instellingen: “Hey Jarvis” op drie gevoeligheden, met en zonder ruis | steeds herkend, geen valse meldingen bij andere zinnen; getest op de computer |
 
+### Browser, e-mail en eigen skills (in de emulator, Android 9)
+
+De website, de mail en `pass-cli` waren hier nagemaakt voor de test; de verbinding, de browser en de app waren echt.
+
+- “Stuur een mail naar jan@voorbeeld.nl: ik kom iets later” opent de browser. JARVIS haalt twee logins op die bij de site horen. De eerste is expres fout, de tweede werkt. Een login voor GitHub met een naam die erop lijkt, werd niet gebruikt.
+- De site vraagt een code; JARVIS vraagt die aan de gebruiker en vult hem in.
+- De mail staat klaar en is op de server nog niet binnen. Pas na de tik op Verzenden kwam hij precies zo aan. Het wachtwoord staat niet in het logboek van Android.
+- JARVIS zegt “dat kan ik niet”, maakt zelf een skill, herstelt een fout daarin, neemt hem in gebruik en gebruikt hem bij de volgende vraag. “Stop” haalt hem weer weg. De antwoorden van de AI waren hierbij vast.
+- Apps zoeken via SSH als gewone gebruiker vindt websites die alleen op de server zelf bereikbaar zijn.
+
 ## Niet aangetoond
+
+- Inloggen en mailen bij de echte Outlook, Yahoo en Proton Mail: die sites waren vanuit de bouwomgeving niet te gebruiken. Ook het invullen door de Proton Pass-app in deze browser is niet getest.
 
 - Op Android: een echte telefoon, een echte stem, een model dat op de telefoon zelf draait (daarvoor is een ARM-telefoon nodig), Android 10 en nieuwer buiten GitHub Actions, en een Mac of Windows-computer via SSH.
 - Apps maken via een echt GitHub-account.

@@ -13,7 +13,7 @@ import org.json.JSONObject
 /** Skills on this phone first, then the ones on the linked computer. */
 class SkillsScreen(m: MainActivity) : Screen(m) {
     override val title = "Skills"; private lateinit var out: LinearLayout; private lateinit var work: LinearLayout; private lateinit var pcs: LinearLayout; private val sk get() = app.skills
-    override fun build(): View { work = ui.col(gap = 10); out = ui.col(gap = 10); pcs = ui.col(gap = 10); draw(); pc(); return ui.page(ui.button(t("Nieuwe skill maken", "Make a new skill"), icon = R.drawable.ic_plus) { make() }, work, out, pcs).first }
+    override fun build(): View { work = ui.col(gap = 10); out = ui.col(gap = 10); pcs = ui.col(gap = 10); draw(); pc(); return ui.page(ui.button(t("Nieuwe skill maken", "Make a new skill"), icon = R.drawable.ic_plus) { make() }, ui.group(ui.switchItem(R.drawable.ic_zap, t("Zelf skills maken", "Make skills by itself"), t("Als JARVIS iets niet kan. Alleen onschuldige skills gaan er vanzelf in. Zeg stop om te stoppen.", "When JARVIS can't do something. Only harmless skills go in by themselves. Say stop to stop."), app.prefs.autoSkill) { app.prefs.autoSkill = it }), work, out, pcs).first }
     override fun actions() = listOf(ui.iconButton(R.drawable.ic_download, t("Skill importeren", "Import skill")) { bring() })
     override fun event(what: String) { if (what == "skills") draw(); if (what == "event:skills.changed") pc() }
     private fun draw() {

@@ -32,7 +32,7 @@ class Prefs(c: Context) {
     var lock by P(false); var lockMinutes by P(1)
     // on-device model
     var battFull by P(60); var battBalanced by P(30); var battSaver by P(15); var battCharging by P(true); var battIgnore by P(false); var localOn by P(true); /* what the model computes on: auto, cpu or gpu */ var engine by P("auto"); private var engines by P("{}")
-    var syncAt by P(0L); var autoLearn by P(true)
+    var syncAt by P(0L); var autoLearn by P(true); /** Makes a skill by itself when JARVIS can't do something. */ var autoSkill by P(true)
     private var bots by P("{}"); private var benches by P("{}")
 
     var rules: BatteryRules get() = BatteryRules(battFull, battBalanced, battSaver, battCharging, battIgnore); set(v) { val n = v.normalized(); battFull = n.full; battBalanced = n.balanced; battSaver = n.saver; battCharging = n.chargingFull; battIgnore = n.ignore }

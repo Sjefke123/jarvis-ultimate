@@ -111,6 +111,31 @@ Zeg bijvoorbeeld: “laat Claude Code in project webshop de titel groter maken�
 
 JARVIS werkt samen met Proton Pass. Zeg “log in bij …” of “maak een account bij …”. Bij een nieuw account maakt JARVIS een sterk wachtwoord en vraagt jou om elke stap goed te keuren. JARVIS bewaart geen wachtwoorden van websites en vraagt nooit om je Proton-hoofdwachtwoord. Opslaan in Proton gaat via de Proton-app, of via het officiële `pass-cli` op je eigen computer.
 
+## Browser en e-mail
+
+JARVIS heeft een eigen browser: **Meer → Browser**. Of zeg het gewoon:
+
+- "Log in bij GitHub."
+- "Stuur een mail naar Jan: ik kom iets later."
+
+Zo gaat het:
+
+1. JARVIS opent de site.
+2. Moet je inloggen? Dan zoekt hij in jouw Proton Pass (via je eigen computer). Hij probeert alleen logins van díe site, hoogstens drie.
+3. Werkt het niet, of staat er niets in? Dan zegt hij dat. Je typt het zelf, of kiest **Stuur een code naar mij** of **Wachtwoord vergeten**.
+4. Vraagt de site een code? Die typ je in JARVIS.
+5. Bij een e-mail zie je aan wie en wat. Hij gaat pas weg als jij op **Verzenden** tikt.
+
+Je blijft ingelogd in deze browser. In het menu zie je wat JARVIS verstuurde, en wis je alles.
+
+Goed om te weten: Google staat inloggen in een browser binnen een app niet toe. Kies bij e-mail daarom **Gmail**: dan staat je bericht klaar in de Gmail-app.
+
+## Skills die JARVIS zelf maakt
+
+Kan JARVIS een opdracht niet doen, dan maakt hij er zelf een skill voor. Hij vraagt niets, hij zegt het alleen. Wil je hem niet? Zeg "stop", "nee" of "klaar".
+
+Alleen onschuldige skills gaan er vanzelf in. Wil een skill bij je contacten, geheugen, thuisnetwerk of een geheime sleutel, dan vraagt JARVIS het eerst. Uitzetten: **Meer → Skills → Zelf skills maken**. Het werkt niet bij minder dan 30% batterij, en hoogstens zes keer per dag.
+
 ## Apps en plugins maken
 
 1. Koppel GitHub bij **Meer → GitHub** met een eigen sleutel.

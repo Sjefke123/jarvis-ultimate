@@ -9,6 +9,7 @@ object Areas {
     val all = listOf(
         Area("base", "Timers, zaklamp, geluid en muziek", "Timers, flashlight, sound and music", "Ook wekker, volume en meldingen", "Also alarm, volume and notifications", setOf("phone_battery", "phone_flashlight", "phone_timer", "phone_alarm", "phone_ring", "phone_volume", "phone_media", "phone_notify")),
         Area("apps", "Apps, websites en routes", "Apps, websites and routes", "Openen op je scherm", "Open them on your screen", setOf("phone_open_app", "phone_open_url", "phone_apps", "navigate", "site_login", "password_find")),
+        Area("browser", "Browser in JARVIS en e-mail", "Browser in JARVIS and email", "Verzenden doe je altijd zelf", "You always press send yourself", setOf("email_send"), listOf("browser_"), true),
         Area("settings", "Instellingen van de telefoon", "Phone settings", "Helderheid, geluid, niet storen en meer", "Brightness, sound, do not disturb and more", setOf("setting_change", "settings_open")),
         Area("screen", "Meekijken met je scherm", "Look at your screen", "Alleen als jij er iets over vraagt", "Only when you ask about it", setOf("screen_look")),
         Area("people", "Contacten, berichten en bellen", "Contacts, messages and calls", "Verzenden en bellen doe je zelf", "You press send and call yourself", setOf("contacts_search", "message_prepare", "call_prepare")),

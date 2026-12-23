@@ -14,6 +14,18 @@ JARVIS kan zijn eigen beveiliging of code niet zelf aanpassen. Verbeteringen zij
 
 Skillcode draait in een aparte QuickJS-omgeving met een grens op tijd en geheugen, zonder toegang tot Node, bestanden of internet. Alles loopt via een doorgeefluik dat bij elke aanroep de permissies en de lijst met toegestane hosts controleert. Voor installatie volgen een controle op verdachte code, een controlegetal, een testrun en jouw akkoord. Geheimen zie je in skillcode alleen als `{{secret:naam}}`; de waarde wordt pas bij het versturen ingevuld, en alleen voor de hosts die erbij horen.
 
+Op de telefoon gaat een zelfgemaakte skill alleen vanzelf aan als hij slaagt voor zijn tests en de veiligheidscontrole, geen geheimen vraagt en geen recht heeft op geheugen, contacten, agenda, locatie, thuisnetwerk of andere skills. Ook internet én telefoonbediening samen vraagt altijd toestemming. De rest wacht op jouw ja.
+
+## Browser op de telefoon
+
+- Een wachtwoord uit Proton Pass wordt alleen ingevuld op de site waarvoor het bewaard is, en alleen over een beveiligde verbinding of in je eigen netwerk. Een naam die erop lijkt telt niet.
+- Het wachtwoord staat alleen tijdens het inloggen in het geheugen. Het gaat niet naar een AI of een logboek. Je Proton-wachtwoord typ je altijd zelf.
+- Een e-mail gaat alleen weg door jouw tik op Verzenden. JARVIS kijkt vlak daarvoor of de ontvanger en de tekst nog kloppen.
+- De AI kan geen wachtwoord- of codevakken lezen of invullen. Voor elke knop die iets kan veranderen vraagt JARVIS toestemming.
+- Na het lezen van een website kan de AI in dat antwoord alleen nog de browser gebruiken. Zo kan een website JARVIS geen opdrachten geven voor je telefoon of servers.
+- Gaat de tekst van een pagina naar een AI op internet, dan vraagt JARVIS dat eerst.
+- Sites krijgen geen microfoon, camera of locatie.
+
 ## Kluis
 
 API-sleutels, SSH-sleutels en wachtwoorden staan versleuteld (AES-256-GCM) in de database. De hoofdsleutel staat

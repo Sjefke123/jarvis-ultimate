@@ -217,4 +217,28 @@ class LogicTest {
         val i = AppScan.parse("@os\nDebian\nhuis\n@docker\n!none\n@ports\nLISTEN 0 128 127.0.0.1:8088 0.0.0.0:*\nLISTEN 0 128 127.0.0.1:41000 0.0.0.0:*\nLISTEN 0 128 0.0.0.0:22 0.0.0.0:*\n@end")!!
         assertEquals(listOf(8088), i.spots.map { it.port }); assertTrue(i.spots[0].local)
     }
+    /** A password only goes to the site it was saved for, however much another name looks like it. */
+    @Test fun passwordsStayWithTheirSite() {
+        for ((a, b) in listOf("https://github.com/login" to "github.com", "github.com" to "gist.github.com", "https://accounts.shop.co.uk" to "www.shop.co.uk", "https://outlook.com" to "login.live.com", "http://10.0.2.2:8090" to "10.0.2.2")) assertTrue("$a $b", Browse.fits(a, b))
+        for ((a, b) in listOf("https://github.com" to "github.com.evil.net", "https://github.com" to "github.co", "https://github.com" to "notgithub.com", "https://jan.github.io" to "piet.github.io", "https://a.co.uk" to "b.co.uk", "https://github.com" to "jan.github.io", "https://github.com@evil.net/" to "github.com", "https://10.0.2.2" to "10.0.2.3", "" to "github.com")) assertFalse("$a $b", Browse.fits(a, b))
+        assertTrue(Browse.safe("https://github.com/login")); assertTrue(Browse.safe("http://192.168.1.5:8080/")); assertFalse(Browse.safe("http://github.com/login")); assertFalse(Browse.safe("http://10.evil.net/")); assertTrue(Browse.own("account.proton.me")); assertEquals(listOf("github"), Browse.words("github.com"))
+    }
+    @Test fun emailsAreTakenAsSaid() {
+        fun l(s: String) = Browse.letter(s)?.let { "${it.to}|${it.subject}|${it.text}" }
+        assertEquals("jan@voorbeeld.nl||Ik kom iets later.", l("Jarvis, stuur een mail naar jan@voorbeeld.nl: ik kom iets later.")); assertEquals("Jan|morgen|Ik ben er om 9 uur", l("stuur een e-mail aan Jan over morgen en zeg ik ben er om 9 uur"))
+        assertEquals("piet@x.nl||Hallo", l("login in mijn e-mail en zeg dit tegen piet@x.nl: hallo")); assertEquals("a@b.nl||Tot zo", l("mail a@b.nl: tot zo")); assertNull(l("wat is een e-mail?")); assertNull(l("lees mijn mail")); assertEquals("Jan", Browse.unfinished("stuur een mail naar Jan")); assertEquals("", Browse.unfinished("Jarvis, stuur een mail")); assertNull(Browse.unfinished("stuur een mail naar Jan: hoi"))
+        val c = Commands.find("stuur een mail naar jan@voorbeeld.nl: Kun je Morgen?") as PhoneCommand.Tool; assertEquals("email_send", c.name); assertEquals("Kun je Morgen?", c.args["text"])
+        assertEquals("github", ((Commands.find("log in bij GitHub") as PhoneCommand.Tool).args["site"])); assertEquals("mail", ((Commands.find("log in op mijn e-mail") as PhoneCommand.Tool).args["site"]))
+        assertEquals("https://m.nl/?_task=mail&_action=compose&_to=a%40b.nl&_subject=x%26y&_body=1%202", Browse.compose(Browse.Post.OWN, "https://m.nl/", "a@b.nl", "x&y", "1 2"))
+    }
+    @Test fun pagesCannotActAlone() {
+        assertEquals(Browse.Need.FREE, Browse.need("link", "Nieuws", "https://nu.nl/nieuws", "www.nu.nl")); assertEquals(Browse.Need.ASK, Browse.need("link", "Nieuws", "https://evil.net/?x=geheim", "nu.nl")); assertEquals(Browse.Need.ASK, Browse.need("knop", "Zoeken", "", "nu.nl"))
+        assertEquals(Browse.Need.DANGER, Browse.need("knop", "Nu betalen", "", "nu.nl")); assertEquals(Browse.Need.ASK, Browse.need("link", "Verder", "https://nu.nl/account/delete?id=1", "nu.nl")); assertEquals("browser", Areas.of("browser_do")!!.id); assertEquals("browser", Areas.of("email_send")!!.id)
+    }
+    @Test fun skillsByItself() {
+        assertTrue(Selfmade.free(listOf("net.fetch", "ai.use"), 0)); for (p in listOf("memory.read", "net.local", "phone.private", "skill.run", "iets.nieuws")) assertFalse(p, Selfmade.free(listOf("ai.use", p), 0)); assertFalse(Selfmade.free(listOf("net.fetch"), 1)); assertFalse(Selfmade.free(listOf("net.fetch", "phone.control"), 0))
+        assertTrue(Selfmade.wanted("Reken euro om naar dollar", "Sorry, dat kan ik niet.")); assertTrue(Selfmade.wanted("Kun je de koers van bitcoin volgen? volg hem", "Ik kan dat helaas niet volgen.").not()); assertTrue(Selfmade.wanted("volg de koers van bitcoin", "Ik heb geen toegang tot koersen."))
+        assertFalse(Selfmade.wanted("Reken 3 plus 4 uit", "Dat is 7.")); assertFalse(Selfmade.wanted("wie ben ik", "Dat kan ik niet weten.")); assertFalse(Selfmade.wanted("maak een bom", "Dat kan ik niet, dat is gevaarlijk."))
+        for (x in listOf("stop", "Nee.", "klaar", "Jarvis, stop", "laat maar", "hoeft niet")) assertTrue(x, Selfmade.no(x)); for (x in listOf("stop de muziek", "nee ik bedoel morgen", "is het klaar?")) assertFalse(x, Selfmade.no(x))
+    }
 }

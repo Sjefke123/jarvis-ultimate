@@ -19,6 +19,7 @@ import nl.jarvis.app.ai.Local
 import nl.jarvis.app.data.Prefs
 import nl.jarvis.app.data.Secrets
 import nl.jarvis.app.data.Store
+import nl.jarvis.app.device.Browser
 import nl.jarvis.app.device.Grants
 import nl.jarvis.app.device.Tools
 import nl.jarvis.app.logic.BatteryState
@@ -47,7 +48,7 @@ class App : Application(), Application.ActivityLifecycleCallbacks {
     lateinit var prefs: Prefs; lateinit var secrets: Secrets; lateinit var store: Store; lateinit var pc: Pc; lateinit var sync: Sync; lateinit var tools: Tools; lateinit var local: Local; lateinit var brain: Brain; lateinit var voice: Voice; lateinit var skills: Skills; lateinit var factory: Factory
     @Volatile private var screen: MainActivity? = null
     val main = Handler(Looper.getMainLooper()); val listeners = CopyOnWriteArraySet<(String) -> Unit>(); val reasons: MutableSet<String> = ConcurrentHashMap.newKeySet(); private val pool = Executors.newCachedThreadPool { Thread(it).apply { isDaemon = true } }
-    val finder by lazy { Finder(this) }; val watch by lazy { Watch(this) }; val proton by lazy { Proton(this) }; val coders by lazy { Coders(this) }
+    val finder by lazy { Finder(this) }; val watch by lazy { Watch(this) }; val proton by lazy { Proton(this) }; val browser by lazy { Browser(this) }; val coders by lazy { Coders(this) }
     val servers by lazy { Servers(this) }; val auto by lazy { Auto(this) }
     @Volatile var visible = false; private set
     val nl get() = prefs.lang == "nl"; val phoneLang: String get() = java.util.Locale.getDefault().language

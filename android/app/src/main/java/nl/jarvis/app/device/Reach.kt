@@ -20,6 +20,7 @@ import nl.jarvis.app.net.*
 import okhttp3.FormBody
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
+import nl.jarvis.app.logic.Browse
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
@@ -59,6 +60,10 @@ class Reach(private val app: App, private val launch: (Intent, String) -> String
         if (via.lowercase().contains("what")) { val n = if (to.isEmpty()) "" else number(to).let { if (it.startsWith("00")) it.drop(2) else if (it.startsWith("0") && country() != null) country() + it.drop(1) else it.removePrefix("+") }; return launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$n?text=${Uri.encode(text)}")), t("WhatsApp-bericht staat klaar. Druk op verzenden.", "The WhatsApp message is ready. Press send.")) }
         if (to.isEmpty()) return launch(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null), t("Kies met welke app je dit verstuurt.", "Choose which app to send this with.")); return launch(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${number(to)}")).putExtra("sms_body", text), t("Sms staat klaar. Druk op verzenden.", "The text message is ready. Press send."))
     }
+    /** An address stays; a name must point at exactly one person with an email address in the contacts. */
+    fun address(to: String): String { val x = to.trim(); if (Browse.address(x)) return x; if (x.contains('@')) throw ApiError(400, t("Het adres “$x” klopt niet.", "The address “$x” is not right.")); need(Manifest.permission.READ_CONTACTS, t("contacten", "contacts")); val l = ArrayList<Pair<String, String>>(); app.contentResolver.query(Uri.withAppendedPath(ContactsContract.CommonDataKinds.Email.CONTENT_FILTER_URI, Uri.encode(x)), arrayOf(ContactsContract.CommonDataKinds.Email.DISPLAY_NAME, ContactsContract.CommonDataKinds.Email.ADDRESS), null, null, null)?.use { while (it.moveToNext() && l.size < 20) l += (it.getString(0) ?: "") to (it.getString(1) ?: continue) }
+        val exact = l.filter { it.first.equals(x, true) }.ifEmpty { l }.distinctBy { it.second.lowercase() }; if (exact.isEmpty()) throw ApiError(404, t("Ik weet het e-mailadres van $x niet. Wat is het adres?", "I don't know the email address of $x. What is it?")); if (exact.size > 1) throw ApiError(409, t("Welk adres bedoel je? ", "Which address do you mean? ") + exact.take(5).joinToString(", ") { it.second }); return exact[0].second.trim() }
+    fun mailApp(l: Browse.Letter): String = launch(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + Uri.encode(l.to.replace(" ", ""), "@,"))).putExtra(Intent.EXTRA_SUBJECT, l.subject).putExtra(Intent.EXTRA_TEXT, l.text), t("E-mail staat klaar. Controleer hem en druk op verzenden.", "The email is ready. Check it and press send."))
     private fun country(): String? = mapOf("nl" to "31", "be" to "32", "de" to "49", "fr" to "33", "gb" to "44")[(app.getSystemService(android.telephony.TelephonyManager::class.java)?.simCountryIso?.ifEmpty { null } ?: Locale.getDefault().country).lowercase()]
     fun call(to: String): String = launch(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${number(to)}")), t("Het nummer staat klaar. Druk op bellen.", "The number is ready. Press call."))
     fun calendar(days: Int): JSONArray { need(Manifest.permission.READ_CALENDAR, t("agenda", "calendar")); val a = System.currentTimeMillis(); val u = CalendarContract.Instances.CONTENT_URI.buildUpon().also { ContentUris.appendId(it, a); ContentUris.appendId(it, a + days.coerceIn(1, 60) * 86_400_000L) }.build(); val out = JSONArray(); val f = SimpleDateFormat("EEE d MMM HH:mm", Locale(app.prefs.lang))

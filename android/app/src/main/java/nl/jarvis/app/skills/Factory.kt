@@ -3,6 +3,8 @@ package nl.jarvis.app.skills
 import nl.jarvis.app.App
 import nl.jarvis.app.data.newId
 import nl.jarvis.app.logic.Json
+import nl.jarvis.app.logic.Level
+import nl.jarvis.app.logic.Selfmade
 import nl.jarvis.app.net.*
 import nl.jarvis.app.service.Notes
 import org.json.JSONArray
@@ -21,10 +23,21 @@ class Factory(private val app: App) {
     fun start(request: String, improve: String = ""): Job {
         val r = request.trim(); if (r.length < 8) throw ApiError(400, if (nl) "Beschrijf iets uitgebreider wat de skill moet doen." else "Describe in a bit more detail what the skill should do."); if (!app.brain.ready()) throw ApiError(0, if (nl) "Er is nog geen AI ingesteld. Stel bij Meer, AI-modellen een aanbieder in of download een model." else "No AI is set up yet. Add a provider or download a model under More, AI models.")
         jobs.firstOrNull { it.state in setOf("wacht", "bezig") && it.request.equals(r, true) }?.let { return it }; val j = Job(newId("job"), r, improve); jobs.add(j); app.keepAlive("skill", true); app.changed("skills")
-        line.execute { if (!j.stop) try { j.state = "bezig"; make(j) } catch (e: Exception) { if (j.stop) jobs.remove(j) else { j.state = "mislukt"; j.error = e.message ?: "Mislukt"; if (!app.visible) Notes.show(app, if (nl) "Skill maken is niet gelukt" else "Making the skill failed", j.error, Notes.ALERT, Notes.open(app, "skills")) } } finally { keep(); if (jobs.none { it.state in setOf("wacht", "bezig") }) app.keepAlive("skill", false) } }; return j
+        line.execute { if (!j.stop) try { j.state = "bezig"; make(j) } catch (e: Exception) { if (j.stop) jobs.remove(j) else { j.state = "mislukt"; j.error = e.message ?: "Mislukt"; val own = told?.job === j; if (own) { told = null; app.toast(if (nl) "Die skill maken lukte niet." else "Making that skill did not work.") }; if (!app.visible || own) Notes.show(app, if (nl) "Skill maken is niet gelukt" else "Making the skill failed", j.error, Notes.ALERT, Notes.open(app, "skills")) } } finally { keep(); if (jobs.none { it.state in setOf("wacht", "bezig") }) app.keepAlive("skill", false) } }; return j
     }
     fun drop(j: Job) { j.stop = true; jobs.remove(j); keep() }
     fun approve(j: Job): JSONObject { val o = sk.install(j.draft!!, "factory"); jobs.remove(j); keep(); return o }
+
+    // ---- by itself ---------------------------------------------------------------------------------------------------------
+    private class Told(val job: Job?, val skill: String, val back: Boolean, val at: Long); @Volatile private var told: Told? = null; private val tried = HashSet<String>(); private val times = ArrayList<Long>()
+    /** Starts making a skill for something JARVIS could not do. True when it really began. */
+    fun self(request: String): Boolean {
+        val now = System.currentTimeMillis(); val b = app.battery(); if (!app.prefs.autoSkill || app.grants.level("skills") == Level.OFF || !b.charging && (b.level < 30 || b.powerSave)) return false; times.removeAll { now - it > 86_400_000L }
+        if (times.size >= 6 || jobs.any { it.state in setOf("wacht", "bezig") } || !tried.add(request.trim().lowercase())) return false; return try { told = Told(start(request), "", false, now); times += now; true } catch (_: ApiError) { false }
+    }
+    /** "Stop", "nee" or "klaar", shortly after JARVIS said that it makes or made a skill. Null when there is nothing to undo. */
+    fun undo(): String? { val x = told ?: return null; val j = x.job; val name: String
+        if (j != null && jobs.contains(j)) { told = null; drop(j); return if (nl) "Goed, ik maak die skill niet." else "All right, I won't make that skill." }; if (x.skill.isEmpty() || System.currentTimeMillis() - x.at > 5 * 60_000L) return null; told = null; val o = sk[x.skill] ?: return null; name = sk.man(o).s("name"); if (x.back) sk.rollback(x.skill) else sk.remove(x.skill); return if (nl) "Goed, de skill “$name” is weer weg." else "All right, the skill “$name” is gone again." }
 
     private fun make(j: Job) {
         val p = sk.prompts; val ai = app.brain; val old = j.improve.takeIf { it.isNotEmpty() }?.let { sk[it]?.getJSONObject("bundle") }
@@ -53,6 +66,10 @@ class Factory(private val app: App) {
         }
         if (!r.optBoolean("ok")) throw ApiError(0, "De skill slaagt na 4 herstelrondes niet voor zijn tests en is daarom niet geïnstalleerd. ${r.getJSONArray("results").list().firstOrNull { !it.optBoolean("ok") }?.s("error")}")
         go(8, "Veiligheid controleren", "Checking safety"); val c = sk.inspect(bundle()); sk.problems(c).takeIf { it.isNotEmpty() }?.let { throw ApiError(0, it) }
+        // Harmless skills go in by themselves; installing checks and tests them once more. Anything that reaches private things still waits for the user.
+        if (app.prefs.autoSkill && Selfmade.free(man.getJSONArray("permissions").strings(), man.optJSONArray("secrets")?.length() ?: 0) && !j.stop) {
+            go(9, "In gebruik nemen", "Putting it to use"); sk.install(JSONObject(bundle().toString()), "factory"); jobs.remove(j); if (j.stop) { sk.remove(man.s("id")); return }; told = Told(null, man.s("id"), old != null, System.currentTimeMillis()); val say = if (nl) "Ik heb een skill gemaakt: ${man.s("name")}. Vraag het nu nog eens. Wil je hem niet? Zeg stop." else "I made a skill: ${man.s("name")}. Ask me again now. Don't want it? Say stop."
+            app.toast(if (nl) "Nieuwe skill: ${man.s("name")}. Zeg stop als je hem niet wilt." else "New skill: ${man.s("name")}. Say stop if you don't want it."); Notes.show(app, if (nl) "Nieuwe skill: ${man.s("name")}" else "New skill: ${man.s("name")}", say, Notes.ALERT, Notes.open(app, "skills")); app.changed("skills"); return }
         go(9, "Wacht op jouw toestemming", "Waiting for your approval"); j.draft = JSONObject(bundle().toString()); j.test = r; j.scan = c.getJSONObject("scan"); j.state = "klaar"
         if (app.visible) app.changed("skill.ready") else Notes.show(app, if (nl) "${man.s("name")} is klaar" else "${man.s("name")} is ready", if (nl) "Gebouwd en getest. Tik om te bekijken en te installeren." else "Built and tested. Tap to review and install.", Notes.ASK, Notes.open(app, "skills"))
     }
