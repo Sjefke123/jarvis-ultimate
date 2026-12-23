@@ -16,7 +16,7 @@ class OwnVoice(private val app: App, private val done: (Int, Boolean) -> Unit) {
 
     /** The pronunciation data has to be real files; the voice itself is read straight from the app. */
     private fun data(): String {
-        val dir = File(app.filesDir, "espeak-1"); if (File(dir, "ok").exists()) return dir.path; dir.deleteRecursively()
+        File(app.filesDir, "espeak-1").deleteRecursively(); val dir = File(app.filesDir, "espeak-2"); if (File(dir, "ok").exists()) return dir.path; dir.deleteRecursively()
         fun copy(from: String, to: File) { val l = app.assets.list(from) ?: emptyArray(); if (l.isEmpty()) { to.parentFile!!.mkdirs(); app.assets.open(from).use { i -> to.outputStream().use { i.copyTo(it) } } } else l.forEach { copy("$from/$it", File(to, it)) } }
         copy("tts/espeak", dir); File(dir, "ok").writeText("1"); return dir.path
     }
@@ -30,7 +30,7 @@ class OwnVoice(private val app: App, private val done: (Int, Boolean) -> Unit) {
         worker.execute {
             if (me != turn) return@execute
             try {
-                val a = engine(l).generate(text, 0, app.prefs.speed.coerceIn(0.5f, 2f)); error = ""
+                val a = engine(l).generate(text, 0, app.prefs.speed.coerceIn(0.5f, 2f)); error = if (a.samples.isEmpty()) "geen geluid" else ""
                 player.execute { var ok = false; try { if (me == turn && a.samples.isNotEmpty()) { play(a.samples, a.sampleRate, me); ok = true } } catch (e: Throwable) { error = e.message ?: e.javaClass.simpleName; android.util.Log.e("JARVIS", "Afspelen", e) }; end(ok) }
             } catch (e: Throwable) { error = e.message ?: e.javaClass.simpleName; android.util.Log.e("JARVIS", "Eigen stem", e); player.execute { end(false) } }
         }

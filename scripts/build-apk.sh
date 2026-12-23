@@ -45,7 +45,9 @@ for l in nl en; do
   mkdir -p "$W/native/voice-$l" "$V/$l"; tar xjf "$TOOLS/voice-$l.tar.bz2" -C "$W/native/voice-$l" --strip-components=1
   cp "$W/native/voice-$l"/*.onnx "$V/$l/voice.onnx"; cp "$W/native/voice-$l/tokens.txt" "$V/$l/"
 done
-E="$W/native/voice-nl/espeak-ng-data"; mkdir -p "$V/espeak/lang/gmw"; cp "$E"/{phondata,phonindex,phontab,intonations,nl_dict,en_dict} "$V/espeak/"; cp "$E"/lang/gmw/{nl,en,en-US} "$V/espeak/lang/gmw/"
+E="$W/native/voice-nl/espeak-ng-data"; mkdir -p "$V/espeak/lang/gmw"; cp "$E"/{phondata,phonindex,phontab,intonations,nl_dict,en_dict} "$V/espeak/"; cp "$E"/lang/gmw/{nl,en,en-US,en-GB-x-rp} "$V/espeak/lang/gmw/"
+# Every voice names the pronunciation it needs; without that file it stays silent.
+for l in nl en; do v="$(sed -n '/"espeak"/,/}/s/.*"voice": *"\([^"]*\)".*/\1/p' "$W/native/voice-$l"/*.onnx.json | head -1)"; grep -rqiE "^language +$v( |\$)" "$V/espeak/lang" || { echo "Uitspraak $v voor de stem $l ontbreekt." >&2; exit 1; }; done
 unzip -qoj "$TOOLS/quickjs-3.2.3.aar" classes.jar -d "$W/native"; mv "$W/native/classes.jar" "$APP/libs/quickjs-android.jar"; cp "$TOOLS/quickjs-java-3.2.3.jar" "$APP/libs/quickjs.jar"
 # The skills and safety checks of the computer, made ready for the phone.
 (cd "$ROOT" && node scripts/phone-skills.mjs)

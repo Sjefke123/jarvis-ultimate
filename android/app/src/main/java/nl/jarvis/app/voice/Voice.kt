@@ -37,15 +37,16 @@ class Voice(private val app: App) : TextToSpeech.OnInitListener {
     var state = Talk.IDLE; private set; var level = 0f; private set; var heard = ""; private set; var answer = ""; private set; var problem = ""; private set; var chat = ""
     /** Extra listener for the chat screen, so a spoken question also shows there. */
     var mirror: Turn? = null; var onHeard: ((String) -> Unit)? = null
-    private var rec: SpeechRecognizer? = null; private var pcm: Recorder? = null; private var tts: TextToSpeech? = null; private var ttsOk = false; private var ttsKnown = false; private val own = OwnVoice(app) { r, ok -> if (r == round) { spoken++; check() } }; private var waiting = ArrayList<String>(); private val split = SentenceSplitter(); private var queued = 0; private var spoken = 0; private var finished = false; private var round = 0; private var hands = false; private var silent = 0; private var focus: AudioFocusRequest? = null; private var english = false; private var tries = 0; private val stuck = Runnable { if (rec != null && state == Talk.LISTENING) { val t = heard; close(); got(t) } }
+    private var rec: SpeechRecognizer? = null; private var pcm: Recorder? = null; private var tts: TextToSpeech? = null; private var ttsOk = false; private var ttsKnown = false; private val own = OwnVoice(app) { r, ok -> if (r == round) { if (!ok) mute = true; spoken++; check() } }; private var mute = false; private var waiting = ArrayList<String>(); private val split = SentenceSplitter(); private var queued = 0; private var spoken = 0; private var finished = false; private var round = 0; private var hands = false; private var silent = 0; private var focus: AudioFocusRequest? = null; private var english = false; private var tries = 0; private val stuck = Runnable { if (rec != null && state == Talk.LISTENING) { val t = heard; close(); got(t) } }
     private val audio = app.getSystemService(AudioManager::class.java)!!
 
     fun prepare() { if (tts == null) { tts = TextToSpeech(app, this); app.main.postDelayed({ if (!ttsKnown) onInit(TextToSpeech.ERROR) }, 4000) } }
     override fun onInit(status: Int) {
         ttsKnown = true; ttsOk = status == TextToSpeech.SUCCESS; val t = tts ?: return
         if (ttsOk) { t.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()); t.setOnUtteranceProgressListener(object : UtteranceProgressListener() { override fun onStart(id: String) {}; override fun onDone(id: String) = done(id); @Deprecated("oud") override fun onError(id: String) = done(id); override fun onStop(id: String, i: Boolean) {} }) }
-        app.main.post { val w = waiting; waiting = ArrayList(); w.forEach(::say); if (w.isNotEmpty()) check(); app.changed("voice") }
+        app.main.post { val w = waiting; waiting = ArrayList(); w.forEach(::say); if (w.isNotEmpty()) check() else if (state != Talk.IDLE) warm(); app.changed("voice") }
     }
+    private fun warm() { if (app.prefs.speak && ttsKnown && OwnVoice.available && (!ttsOk || app.prefs.voice.startsWith(OwnVoice.PREFIX))) own.warm(if (app.nl) "nl" else "en") }
     private fun done(id: String) { app.main.post { if (id.startsWith("$round:")) { spoken++; check() } } }
     /** The phone has a voice of its own; without one JARVIS uses the voice that comes with the app. */
     val phoneSpeech get() = ttsOk || !ttsKnown; val hasSpeech get() = ttsOk || OwnVoice.available; val hasRecognizer get() = SpeechRecognizer.isRecognitionAvailable(app)
@@ -60,7 +61,7 @@ class Voice(private val app: App) : TextToSpeech.OnInitListener {
     fun listen(handsFree: Boolean = app.prefs.handsfree) {
         hush(); hands = handsFree; problem = ""; heard = ""
         if (!granted) { problem = if (app.nl) "Geef JARVIS toestemming voor de microfoon." else "Allow JARVIS to use the microphone."; return set(Talk.IDLE) }
-        prepare(); if (app.prefs.speak && ttsKnown && OwnVoice.available && (!ttsOk || app.prefs.voice.startsWith(OwnVoice.PREFIX))) own.warm(if (app.nl) "nl" else "en"); tries = 0
+        prepare(); warm(); tries = 0
         if (hasRecognizer) system() else if (canListen) record() else { problem = if (app.nl) "Deze telefoon heeft geen spraakherkenning. Koppel je computer of vul een online aanbieder in." else "This phone has no speech recognition. Link your computer or add an online provider."; set(Talk.IDLE) }
     }
     /** The wake word lets go of the microphone when the state changes; starting before that gives "microphone in use". */
@@ -119,7 +120,7 @@ class Voice(private val app: App) : TextToSpeech.OnInitListener {
         t.setSpeechRate(app.prefs.speed); t.setPitch(app.prefs.pitch); queued++; focus(true); if (t.speak(s, TextToSpeech.QUEUE_ADD, Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, app.prefs.volume) }, "$round:$queued") != TextToSpeech.SUCCESS) spoken++ else if (state != Talk.SPEAKING) set(Talk.SPEAKING)
     }
     private fun check() {
-        if (!finished || spoken < queued || waiting.isNotEmpty()) return; focus(false)
+        if (!finished || spoken < queued || waiting.isNotEmpty()) return; focus(false); if (mute) { mute = false; app.toast(if (app.nl) "Voorlezen lukte niet. Kies een andere stem bij Stem en spraak." else "Reading aloud didn't work. Choose another voice under Voice and speech.") }
         // A short pause, so JARVIS does not hear the end of its own sentence.
         if (hands && problem.isEmpty()) { val me = round; app.main.postDelayed({ if (me == round && hands) listen(true) }, 250) } else set(Talk.IDLE)
     }

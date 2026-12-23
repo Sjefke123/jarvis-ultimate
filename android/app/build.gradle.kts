@@ -11,7 +11,7 @@ android {
     buildTypes { release { isMinifyEnabled = true; proguardFiles("../proguard-rules.pro"); signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug") } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
-    packaging { jniLibs { useLegacyPackaging = true; keepDebugSymbols += "**/*.so" }; resources { excludes += listOf("META-INF/versions/9/OSGI-INF/MANIFEST.MF", "META-INF/LICENSE*", "META-INF/NOTICE*") } }
+    packaging { jniLibs { useLegacyPackaging = true; keepDebugSymbols += "**/*.so" }; resources { excludes += listOf("META-INF/versions/*/OSGI-INF/**", "META-INF/LICENSE*", "META-INF/NOTICE*") } }
     androidResources { noCompress += "onnx" }
     lint { abortOnError = false }
 }
