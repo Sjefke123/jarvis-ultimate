@@ -1,0 +1,111 @@
+[
+  {
+    "name": "Nederlandse uitleg",
+    "action": "uitleg",
+    "args": {
+      "onderwerp": "fiets"
+    },
+    "mocks": {
+      "http": [
+        {
+          "match": "nl.wikipedia.org/w/api.php",
+          "json": {
+            "query": {
+              "search": [
+                {
+                  "title": "Fiets"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "match": "nl.wikipedia.org/api/rest_v1",
+          "json": {
+            "title": "Fiets",
+            "extract": "Een fiets is een voertuig.",
+            "content_urls": {
+              "desktop": {
+                "page": "https://nl.wikipedia.org/wiki/Fiets"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "expect": {
+      "path": {
+        "titel": "Fiets",
+        "taal": "nl"
+      },
+      "contains": [
+        "voertuig"
+      ]
+    }
+  },
+  {
+    "name": "valt terug op Engels",
+    "action": "uitleg",
+    "args": {
+      "onderwerp": "gizmo"
+    },
+    "mocks": {
+      "http": [
+        {
+          "match": "nl.wikipedia.org",
+          "json": {
+            "query": {
+              "search": []
+            }
+          }
+        },
+        {
+          "match": "en.wikipedia.org/w",
+          "json": {
+            "query": {
+              "search": [
+                {
+                  "title": "Gizmo"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "match": "en.wikipedia.org/api",
+          "json": {
+            "title": "Gizmo",
+            "extract": "A gadget."
+          }
+        }
+      ]
+    },
+    "expect": {
+      "path": {
+        "taal": "en"
+      }
+    }
+  },
+  {
+    "name": "niets gevonden",
+    "action": "uitleg",
+    "args": {
+      "onderwerp": "qqq"
+    },
+    "mocks": {
+      "http": [
+        {
+          "match": "*",
+          "json": {
+            "query": {
+              "search": []
+            }
+          }
+        }
+      ]
+    },
+    "expect": {
+      "error": "niets gevonden"
+    }
+  }
+]

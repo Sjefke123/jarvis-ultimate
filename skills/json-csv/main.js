@@ -1,0 +1,12 @@
+const plat = (o, pre = '') => Object.entries(o).reduce((r, [k, v]) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.assign(r, plat(v, `${pre}${k}.`)) : ((r[pre + k] = Array.isArray(v) ? JSON.stringify(v) : v), r)), {});
+function lees(t) { const scheid = [';', ',', '\t', '|'].map((s) => [s, t.split('\n')[0].split(s).length]).sort((a, b) => b[1] - a[1])[0][0], rijen = [[]]; let c = '', q = false; for (let i = 0; i < t.length; i++) { const x = t[i]; if (q) { if (x === '"') { if (t[i + 1] === '"') { c += '"'; i++; } else q = false; } else c += x; } else if (x === '"') q = true; else if (x === scheid) { rijen[rijen.length - 1].push(c); c = ''; } else if (x === '\n') { rijen[rijen.length - 1].push(c); c = ''; rijen.push([]); } else if (x !== '\r') c += x; } rijen[rijen.length - 1].push(c); return rijen.filter((r) => r.length > 1 || r[0] !== ''); }
+actions.naar_csv = async function ({ bron, doel, scheiding = ';' }, jarvis) {
+  let j; try { j = JSON.parse(await jarvis.files.read(bron)); } catch (e) { throw new Error(/niet gevonden/.test(e.message) ? e.message : 'Dit bestand bevat geen geldige JSON.'); }
+  const l = Array.isArray(j) ? j : Object.values(j).find(Array.isArray); if (!l || !l.length) throw new Error('Er staat geen lijst in dit bestand.');
+  const rijen = l.map((r) => plat(r && typeof r === 'object' ? r : { waarde: r })), kop = [...new Set(rijen.flatMap((r) => Object.keys(r)))], cel = (v) => { const s = v === null || v === undefined ? '' : String(v); return s.includes(scheiding) || /["\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const uit = doel || bron.replace(/\.json$/i, '') + '.csv'; await jarvis.files.write(uit, [kop, ...rijen.map((r) => kop.map((k) => r[k]))].map((r) => r.map(cel).join(scheiding)).join('\n') + '\n'); return { bestand: uit, rijen: rijen.length, kolommen: kop, tekst: `${rijen.length} rijen opgeslagen in ${uit}.` };
+};
+actions.naar_json = async function ({ bron, doel }, jarvis) {
+  const [kop, ...rijen] = lees((await jarvis.files.read(bron)).replace(/^\uFEFF/, '')); if (!kop || !rijen.length) throw new Error('Dit CSV-bestand heeft geen gegevens.');
+  const l = rijen.map((r) => Object.fromEntries(kop.map((k, i) => { const v = r[i] === undefined ? '' : r[i]; return [k, v !== '' && !/^0\d/.test(v) && !isNaN(v) ? Number(v) : v]; }))), uit = doel || bron.replace(/\.csv$/i, '') + '.json'; await jarvis.files.write(uit, JSON.stringify(l, null, 2) + '\n'); return { bestand: uit, rijen: l.length, voorbeeld: l[0], tekst: `${l.length} rijen opgeslagen in ${uit}.` };
+};

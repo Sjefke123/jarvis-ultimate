@@ -1,0 +1,54 @@
+{
+  "id": "opslag-opruimen",
+  "name": "Opslag opruimen",
+  "description": "Zoekt grote en oude bestanden en vertelt wat ruimte kost. Verwijdert zelf niets",
+  "category": "Bestanden",
+  "version": "1.0.0",
+  "author": "JARVIS",
+  "icon": "broom",
+  "permissions": [
+    "fs.read"
+  ],
+  "hosts": [],
+  "actions": {
+    "grootste": {
+      "description": "De grootste bestanden in een map",
+      "params": {
+        "map": {
+          "type": "string",
+          "description": "Map om te doorzoeken",
+          "default": "~"
+        },
+        "aantal": {
+          "type": "integer",
+          "description": "Aantal",
+          "default": 10,
+          "maximum": 50
+        }
+      },
+      "readonly": true,
+      "triggers": [
+        "grootste bestanden",
+        "wat neemt de meeste ruimte in",
+        "grootste bestanden in {map}",
+        "largest files"
+      ]
+    },
+    "oude_downloads": {
+      "description": "Downloads die al lang niet zijn gewijzigd",
+      "params": {
+        "dagen": {
+          "type": "integer",
+          "description": "Ouder dan zoveel dagen",
+          "default": 60,
+          "minimum": 7
+        }
+      },
+      "readonly": true,
+      "triggers": [
+        "oude downloads",
+        "welke downloads kunnen weg"
+      ]
+    }
+  }
+}

@@ -1,0 +1,45 @@
+[
+  {
+    "name": "mijl naar km",
+    "action": "omrekenen",
+    "args": {
+      "aantal": 10,
+      "van": "mijl",
+      "naar": "km"
+    },
+    "expect": {
+      "path": {
+        "uitkomst": 16.09344
+      },
+      "contains": [
+        "16,093 km"
+      ]
+    }
+  },
+  {
+    "name": "fahrenheit naar celsius",
+    "action": "omrekenen",
+    "args": {
+      "aantal": 212,
+      "van": "fahrenheit",
+      "naar": "graden celsius"
+    },
+    "expect": {
+      "path": {
+        "uitkomst": 100
+      }
+    }
+  },
+  {
+    "name": "verschillende soorten",
+    "action": "omrekenen",
+    "args": {
+      "aantal": 1,
+      "van": "kg",
+      "naar": "meter"
+    },
+    "expect": {
+      "error": "niet omrekenen"
+    }
+  }
+]

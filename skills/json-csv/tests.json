@@ -1,0 +1,71 @@
+[
+  {
+    "name": "json naar csv",
+    "action": "naar_csv",
+    "args": {
+      "bron": "a.json"
+    },
+    "mocks": {
+      "files": {
+        "a.json": "[{\"n\":\"Jan; de \\\"Boer\\\"\",\"adres\":{\"plaats\":\"Ede\"}},{\"n\":\"Els\",\"x\":1}]"
+      }
+    },
+    "expect": {
+      "path": {
+        "bestand": "a.csv",
+        "rijen": 2,
+        "kolommen": [
+          "n",
+          "adres.plaats",
+          "x"
+        ]
+      }
+    }
+  },
+  {
+    "name": "csv naar json",
+    "action": "naar_json",
+    "args": {
+      "bron": "b.csv"
+    },
+    "mocks": {
+      "files": {
+        "b.csv": "naam;tel;leeftijd\n\"Jan \"\"x\"\"\";0612;42\n"
+      }
+    },
+    "expect": {
+      "path": {
+        "voorbeeld": {
+          "naam": "Jan \"x\"",
+          "tel": "0612",
+          "leeftijd": 42
+        }
+      }
+    }
+  },
+  {
+    "name": "kapotte json",
+    "action": "naar_csv",
+    "args": {
+      "bron": "c.json"
+    },
+    "mocks": {
+      "files": {
+        "c.json": "{oeps"
+      }
+    },
+    "expect": {
+      "error": "geen geldige JSON"
+    }
+  },
+  {
+    "name": "bestand ontbreekt",
+    "action": "naar_csv",
+    "args": {
+      "bron": "z.json"
+    },
+    "expect": {
+      "error": "niet gevonden"
+    }
+  }
+]

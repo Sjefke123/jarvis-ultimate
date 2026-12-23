@@ -1,0 +1,53 @@
+{
+  "id": "dagoverzicht",
+  "name": "Dagoverzicht",
+  "description": "Combineert weer, nieuws, server en notities tot één kort overzicht",
+  "category": "Dagelijks",
+  "version": "1.0.0",
+  "author": "JARVIS",
+  "icon": "sun",
+  "permissions": [
+    "skill.run"
+  ],
+  "hosts": [],
+  "settings": [
+    {
+      "name": "weer",
+      "label": "Weer tonen",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "name": "nieuws",
+      "label": "Nieuws tonen",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "name": "server",
+      "label": "Server tonen",
+      "type": "boolean",
+      "default": true
+    }
+  ],
+  "uses": [
+    "weer",
+    "nieuws",
+    "serverrapport",
+    "lijstjes"
+  ],
+  "actions": {
+    "overzicht": {
+      "description": "Kort overzicht om de dag mee te beginnen",
+      "params": {},
+      "readonly": true,
+      "triggers": [
+        "goedemorgen",
+        "dagoverzicht",
+        "geef me een dagoverzicht",
+        "good morning",
+        "start mijn dag"
+      ]
+    }
+  }
+}

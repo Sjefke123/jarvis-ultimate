@@ -1,0 +1,33 @@
+{
+  "id": "crypto-koers",
+  "name": "Cryptokoers",
+  "description": "Actuele koers van bekende cryptomunten in euro",
+  "category": "Geld",
+  "version": "1.0.0",
+  "author": "JARVIS",
+  "icon": "chart",
+  "permissions": [
+    "net.fetch"
+  ],
+  "hosts": [
+    "api.coingecko.com"
+  ],
+  "actions": {
+    "koers": {
+      "description": "Koers en verandering in 24 uur",
+      "params": {
+        "munt": {
+          "type": "string",
+          "description": "Naam of afkorting",
+          "default": "bitcoin"
+        }
+      },
+      "readonly": true,
+      "triggers": [
+        "koers van {munt}",
+        "bitcoin koers",
+        "crypto {munt}"
+      ]
+    }
+  }
+}

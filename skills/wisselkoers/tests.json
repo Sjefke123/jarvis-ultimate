@@ -1,0 +1,56 @@
+[
+  {
+    "name": "dollar naar euro",
+    "action": "omrekenen",
+    "args": {
+      "bedrag": 50,
+      "van": "dollar",
+      "naar": "euro"
+    },
+    "mocks": {
+      "http": [
+        {
+          "match": "base=USD&symbols=EUR",
+          "json": {
+            "date": "2026-01-02",
+            "rates": {
+              "EUR": 0.9
+            }
+          }
+        }
+      ]
+    },
+    "expect": {
+      "path": {
+        "uitkomst": 45
+      },
+      "contains": [
+        "45,00 EUR"
+      ]
+    }
+  },
+  {
+    "name": "zelfde valuta zonder internet",
+    "action": "omrekenen",
+    "args": {
+      "bedrag": 5,
+      "van": "EUR",
+      "naar": "EUR"
+    },
+    "expect": {
+      "path": {
+        "uitkomst": 5
+      }
+    }
+  },
+  {
+    "name": "onbekende valuta",
+    "action": "omrekenen",
+    "args": {
+      "van": "schelpen"
+    },
+    "expect": {
+      "error": "niet"
+    }
+  }
+]

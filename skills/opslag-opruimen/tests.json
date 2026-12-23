@@ -1,0 +1,58 @@
+[
+  {
+    "name": "grootste bestanden",
+    "action": "grootste",
+    "mocks": {
+      "search": [
+        {
+          "path": "/home/a/film.mkv",
+          "size": "4.0 GB"
+        }
+      ]
+    },
+    "expect": {
+      "contains": [
+        "film.mkv (4.0 GB)"
+      ]
+    }
+  },
+  {
+    "name": "oude downloads",
+    "action": "oude_downloads",
+    "mocks": {
+      "list": [
+        {
+          "name": "oud.zip",
+          "type": "bestand",
+          "size": 10485760,
+          "modified": "2020-01-01T00:00"
+        },
+        {
+          "name": "map",
+          "type": "map",
+          "modified": "2020-01-01T00:00"
+        }
+      ]
+    },
+    "expect": {
+      "path": {
+        "aantal": 1
+      },
+      "contains": [
+        "10 MB"
+      ]
+    }
+  },
+  {
+    "name": "niets gevonden",
+    "action": "grootste",
+    "mocks": {
+      "search": []
+    },
+    "expect": {
+      "contains": [
+        "Geen bestanden"
+      ]
+    }
+  }
+]

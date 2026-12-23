@@ -1,0 +1,46 @@
+{
+  "id": "wisselkoers",
+  "name": "Wisselkoers",
+  "description": "Rekent valuta om met de dagkoers van de Europese Centrale Bank",
+  "category": "Geld",
+  "version": "1.0.0",
+  "author": "JARVIS",
+  "icon": "coins",
+  "permissions": [
+    "net.fetch"
+  ],
+  "hosts": [
+    "api.frankfurter.dev"
+  ],
+  "actions": {
+    "omrekenen": {
+      "description": "Reken een bedrag om naar een andere valuta",
+      "params": {
+        "bedrag": {
+          "type": "number",
+          "description": "Bedrag",
+          "default": 1
+        },
+        "van": {
+          "type": "string",
+          "description": "Valuta, bijvoorbeeld EUR of dollar"
+        },
+        "naar": {
+          "type": "string",
+          "description": "Valuta, bijvoorbeeld USD of pond",
+          "default": "EUR"
+        }
+      },
+      "required": [
+        "van"
+      ],
+      "readonly": true,
+      "triggers": [
+        "hoeveel is {bedrag} {van} in {naar}",
+        "reken {bedrag} {van} om naar {naar}",
+        "wat is de koers van {van}",
+        "convert {bedrag} {van} to {naar}"
+      ]
+    }
+  }
+}

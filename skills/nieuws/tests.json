@@ -1,0 +1,57 @@
+[
+  {
+    "name": "koppen lezen",
+    "action": "koppen",
+    "args": {
+      "aantal": 2
+    },
+    "mocks": {
+      "http": [
+        {
+          "match": "feeds.nos.nl/nosnieuwsalgemeen",
+          "text": "<rss><item><title><![CDATA[Eerste & beste]]></title><link>https://nos.nl/1</link></item><item><title>Tweede &quot;kop&quot;</title><link>https://nos.nl/2</link></item><item><title>Derde</title></item></rss>"
+        }
+      ]
+    },
+    "expect": {
+      "path": {
+        "berichten.0.titel": "Eerste & beste",
+        "berichten.1.titel": "Tweede \"kop\"",
+        "berichten.2": null
+      },
+      "contains": [
+        "NOS"
+      ]
+    }
+  },
+  {
+    "name": "andere bron",
+    "action": "koppen",
+    "settings": {
+      "bron": "nu"
+    },
+    "mocks": {
+      "http": [
+        {
+          "match": "www.nu.nl/rss/Algemeen",
+          "text": "<item><title>Kop</title></item>"
+        }
+      ]
+    },
+    "expect": {
+      "path": {
+        "bron": "NU.nl"
+      }
+    }
+  },
+  {
+    "name": "onbekend onderwerp",
+    "action": "koppen",
+    "args": {
+      "onderwerp": "breien"
+    },
+    "expect": {
+      "error": "Kies een onderwerp"
+    }
+  }
+]

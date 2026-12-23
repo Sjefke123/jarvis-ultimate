@@ -1,0 +1,90 @@
+[
+  {
+    "name": "notitie bewaren",
+    "action": "notitie",
+    "args": {
+      "tekst": ": band oppompen"
+    },
+    "expect": {
+      "path": {
+        "aantal": 1
+      }
+    }
+  },
+  {
+    "name": "notities tonen",
+    "action": "notities",
+    "mocks": {
+      "store": {
+        "notities": [
+          {
+            "tekst": "a"
+          },
+          {
+            "tekst": "b"
+          }
+        ]
+      }
+    },
+    "expect": {
+      "contains": [
+        "2. b"
+      ]
+    }
+  },
+  {
+    "name": "verkeerd nummer",
+    "action": "wis_notitie",
+    "args": {
+      "nummer": 9
+    },
+    "expect": {
+      "error": "bestaat niet"
+    }
+  },
+  {
+    "name": "meerdere boodschappen zonder dubbele",
+    "action": "op_lijst",
+    "args": {
+      "item": "melk, brood en kaas"
+    },
+    "mocks": {
+      "store": {
+        "boodschappen": [
+          "Melk"
+        ]
+      }
+    },
+    "expect": {
+      "path": {
+        "lijst": [
+          "Melk",
+          "brood",
+          "kaas"
+        ]
+      },
+      "contains": [
+        "brood en kaas"
+      ]
+    }
+  },
+  {
+    "name": "lijst leegmaken",
+    "action": "van_lijst",
+    "args": {
+      "item": "alles"
+    },
+    "mocks": {
+      "store": {
+        "boodschappen": [
+          "x"
+        ]
+      }
+    },
+    "expect": {
+      "path": {
+        "lijst": []
+      }
+    }
+  }
+]

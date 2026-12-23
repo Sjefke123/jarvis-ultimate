@@ -1,0 +1,34 @@
+{
+  "id": "postcode",
+  "name": "Postcode zoeken",
+  "description": "Vindt het adres bij een Nederlandse postcode via PDOK (Kadaster)",
+  "category": "Dagelijks",
+  "version": "1.0.0",
+  "author": "JARVIS",
+  "icon": "map",
+  "permissions": [
+    "net.fetch"
+  ],
+  "hosts": [
+    "api.pdok.nl"
+  ],
+  "actions": {
+    "zoek": {
+      "description": "Adres bij een postcode of zoektekst",
+      "params": {
+        "postcode": {
+          "type": "string",
+          "description": "Postcode, eventueel met huisnummer"
+        }
+      },
+      "required": [
+        "postcode"
+      ],
+      "readonly": true,
+      "triggers": [
+        "postcode {postcode}",
+        "welk adres hoort bij {postcode}"
+      ]
+    }
+  }
+}

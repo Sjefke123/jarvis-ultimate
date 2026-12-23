@@ -1,0 +1,45 @@
+{
+  "id": "serverrapport",
+  "name": "Serverrapport",
+  "description": "Leesbaar rapport van je Debian-server met concrete aandachtspunten",
+  "category": "Server",
+  "version": "1.0.0",
+  "author": "JARVIS",
+  "icon": "server",
+  "permissions": [
+    "server.read"
+  ],
+  "hosts": [],
+  "actions": {
+    "rapport": {
+      "description": "Rapport met status, problemen en advies",
+      "params": {
+        "server": {
+          "type": "string",
+          "description": "Naam van de server; leeg = de eerste"
+        }
+      },
+      "readonly": true,
+      "triggers": [
+        "serverrapport",
+        "serverrapport {server}",
+        "server report"
+      ]
+    },
+    "docker": {
+      "description": "Overzicht van Docker-containers met problemen",
+      "params": {
+        "server": {
+          "type": "string",
+          "description": "Naam van de server"
+        }
+      },
+      "readonly": true,
+      "triggers": [
+        "docker status",
+        "hoe gaat het met docker",
+        "docker containers"
+      ]
+    }
+  }
+}

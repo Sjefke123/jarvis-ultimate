@@ -1,0 +1,61 @@
+[
+  {
+    "name": "combineert onderdelen",
+    "action": "overzicht",
+    "mocks": {
+      "skill": [
+        {
+          "match": "weer.nu",
+          "result": {
+            "tekst": "Zonnig."
+          }
+        },
+        {
+          "match": "nieuws.koppen",
+          "result": {
+            "tekst": "Kop."
+          }
+        },
+        {
+          "match": "serverrapport",
+          "result": {
+            "tekst": "Server goed."
+          }
+        },
+        {
+          "match": "lijstjes",
+          "result": {
+            "tekst": "De boodschappenlijst is leeg."
+          }
+        }
+      ]
+    },
+    "expect": {
+      "contains": [
+        "Zonnig.",
+        "Kop.",
+        "Server goed."
+      ]
+    }
+  },
+  {
+    "name": "gaat door als iets mislukt",
+    "action": "overzicht",
+    "mocks": {
+      "skill": [
+        {
+          "match": "nieuws",
+          "result": {
+            "tekst": "Kop."
+          }
+        }
+      ]
+    },
+    "expect": {
+      "contains": [
+        "Kop.",
+        "Geen testantwoord"
+      ]
+    }
+  }
+]

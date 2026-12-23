@@ -1,0 +1,53 @@
+[
+  {
+    "name": "gevonden",
+    "action": "zoek",
+    "args": {
+      "postcode": "3511LX 1"
+    },
+    "mocks": {
+      "http": [
+        {
+          "match": "3511LX",
+          "json": {
+            "response": {
+              "docs": [
+                {
+                  "weergavenaam": "Domplein 1, 3511LX Utrecht",
+                  "gemeentenaam": "Utrecht",
+                  "provincienaam": "Utrecht"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "expect": {
+      "contains": [
+        "Domplein"
+      ]
+    }
+  },
+  {
+    "name": "niets",
+    "action": "zoek",
+    "args": {
+      "postcode": "0000AA"
+    },
+    "mocks": {
+      "http": [
+        {
+          "json": {
+            "response": {
+              "docs": []
+            }
+          }
+        }
+      ]
+    },
+    "expect": {
+      "error": "Niets gevonden"
+    }
+  }
+]

@@ -1,0 +1,41 @@
+{
+  "id": "eenheden",
+  "name": "Eenheden omrekenen",
+  "description": "Rekent lengte, gewicht, temperatuur, inhoud, snelheid en opslag om, zonder internet",
+  "category": "Dagelijks",
+  "version": "1.0.0",
+  "author": "JARVIS",
+  "icon": "ruler",
+  "permissions": [],
+  "hosts": [],
+  "actions": {
+    "omrekenen": {
+      "description": "Reken een hoeveelheid om naar een andere eenheid",
+      "params": {
+        "aantal": {
+          "type": "number",
+          "description": "Hoeveelheid"
+        },
+        "van": {
+          "type": "string",
+          "description": "Eenheid, bijvoorbeeld km of fahrenheit"
+        },
+        "naar": {
+          "type": "string",
+          "description": "Eenheid, bijvoorbeeld mijl of celsius"
+        }
+      },
+      "required": [
+        "aantal",
+        "van",
+        "naar"
+      ],
+      "readonly": true,
+      "triggers": [
+        "hoeveel {naar} is {aantal} {van}",
+        "{aantal} {van} naar {naar}",
+        "{aantal} {van} in {naar}"
+      ]
+    }
+  }
+}

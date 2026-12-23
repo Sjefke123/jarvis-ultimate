@@ -1,0 +1,53 @@
+{
+  "id": "json-csv",
+  "name": "JSON en CSV",
+  "description": "Zet JSON-bestanden om naar CSV en andersom",
+  "category": "Ontwikkelen",
+  "version": "1.0.0",
+  "author": "JARVIS",
+  "icon": "table",
+  "permissions": [
+    "fs.read",
+    "fs.write"
+  ],
+  "hosts": [],
+  "actions": {
+    "naar_csv": {
+      "description": "JSON-bestand met een lijst omzetten naar CSV",
+      "params": {
+        "bron": {
+          "type": "string",
+          "description": "JSON-bestand"
+        },
+        "doel": {
+          "type": "string",
+          "description": "CSV-bestand; leeg = zelfde naam"
+        },
+        "scheiding": {
+          "type": "string",
+          "description": "Scheidingsteken",
+          "default": ";"
+        }
+      },
+      "required": [
+        "bron"
+      ]
+    },
+    "naar_json": {
+      "description": "CSV-bestand omzetten naar JSON",
+      "params": {
+        "bron": {
+          "type": "string",
+          "description": "CSV-bestand"
+        },
+        "doel": {
+          "type": "string",
+          "description": "JSON-bestand; leeg = zelfde naam"
+        }
+      },
+      "required": [
+        "bron"
+      ]
+    }
+  }
+}

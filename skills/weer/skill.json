@@ -1,0 +1,56 @@
+{
+  "id": "weer",
+  "name": "Weer",
+  "description": "Actueel weer en de verwachting voor een plaats, via het gratis Open-Meteo",
+  "category": "Dagelijks",
+  "version": "1.0.0",
+  "author": "JARVIS",
+  "icon": "cloud",
+  "permissions": [
+    "net.fetch"
+  ],
+  "hosts": [
+    "api.open-meteo.com",
+    "geocoding-api.open-meteo.com"
+  ],
+  "settings": [
+    {
+      "name": "plaats",
+      "label": "Vaste plaats",
+      "type": "string",
+      "default": ""
+    }
+  ],
+  "actions": {
+    "nu": {
+      "description": "Het weer nu en de komende dagen in een plaats",
+      "params": {
+        "stad": {
+          "type": "string",
+          "description": "Plaatsnaam; leeg = de ingestelde plaats"
+        },
+        "dagen": {
+          "type": "integer",
+          "description": "Aantal dagen verwachting (1-7)",
+          "default": 3,
+          "minimum": 1,
+          "maximum": 7
+        }
+      },
+      "readonly": true,
+      "triggers": [
+        "weer in {stad}",
+        "het weer in {stad}",
+        "wat is het weer in {stad}",
+        "hoe is het weer in {stad}",
+        "wat voor weer is het in {stad}",
+        "weerbericht",
+        "weerbericht {stad}",
+        "wat is het weer",
+        "hoe is het weer",
+        "weather in {stad}",
+        "what's the weather in {stad}"
+      ]
+    }
+  }
+}

@@ -1,0 +1,35 @@
+appId: app.jarvis.ultimate
+productName: JARVIS
+artifactName: JARVIS-${version}-${os}-${arch}.${ext}
+directories: { output: dist, buildResources: build }
+files: [src/**/*, package.json]
+asar: true
+npmRebuild: false
+publish: []
+# The core stays outside the archive so that its native speech libraries can be loaded.
+extraResources:
+  - { from: app/core, to: core, filter: ['**/*'] }
+electronFuses:
+  # Needed: the core runs the user's own Node scripts with this program (after approval).
+  runAsNode: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+linux:
+  target: [AppImage, deb]
+  category: Utility
+  maintainer: JARVIS Ultimate <noreply@users.noreply.github.com>
+  synopsis: Persoonlijke AI-assistent
+  icon: build/icon.png
+  desktop: { entry: { StartupWMClass: JARVIS } }
+win:
+  target: [{ target: nsis, arch: [x64] }]
+  icon: build/icon.png
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  # Removing the program never removes the user's data.
+  deleteAppDataOnUninstall: false
+  installerLanguages: [nl_NL, en_US]

@@ -1,0 +1,137 @@
+[
+  {
+    "name": "weer in een plaats",
+    "action": "nu",
+    "args": {
+      "stad": "Utrecht"
+    },
+    "mocks": {
+      "http": [
+        {
+          "match": "geocoding",
+          "json": {
+            "results": [
+              {
+                "name": "Utrecht",
+                "country": "Nederland",
+                "latitude": 52.09,
+                "longitude": 5.12
+              }
+            ]
+          }
+        },
+        {
+          "match": "forecast",
+          "json": {
+            "current": {
+              "temperature_2m": 18.4,
+              "apparent_temperature": 17.2,
+              "weather_code": 61,
+              "wind_speed_10m": 22,
+              "precipitation": 0.2
+            },
+            "daily": {
+              "time": [
+                "2026-01-01",
+                "2026-01-02"
+              ],
+              "weather_code": [
+                61,
+                3
+              ],
+              "temperature_2m_max": [
+                19.6,
+                17
+              ],
+              "temperature_2m_min": [
+                11.2,
+                9
+              ],
+              "precipitation_probability_max": [
+                80,
+                20
+              ],
+              "sunrise": [
+                "",
+                ""
+              ],
+              "sunset": [
+                "",
+                ""
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "expect": {
+      "path": {
+        "plaats": "Utrecht",
+        "nu.temperatuur": 18,
+        "nu.weer": "lichte regen",
+        "nu.wind_bft": 4,
+        "verwachting.0.max": 20
+      },
+      "contains": [
+        "80% kans op regen"
+      ]
+    }
+  },
+  {
+    "name": "onbekende plaats",
+    "action": "nu",
+    "args": {
+      "stad": "Xyzzy"
+    },
+    "mocks": {
+      "http": [
+        {
+          "match": "geocoding",
+          "json": {}
+        }
+      ]
+    },
+    "expect": {
+      "error": "niet vinden"
+    }
+  },
+  {
+    "name": "geen plaats opgegeven",
+    "action": "nu",
+    "args": {},
+    "expect": {
+      "error": "Welke plaats"
+    }
+  },
+  {
+    "name": "storing bij de weerdienst",
+    "action": "nu",
+    "args": {
+      "stad": "Utrecht"
+    },
+    "mocks": {
+      "http": [
+        {
+          "match": "geocoding",
+          "json": {
+            "results": [
+              {
+                "name": "Utrecht",
+                "latitude": 1,
+                "longitude": 1
+              }
+            ]
+          }
+        },
+        {
+          "match": "forecast",
+          "status": 503,
+          "text": "x"
+        }
+      ]
+    },
+    "expect": {
+      "error": "fout 503"
+    }
+  }
+]

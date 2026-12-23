@@ -1,0 +1,45 @@
+{
+  "id": "feestdagen",
+  "name": "Feestdagen",
+  "description": "Nederlandse feestdagen berekenen, zonder internet",
+  "category": "Dagelijks",
+  "version": "1.0.0",
+  "author": "JARVIS",
+  "icon": "calendar",
+  "permissions": [],
+  "hosts": [],
+  "actions": {
+    "lijst": {
+      "description": "Alle Nederlandse feestdagen in een jaar",
+      "params": {
+        "jaar": {
+          "type": "integer",
+          "description": "Jaartal; leeg = dit jaar"
+        }
+      },
+      "readonly": true,
+      "triggers": [
+        "feestdagen",
+        "feestdagen in {jaar}",
+        "welke feestdagen zijn er"
+      ]
+    },
+    "wanneer": {
+      "description": "Wanneer een feestdag valt en hoeveel dagen het nog duurt",
+      "params": {
+        "dag": {
+          "type": "string",
+          "description": "Naam van de feestdag, bijvoorbeeld pasen"
+        }
+      },
+      "required": [
+        "dag"
+      ],
+      "readonly": true,
+      "triggers": [
+        "wanneer is het {dag}",
+        "wanneer is {dag}"
+      ]
+    }
+  }
+}

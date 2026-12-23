@@ -1,0 +1,53 @@
+{
+  "id": "nieuws",
+  "name": "Nieuws",
+  "description": "De laatste nieuwskoppen van NOS of NU.nl",
+  "category": "Dagelijks",
+  "version": "1.0.0",
+  "author": "JARVIS",
+  "icon": "newspaper",
+  "permissions": [
+    "net.fetch"
+  ],
+  "hosts": [
+    "feeds.nos.nl",
+    "www.nu.nl"
+  ],
+  "settings": [
+    {
+      "name": "bron",
+      "label": "Bron (nos of nu)",
+      "type": "string",
+      "default": "nos"
+    }
+  ],
+  "actions": {
+    "koppen": {
+      "description": "Laatste nieuwskoppen",
+      "params": {
+        "aantal": {
+          "type": "integer",
+          "description": "Aantal koppen",
+          "default": 5,
+          "minimum": 1,
+          "maximum": 15
+        },
+        "onderwerp": {
+          "type": "string",
+          "description": "algemeen, binnenland, buitenland, politiek, economie, sport of tech",
+          "default": "algemeen"
+        }
+      },
+      "readonly": true,
+      "triggers": [
+        "nieuws",
+        "het nieuws",
+        "laatste nieuws",
+        "wat is het nieuws",
+        "wat is het laatste nieuws",
+        "nieuws over {onderwerp}",
+        "latest news"
+      ]
+    }
+  }
+}

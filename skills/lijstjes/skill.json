@@ -1,0 +1,102 @@
+{
+  "id": "lijstjes",
+  "name": "Notities en lijstjes",
+  "description": "Notities en een boodschappenlijst, bewaard op je eigen JARVIS",
+  "category": "Dagelijks",
+  "version": "1.0.0",
+  "author": "JARVIS",
+  "icon": "list",
+  "permissions": [],
+  "hosts": [],
+  "actions": {
+    "notitie": {
+      "description": "Bewaar een notitie",
+      "params": {
+        "tekst": {
+          "type": "string",
+          "description": "De notitie"
+        }
+      },
+      "required": [
+        "tekst"
+      ],
+      "triggers": [
+        "notitie {tekst}",
+        "noteer {tekst}",
+        "maak een notitie {tekst}",
+        "make a note {tekst}"
+      ]
+    },
+    "notities": {
+      "description": "Toon alle notities",
+      "params": {},
+      "readonly": true,
+      "triggers": [
+        "notities",
+        "mijn notities",
+        "toon notities",
+        "toon mijn notities"
+      ]
+    },
+    "wis_notitie": {
+      "description": "Verwijder een notitie op nummer",
+      "params": {
+        "nummer": {
+          "type": "integer",
+          "description": "Nummer uit de lijst"
+        }
+      },
+      "required": [
+        "nummer"
+      ],
+      "triggers": [
+        "verwijder notitie {nummer}",
+        "wis notitie {nummer}"
+      ]
+    },
+    "op_lijst": {
+      "description": "Zet iets op de boodschappenlijst",
+      "params": {
+        "item": {
+          "type": "string",
+          "description": "Wat erop moet; meerdere dingen met komma of en"
+        }
+      },
+      "required": [
+        "item"
+      ],
+      "triggers": [
+        "zet {item} op de boodschappenlijst",
+        "voeg {item} toe aan de boodschappenlijst",
+        "add {item} to the shopping list"
+      ]
+    },
+    "lijst": {
+      "description": "Toon de boodschappenlijst",
+      "params": {},
+      "readonly": true,
+      "triggers": [
+        "boodschappenlijst",
+        "toon de boodschappenlijst",
+        "wat staat er op de boodschappenlijst",
+        "shopping list"
+      ]
+    },
+    "van_lijst": {
+      "description": "Haal iets van de boodschappenlijst",
+      "params": {
+        "item": {
+          "type": "string",
+          "description": "Wat eraf mag, of \"alles\"",
+          "default": "alles"
+        }
+      },
+      "required": [],
+      "triggers": [
+        "haal {item} van de boodschappenlijst",
+        "verwijder {item} van de boodschappenlijst",
+        "maak de boodschappenlijst leeg"
+      ]
+    }
+  }
+}

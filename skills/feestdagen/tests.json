@@ -1,0 +1,49 @@
+[
+  {
+    "name": "Pasen 2026",
+    "action": "lijst",
+    "args": {
+      "jaar": 2026
+    },
+    "expect": {
+      "path": {
+        "dagen.2.datum": "2026-04-05",
+        "dagen.6.datum": "2026-05-14"
+      }
+    }
+  },
+  {
+    "name": "Koningsdag op zondag schuift op",
+    "action": "lijst",
+    "args": {
+      "jaar": 2025
+    },
+    "expect": {
+      "path": {
+        "dagen.4.datum": "2025-04-26"
+      }
+    }
+  },
+  {
+    "name": "volgende kerst",
+    "action": "wanneer",
+    "args": {
+      "dag": "kerst"
+    },
+    "expect": {
+      "contains": [
+        "Eerste kerstdag"
+      ]
+    }
+  },
+  {
+    "name": "onbekende dag",
+    "action": "wanneer",
+    "args": {
+      "dag": "taartdag"
+    },
+    "expect": {
+      "error": "geen feestdag"
+    }
+  }
+]

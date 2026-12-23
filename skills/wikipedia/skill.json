@@ -1,0 +1,36 @@
+{
+  "id": "wikipedia",
+  "name": "Wikipedia",
+  "description": "Zoekt een korte uitleg op Wikipedia, in het Nederlands of Engels",
+  "category": "Internet",
+  "version": "1.0.0",
+  "author": "JARVIS",
+  "icon": "book",
+  "permissions": [
+    "net.fetch"
+  ],
+  "hosts": [
+    "nl.wikipedia.org",
+    "en.wikipedia.org"
+  ],
+  "actions": {
+    "uitleg": {
+      "description": "Korte uitleg over een onderwerp met bronvermelding",
+      "params": {
+        "onderwerp": {
+          "type": "string",
+          "description": "Waar het over gaat"
+        }
+      },
+      "required": [
+        "onderwerp"
+      ],
+      "readonly": true,
+      "triggers": [
+        "zoek op wikipedia naar {onderwerp}",
+        "wikipedia {onderwerp}",
+        "search wikipedia for {onderwerp}"
+      ]
+    }
+  }
+}

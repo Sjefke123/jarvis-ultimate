@@ -1,0 +1,45 @@
+{
+  "id": "minecraft-status",
+  "name": "Minecraft-server",
+  "description": "Kijkt of een Minecraft-server online is en hoeveel spelers er zijn",
+  "category": "Server",
+  "version": "1.0.0",
+  "author": "JARVIS",
+  "icon": "box",
+  "permissions": [
+    "net.fetch"
+  ],
+  "hosts": [
+    "api.mcsrvstat.us"
+  ],
+  "settings": [
+    {
+      "name": "adres",
+      "label": "Vast serveradres",
+      "type": "string",
+      "default": ""
+    }
+  ],
+  "actions": {
+    "status": {
+      "description": "Status en spelers van een Minecraft-server",
+      "params": {
+        "adres": {
+          "type": "string",
+          "description": "Adres, bijvoorbeeld play.voorbeeld.nl"
+        },
+        "bedrock": {
+          "type": "boolean",
+          "description": "Bedrock-server",
+          "default": false
+        }
+      },
+      "readonly": true,
+      "triggers": [
+        "minecraft status",
+        "minecraft server {adres}",
+        "is minecraft server {adres} online"
+      ]
+    }
+  }
+}

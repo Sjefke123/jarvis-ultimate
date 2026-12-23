@@ -1,0 +1,53 @@
+{
+  "id": "github-release",
+  "name": "GitHub-releases",
+  "description": "Houdt bij of er een nieuwe versie van een GitHub-project is",
+  "category": "Ontwikkelen",
+  "version": "1.0.0",
+  "author": "JARVIS",
+  "icon": "git",
+  "permissions": [
+    "net.fetch",
+    "notify"
+  ],
+  "hosts": [
+    "api.github.com"
+  ],
+  "actions": {
+    "laatste": {
+      "description": "Laatste uitgebrachte versie van een project",
+      "params": {
+        "project": {
+          "type": "string",
+          "description": "maker/project"
+        }
+      },
+      "required": [
+        "project"
+      ],
+      "readonly": true,
+      "triggers": [
+        "laatste versie van {project}"
+      ]
+    },
+    "controleer": {
+      "description": "Controleer gevolgde projecten en meld nieuwe versies (handig in een automatisering)",
+      "params": {}
+    },
+    "volg": {
+      "description": "Volg een project",
+      "params": {
+        "project": {
+          "type": "string",
+          "description": "maker/project"
+        }
+      },
+      "required": [
+        "project"
+      ],
+      "triggers": [
+        "volg github project {project}"
+      ]
+    }
+  }
+}

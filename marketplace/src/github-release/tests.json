@@ -1,0 +1,59 @@
+[
+  {
+    "name": "laatste versie",
+    "action": "laatste",
+    "args": {
+      "project": "a/b"
+    },
+    "mocks": {
+      "http": [
+        {
+          "match": "repos/a/b/",
+          "json": {
+            "tag_name": "v2",
+            "published_at": "2026-01-01T00:00:00Z"
+          }
+        }
+      ]
+    },
+    "expect": {
+      "path": {
+        "versie": "v2",
+        "datum": "2026-01-01"
+      }
+    }
+  },
+  {
+    "name": "nieuwe versie melden",
+    "action": "controleer",
+    "mocks": {
+      "store": {
+        "volg": {
+          "a/b": "v1"
+        }
+      },
+      "http": [
+        {
+          "json": {
+            "tag_name": "v2"
+          }
+        }
+      ]
+    },
+    "expect": {
+      "path": {
+        "nieuw.0.was": "v1"
+      }
+    }
+  },
+  {
+    "name": "geen project",
+    "action": "laatste",
+    "args": {
+      "project": "zomaar"
+    },
+    "expect": {
+      "error": "maker/project"
+    }
+  }
+]

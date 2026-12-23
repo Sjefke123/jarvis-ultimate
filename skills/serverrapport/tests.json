@@ -1,0 +1,128 @@
+[
+  {
+    "name": "gezonde server",
+    "action": "rapport",
+    "mocks": {
+      "serverStatus": {
+        "host": "deb",
+        "os": "Debian 12",
+        "uptime": "3d 1u",
+        "cpu": 5,
+        "cpus": 4,
+        "load": [
+          0.1,
+          0.1,
+          0.1
+        ],
+        "ram": {
+          "percent": 30,
+          "used": 1,
+          "total": 4
+        },
+        "swap": {
+          "total": 0,
+          "used": 0
+        },
+        "disks": [
+          {
+            "mount": "/",
+            "percent": 40,
+            "inodes": 5,
+            "total": 100,
+            "used": 40
+          }
+        ],
+        "failed": [],
+        "docker": null,
+        "reboot": false,
+        "top": []
+      }
+    },
+    "expect": {
+      "path": {
+        "punten": []
+      },
+      "contains": [
+        "Alles ziet er goed uit"
+      ]
+    }
+  },
+  {
+    "name": "problemen worden gemeld",
+    "action": "rapport",
+    "mocks": {
+      "serverLogs": "2026-01-01T00:00:00 fout\n",
+      "serverStatus": {
+        "host": "deb",
+        "os": "Debian 12",
+        "uptime": "1u",
+        "cpu": 97,
+        "cpus": 2,
+        "load": [
+          9,
+          8,
+          7
+        ],
+        "ram": {
+          "percent": 95,
+          "used": 3000000000.0,
+          "total": 4000000000.0
+        },
+        "swap": {
+          "total": 10,
+          "used": 9
+        },
+        "disks": [
+          {
+            "mount": "/",
+            "percent": 96,
+            "inodes": 5,
+            "total": 100000000000.0,
+            "used": 96000000000.0
+          }
+        ],
+        "failed": [
+          "nginx.service"
+        ],
+        "docker": {
+          "total": 2,
+          "running": 1,
+          "unhealthy": [
+            "web"
+          ],
+          "stopped": []
+        },
+        "reboot": true,
+        "top": [
+          {
+            "name": "java"
+          }
+        ]
+      }
+    },
+    "expect": {
+      "path": {
+        "recente_fouten": 1
+      },
+      "contains": [
+        "java",
+        "nginx.service",
+        "Container web",
+        "96% vol",
+        "herstart"
+      ]
+    }
+  },
+  {
+    "name": "geen docker",
+    "action": "docker",
+    "mocks": {
+      "serverStatus": {
+        "docker": null
+      }
+    },
+    "expect": {
+      "error": "niet gevonden"
+    }
+  }
+]

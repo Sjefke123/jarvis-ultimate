@@ -1,0 +1,261 @@
+{
+ "format": "jarvis-marketplace/1",
+ "name": "JARVIS",
+ "skills": [
+  {
+   "id": "dagoverzicht",
+   "name": "Dagoverzicht",
+   "description": "Combineert weer, nieuws, server en notities tot één kort overzicht",
+   "category": "Dagelijks",
+   "version": "1.0.0",
+   "author": "JARVIS",
+   "icon": "sun",
+   "permissions": [
+    "skill.run"
+   ],
+   "hosts": [],
+   "builtin": true,
+   "file": "bundles/dagoverzicht.json",
+   "sha256": "5e1e513a9c5e180f5b3531812e63e2698d552f65906a14751a21b5e9a2894313"
+  },
+  {
+   "id": "eenheden",
+   "name": "Eenheden omrekenen",
+   "description": "Rekent lengte, gewicht, temperatuur, inhoud, snelheid en opslag om, zonder internet",
+   "category": "Dagelijks",
+   "version": "1.0.0",
+   "author": "JARVIS",
+   "icon": "ruler",
+   "permissions": [],
+   "hosts": [],
+   "builtin": true,
+   "file": "bundles/eenheden.json",
+   "sha256": "cf1d70b1dd68323b2ce8076a27e0e2f8f729ab4d448caf5144674e7681d7e6d9"
+  },
+  {
+   "id": "feestdagen",
+   "name": "Feestdagen",
+   "description": "Nederlandse feestdagen berekenen, zonder internet",
+   "category": "Dagelijks",
+   "version": "1.0.0",
+   "author": "JARVIS",
+   "icon": "calendar",
+   "permissions": [],
+   "hosts": [],
+   "builtin": true,
+   "file": "bundles/feestdagen.json",
+   "sha256": "1f47412ec14dbb239acc1c6129dbb499181a4bda942c1d49e54da4a17ee4f4e7"
+  },
+  {
+   "id": "json-csv",
+   "name": "JSON en CSV",
+   "description": "Zet JSON-bestanden om naar CSV en andersom",
+   "category": "Ontwikkelen",
+   "version": "1.0.0",
+   "author": "JARVIS",
+   "icon": "table",
+   "permissions": [
+    "fs.read",
+    "fs.write"
+   ],
+   "hosts": [],
+   "builtin": true,
+   "file": "bundles/json-csv.json",
+   "sha256": "1f77d1c87ca190aaf49904957a79cf883cedb3c3e43f5eeec7a4f511d69fc08d"
+  },
+  {
+   "id": "lijstjes",
+   "name": "Notities en lijstjes",
+   "description": "Notities en een boodschappenlijst, bewaard op je eigen JARVIS",
+   "category": "Dagelijks",
+   "version": "1.0.0",
+   "author": "JARVIS",
+   "icon": "list",
+   "permissions": [],
+   "hosts": [],
+   "builtin": true,
+   "file": "bundles/lijstjes.json",
+   "sha256": "632afcd74f3f2419c6e7a3be6bda85d598a1c88a7849eab1b541ba4a996e2311"
+  },
+  {
+   "id": "nieuws",
+   "name": "Nieuws",
+   "description": "De laatste nieuwskoppen van NOS of NU.nl",
+   "category": "Dagelijks",
+   "version": "1.0.0",
+   "author": "JARVIS",
+   "icon": "newspaper",
+   "permissions": [
+    "net.fetch"
+   ],
+   "hosts": [
+    "feeds.nos.nl",
+    "www.nu.nl"
+   ],
+   "builtin": true,
+   "file": "bundles/nieuws.json",
+   "sha256": "197ffb1ab9fb8b260fbee49de1b774226bb5ae6118e5651bcea0aa1e684ab72f"
+  },
+  {
+   "id": "opslag-opruimen",
+   "name": "Opslag opruimen",
+   "description": "Zoekt grote en oude bestanden en vertelt wat ruimte kost. Verwijdert zelf niets",
+   "category": "Bestanden",
+   "version": "1.0.0",
+   "author": "JARVIS",
+   "icon": "broom",
+   "permissions": [
+    "fs.read"
+   ],
+   "hosts": [],
+   "builtin": true,
+   "file": "bundles/opslag-opruimen.json",
+   "sha256": "2a863d84b044ff5d90c4e187f353ae0e48229c57d2b27b3385d3e03b991dbbdf"
+  },
+  {
+   "id": "serverrapport",
+   "name": "Serverrapport",
+   "description": "Leesbaar rapport van je Debian-server met concrete aandachtspunten",
+   "category": "Server",
+   "version": "1.0.0",
+   "author": "JARVIS",
+   "icon": "server",
+   "permissions": [
+    "server.read"
+   ],
+   "hosts": [],
+   "builtin": true,
+   "file": "bundles/serverrapport.json",
+   "sha256": "5d89664fc363def6513c360dced8e6b4048b342b93c20c01009ce20517fd6d4a"
+  },
+  {
+   "id": "weer",
+   "name": "Weer",
+   "description": "Actueel weer en de verwachting voor een plaats, via het gratis Open-Meteo",
+   "category": "Dagelijks",
+   "version": "1.0.0",
+   "author": "JARVIS",
+   "icon": "cloud",
+   "permissions": [
+    "net.fetch"
+   ],
+   "hosts": [
+    "api.open-meteo.com",
+    "geocoding-api.open-meteo.com"
+   ],
+   "builtin": true,
+   "file": "bundles/weer.json",
+   "sha256": "2d8595b453e177c6088abc6bb40b44c281e40c0e6c1c2faf9a7ee2ef87a1ce02"
+  },
+  {
+   "id": "wikipedia",
+   "name": "Wikipedia",
+   "description": "Zoekt een korte uitleg op Wikipedia, in het Nederlands of Engels",
+   "category": "Internet",
+   "version": "1.0.0",
+   "author": "JARVIS",
+   "icon": "book",
+   "permissions": [
+    "net.fetch"
+   ],
+   "hosts": [
+    "nl.wikipedia.org",
+    "en.wikipedia.org"
+   ],
+   "builtin": true,
+   "file": "bundles/wikipedia.json",
+   "sha256": "fde317b0114a6cd276aea1e8f18466b3f9bf68651335a738e455ec754f75b91b"
+  },
+  {
+   "id": "wisselkoers",
+   "name": "Wisselkoers",
+   "description": "Rekent valuta om met de dagkoers van de Europese Centrale Bank",
+   "category": "Geld",
+   "version": "1.0.0",
+   "author": "JARVIS",
+   "icon": "coins",
+   "permissions": [
+    "net.fetch"
+   ],
+   "hosts": [
+    "api.frankfurter.dev"
+   ],
+   "builtin": true,
+   "file": "bundles/wisselkoers.json",
+   "sha256": "57f98b97b4f973156799fb3feb9dacca5ea81ac08e101e86f1b78b5f45623b72"
+  },
+  {
+   "id": "crypto-koers",
+   "name": "Cryptokoers",
+   "description": "Actuele koers van bekende cryptomunten in euro",
+   "category": "Geld",
+   "version": "1.0.0",
+   "author": "JARVIS",
+   "icon": "chart",
+   "permissions": [
+    "net.fetch"
+   ],
+   "hosts": [
+    "api.coingecko.com"
+   ],
+   "builtin": false,
+   "file": "bundles/crypto-koers.json",
+   "sha256": "06164cb902feadf3d06f80b94ce23b847d238ed5bdd2dfc5ceb47b5350ae48c5"
+  },
+  {
+   "id": "github-release",
+   "name": "GitHub-releases",
+   "description": "Houdt bij of er een nieuwe versie van een GitHub-project is",
+   "category": "Ontwikkelen",
+   "version": "1.0.0",
+   "author": "JARVIS",
+   "icon": "git",
+   "permissions": [
+    "net.fetch",
+    "notify"
+   ],
+   "hosts": [
+    "api.github.com"
+   ],
+   "builtin": false,
+   "file": "bundles/github-release.json",
+   "sha256": "7e0d965fb158d92bddfd92f689d247a37292ed0ab438d6939bfddc78acba35d6"
+  },
+  {
+   "id": "minecraft-status",
+   "name": "Minecraft-server",
+   "description": "Kijkt of een Minecraft-server online is en hoeveel spelers er zijn",
+   "category": "Server",
+   "version": "1.0.0",
+   "author": "JARVIS",
+   "icon": "box",
+   "permissions": [
+    "net.fetch"
+   ],
+   "hosts": [
+    "api.mcsrvstat.us"
+   ],
+   "builtin": false,
+   "file": "bundles/minecraft-status.json",
+   "sha256": "a1434efab5c3cd06f02d5094f90cdf63311fb928b8cd236db8de85349fe911e2"
+  },
+  {
+   "id": "postcode",
+   "name": "Postcode zoeken",
+   "description": "Vindt het adres bij een Nederlandse postcode via PDOK (Kadaster)",
+   "category": "Dagelijks",
+   "version": "1.0.0",
+   "author": "JARVIS",
+   "icon": "map",
+   "permissions": [
+    "net.fetch"
+   ],
+   "hosts": [
+    "api.pdok.nl"
+   ],
+   "builtin": false,
+   "file": "bundles/postcode.json",
+   "sha256": "bd6f13ef3a180d597319857dd11cbd4adf9d726e29fada7a215ce1d02ddbb1b3"
+  }
+ ]
+}
