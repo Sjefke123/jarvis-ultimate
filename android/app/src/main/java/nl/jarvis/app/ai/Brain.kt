@@ -35,7 +35,7 @@ class Brain(private val app: App) {
         stopped = false; active = true; pcChat = ""; val chat = chat0.ifEmpty { newId("cnv") }; app.servers.access.begin(chat); val at = System.currentTimeMillis()
         try {
             if (images.isEmpty()) Commands.match(text)?.let { c ->
-                val r = when (c) { is PhoneCommand.Say -> c.text; is PhoneCommand.Tool -> try { app.tools.say(app.tools.run(c.name, JSONObject(c.args))) } catch (e: ApiError) { if (e.code == "unknown_app" && app.pc.online) null else e.message!! } }
+                val r = when (c) { is PhoneCommand.Say -> c.text; is PhoneCommand.Tool -> try { app.tools.say(app.tools.run(c.name, JSONObject(c.args))) } catch (e: ApiError) { if (e.code == "unknown_app" && choose(PhoneBot.MAIN).isNotEmpty()) null else e.message!! } }
                 if (r != null) { app.store.addMessage(chat, "user", text, at = at); val m = obj("quick" to "telefoon", "ms" to System.currentTimeMillis() - at); app.store.addMessage(chat, "assistant", r, m); return t.done(r, true, m, chat) }
             }
             if (images.isEmpty()) app.skills.match(text)?.let { h ->

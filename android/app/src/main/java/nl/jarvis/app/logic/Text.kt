@@ -55,16 +55,18 @@ sealed class PhoneCommand {
     data class Say(val text: String) : PhoneCommand()
 }
 object Commands {
-    private val num = mapOf("een" to 1, "één" to 1, "twee" to 2, "drie" to 3, "vier" to 4, "vijf" to 5, "zes" to 6, "zeven" to 7, "acht" to 8, "negen" to 9, "tien" to 10, "vijftien" to 15, "twintig" to 20, "dertig" to 30, "one" to 1, "two" to 2, "three" to 3, "four" to 4, "five" to 5, "ten" to 10, "fifteen" to 15, "twenty" to 20, "thirty" to 30)
     fun strip(t: String) = t.trim().lowercase().replace(Regex("^(hey|hé|hee|hi|oké|ok)?[ ,]*jarvis[ ,!]*"), "").replace(Regex("^(kun|kan|wil|zou) (je|jij|u) "), "").replace(Regex("[ ,]*(alsjeblieft|graag|please|aub)\\b"), "").trim(' ', '.', '!', '?')
     fun match(text: String): PhoneCommand? {
         val t = strip(text); if (t.length > 90) return null
         if (Regex("\\b(zaklamp|flashlight|torch)\\b").containsMatchIn(t)) { if (Regex("\\b(uit|off)\\b").containsMatchIn(t)) return PhoneCommand.Tool("phone_flashlight", mapOf("on" to false)); if (Regex("\\b(aan|on|zaklamp)\\b").containsMatchIn(t)) return PhoneCommand.Tool("phone_flashlight", mapOf("on" to true)) }
         if (Regex("^(hoe ?veel|wat is|hoe vol is|how much|what is|what's)?.*\\b(batterij|accu|battery)\\b.*").matches(t) && t.split(' ').size <= 9 && !Regex("tip|bespa|langer|save").containsMatchIn(t)) return PhoneCommand.Tool("phone_battery", emptyMap())
-        Regex("\\b(?:timer|kookwekker)\\b.*?(\\d+|[a-zé]+) (seconden?|minuten|minuut|min|uur|uren|seconds?|minutes?|hours?)\\b").find(t)?.let { seconds(it)?.let { s -> return PhoneCommand.Tool("phone_timer", mapOf("seconds" to s)) } }
-        Regex("\\b(?:wekker|alarm)\\b.*?\\b(\\d{1,2})(?:[:.](\\d{2}))?(?: uur)?\\b").find(t)?.let { m -> val h = m.groupValues[1].toInt(); val mi = m.groupValues[2].ifEmpty { "0" }.toInt(); if (h < 24 && mi < 60) return PhoneCommand.Tool("phone_alarm", mapOf("hour" to h, "minute" to mi)) }
+        Times.timer(t)?.let { return PhoneCommand.Tool("phone_timer", mapOf("seconds" to it)) }; Times.alarm(t)?.let { (h, m) -> return PhoneCommand.Tool("phone_alarm", mapOf("hour" to h, "minute" to m)) }
+        if (!Regex("\\b(pc|computer|laptop|tv|server)\\b").containsMatchIn(t)) {
+            Regex("^(?:zet |stel |set |turn )?(?:het |de |the )?(?:media)?(?:volume|geluid)(?: van (?:mijn |de )?telefoon)? (?:in )?(?:op|naar|to|at) (\\d{1,3}) ?(?:%|procent|percent)?$").find(t)?.let { return PhoneCommand.Tool("phone_volume", mapOf("percent" to it.groupValues[1].toInt().coerceAtMost(100))) }
+            if (Regex("^(?:(?:volgende?|skip|next)(?: (?:het |the )?(?:nummer|liedje|track|song))|skip)$").matches(t)) return PhoneCommand.Tool("phone_media", mapOf("action" to "volgende")); if (Regex("^(?:vorige?|previous) (?:nummer|liedje|track|song)$").matches(t)) return PhoneCommand.Tool("phone_media", mapOf("action" to "vorige"))
+            if (Regex("^(?:pauzeer|pauze|stop|pause|hervat|resume)(?: (?:de |het |the ))?(?:muziek|liedje|nummer|music|song)$").matches(t.replace("  ", " "))) return PhoneCommand.Tool("phone_media", mapOf("action" to "play-pauze"))
+        }
         Regex("^(?:open|start) (?:de |het )?(?:app )?([\\p{L}\\d .&+-]{2,30}?)(?: app)?(?: op (?:mijn |de )?telefoon| on my phone)?$").find(t)?.let { m -> val n = m.groupValues[1]; if (!Regex("\\b(pc|computer|laptop|map|bestand|website|project)\\b").containsMatchIn(t)) return PhoneCommand.Tool("phone_open_app", mapOf("name" to n)) }
         return null
     }
-    private fun seconds(m: MatchResult): Int? { val n = m.groupValues[1].toIntOrNull() ?: num[m.groupValues[1]] ?: return null; val u = m.groupValues[2]; val f = if (u.startsWith("s")) 1 else if (u.startsWith("m")) 60 else 3600; return (n * f).takeIf { it in 1..86400 } }
 }

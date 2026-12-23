@@ -199,9 +199,11 @@ jobs:
       - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with: { path: files, pattern: '*', merge-multiple: false }
       - name: Controlegetallen en release
-        env: { GH_TOKEN: '${{ github.token }}' }
+        env: { GH_TOKEN: '${{ github.token }}', SIGNED: "${{ secrets.ANDROID_KEYSTORE_B64 != '' }}" }
         run: |
           mkdir up; cp files/kern/* files/desktop-*/* files/android/*.apk up/; cd up; sha256sum * > SHA256SUMS; cat SHA256SUMS
           gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "JARVIS $GITHUB_REF_NAME" --generate-notes --draft
           gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber ./*
+          # An APK with a test signature could not update the app people already have, so that release stays a draft until the signed APK is added.
+          [ "$SIGNED" = true ] || { echo "Geen sleutel ingesteld: de release blijft een concept tot de ondertekende APK is toegevoegd."; exit 0; }
           gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest

@@ -9,6 +9,8 @@ import nl.jarvis.app.App
 /** Listens for "Hey JARVIS" on the phone itself. Audio is never stored or sent; it only runs after explicit consent. */
 class Wake(private val app: App, private val hit: () -> Unit) {
     @Volatile private var run = false; @Volatile var paused = false; private var th: Thread? = null; @Volatile var error = ""; private set
+    /** The microphone is in use by something else; this class tries again by itself. */
+    val busy get() = run && error.isNotEmpty()
     fun start() { if (run) return; run = true; error = ""; th = Thread(::loop, "wake").apply { start() } }
     fun stop() { run = false; th?.interrupt(); th = null }
     companion object {

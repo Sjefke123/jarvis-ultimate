@@ -30,7 +30,13 @@ export function nextCron(expr: string, from = Date.now()): number | null {
 
 export type When = { type: 'at'; ts: number } | { type: 'cron'; expr: string } | { type: 'interval'; minutes: number };
 const NUM: Record<string, number> = { een: 1, één: 1, one: 1, a: 1, an: 1, twee: 2, two: 2, drie: 3, three: 3, vier: 4, four: 4, vijf: 5, five: 5, zes: 6, zeven: 7, acht: 8, negen: 9, tien: 10, ten: 10, vijftien: 15, fifteen: 15, twintig: 20, dertig: 30, thirty: 30, 'half': 0.5, anderhalf: 1.5, anderhalve: 1.5 };
-const N = '(\\d+(?:[.,]\\d+)?|een half|half an|' + Object.keys(NUM).join('|') + ')';
+{
+  const nl = ['een', 'twee', 'drie', 'vier', 'vijf', 'zes', 'zeven', 'acht', 'negen'], en = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+  ['elf', 'twaalf', 'dertien', 'veertien', 'vijftien', 'zestien', 'zeventien', 'achttien', 'negentien'].forEach((w, i) => { NUM[w] = 11 + i; }); ['six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'].forEach((w, i) => { NUM[w] = 6 + i; });
+  Object.entries({ twintig: 20, dertig: 30, veertig: 40, vijftig: 50 }).forEach(([w, v]) => { NUM[w] = v; nl.forEach((u, i) => { NUM[u + (u.endsWith('e') ? 'ën' : 'en') + w] = v + i + 1; }); });
+  Object.entries({ twenty: 20, thirty: 30, forty: 40, fifty: 50 }).forEach(([w, v]) => { NUM[w] = v; en.forEach((u, i) => { NUM[`${w} ${u}`] = NUM[`${w}-${u}`] = v + i + 1; }); });
+}
+const N = '(\\d+(?:[.,]\\d+)?|een half|half an|' + Object.keys(NUM).sort((a, b) => b.length - a.length).join('|') + ')';
 const num = (s: string): number => (/^(een half|half an)$/i.test(s) ? 0.5 : NUM[s.toLowerCase()] ?? parseFloat(s.replace(',', '.')));
 const DAYS: Record<string, number> = { zondag: 0, sunday: 0, maandag: 1, monday: 1, dinsdag: 2, tuesday: 2, woensdag: 3, wednesday: 3, donderdag: 4, thursday: 4, vrijdag: 5, friday: 5, zaterdag: 6, saturday: 6 };
 const D = Object.keys(DAYS).join('|');
@@ -41,23 +47,32 @@ const mins = (u: string): number => (/^s/.test(u) ? 1 / 60 : /^m/.test(u) ? 1 : 
 /** Finds a clock time: "8 uur", "8:30", "half negen", "kwart over 3", "3pm", "'s avonds om 8". */
 function clock(t: string): { h: number; m: number; cut: string } | null {
   let m: RegExpExecArray | null, h = -1, mi = 0; const pm = /('s avonds|'s middags|vanavond|vanmiddag|\bavond\b|tonight|this evening|this afternoon)/i.test(t);
-  const word = (s: string): number => (/^\d+$/.test(s) ? +s : { elf: 11, twaalf: 12 }[s.toLowerCase()] ?? NUM[s.toLowerCase()] ?? -1), W = '(\\d{1,2}|een|twee|drie|vier|vijf|zes|zeven|acht|negen|tien|elf|twaalf)';
+  const word = (s: string): number => (/^\d+$/.test(s) ? +s : { elf: 11, twaalf: 12 }[s.toLowerCase()] ?? NUM[s.toLowerCase()] ?? -1), W = '(\\d{1,2}|een|twee|drie|vier|vijf|zes|zeven|acht|negen|tien|elf|twaalf|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)';
   if ((m = /\b(?:om|at|rond)?\s*(\d{1,2})[:.](\d{2})(?:\s*uur|\s*(am|pm))?\b/i.exec(t))) { h = +m[1]; mi = +m[2]; if (/pm/i.test(m[3] ?? '') && h < 12) h += 12; }
+  else if ((m = new RegExp(`\\b(?:at\\s+)?(half|quarter)\\s+(past|to)\\s+${W}\\b`, 'i').exec(t))) { const v = /to/i.test(m[2]); h = word(m[3]) - (v ? 1 : 0); mi = /half/i.test(m[1]) ? 30 : v ? 45 : 15; }
+  else if ((m = new RegExp(`\\b(?:om\\s+)?${N}\\s+(?:minuten\\s+)?(over|voor)\\s+half\\s+${W}\\b`, 'i').exec(t))) { h = word(m[3]) - 1; mi = 30 + (/voor/i.test(m[2]) ? -1 : 1) * num(m[1]); }
+  else if ((m = new RegExp(`\\b(?:om|rond|at|tegen)\\s+${N}\\s+(?:minuten\\s+|minutes\\s+)?(over|past|voor|to)\\s+${W}\\b`, 'i').exec(t))) { const v = /voor|to/i.test(m[2]); h = word(m[3]) - (v ? 1 : 0); mi = v ? 60 - num(m[1]) : num(m[1]); }
+  else if ((m = new RegExp(`\\b(?:om\\s+)?${W}\\s+uur\\s+(?:en\\s+)?(\\d{1,2})\\b(?!\\s*(?:min|sec|uur))`, 'i').exec(t))) { h = word(m[1]); mi = +m[2]; }
   else if ((m = new RegExp(`\\b(?:om\\s+)?half\\s+${W}\\b`, 'i').exec(t))) { h = word(m[1]) - 1; mi = 30; }
   else if ((m = new RegExp(`\\b(?:om\\s+)?kwart\\s+(over|voor)\\s+${W}\\b`, 'i').exec(t))) { h = word(m[2]) - (/voor/i.test(m[1]) ? 1 : 0); mi = /voor/i.test(m[1]) ? 45 : 15; }
   else if ((m = /\b(?:at\s+)?(\d{1,2})\s*(am|pm)\b/i.exec(t))) { h = (+m[1] % 12) + (/pm/i.test(m[2]) ? 12 : 0); }
   else if ((m = new RegExp(`\\b(?:om|at)\\s+${W}(?:\\s+(?:uur|o'clock))?\\b`, 'i').exec(t)) || (m = new RegExp(`\\b${W}\\s+uur\\b`, 'i').exec(t))) h = word(m[1]);
   else if ((m = /\b(middernacht|midnight)\b/i.exec(t))) h = 0; else if ((m = /\b(12 uur 's middags|noon)\b/i.exec(t))) h = 12;
-  if (!m || h < 0 || h > 24 || mi > 59) return null; if (pm && h < 12 && h > 0) h += 12;
+  if (!m || h < 0 || h > 24 || mi < 0 || mi > 59 || mi % 1) return null; if (pm && h < 12 && h > 0) h += 12;
   return { h: h % 24, m: mi, cut: m[0] };
 }
 
 /** Reads a Dutch or English time expression. Returns the schedule and the sentence without it. */
 export function parseWhen(text: string, from = Date.now()): { when: When; rest: string } | null {
-  let t = ` ${text.trim()} `; const cut = (s: string): void => { t = t.replace(s, ' '); }, end = (when: When) => ({ when, rest: t.replace(/\b('s (ochtends|morgens|middags|avonds|nachts)|vanavond|vanmiddag|vanochtend|tonight)\b/gi, ' ').replace(/\s+/g, ' ').trim().replace(/^(om|dat|te|to|that|en|:|,)\s+/i, '') });
+  let t = ` ${text.trim()} `; const cut = (s: string): void => { t = t.replace(s, ' '); }, end = (when: When) => ({ when, rest: t.replace(/(?<!\w)('s (ochtends|morgens|middags|avonds|nachts)|vanavond|vanmiddag|vanochtend|tonight)\b/gi, ' ').replace(/\s+/g, ' ').trim().replace(/^(om|dat|te|to|that|en|:|,)\s+/i, '') });
   let m: RegExpExecArray | null;
   if ((m = new RegExp(`\\b(?:elke|elk|iedere|ieder|every)\\s+(?:${N}\\s+)?(minuten|minuut|min|minutes?|uur|uren|hours?)\\b`, 'i').exec(t))) { cut(m[0]); const n = (m[1] ? num(m[1]) : 1) * mins(m[2].toLowerCase()); return n >= 1 ? end({ type: 'interval', minutes: Math.round(n) }) : null; }
-  if ((m = new RegExp(`\\b(?:over|in|na|after)\\s+${N}\\s+${UNIT}\\b(?!\\s+(?:is|zijn))`, 'i').exec(t))) { cut(m[0]); return end({ type: 'at', ts: from + num(m[1]) * mins(m[2].toLowerCase()) * 60_000 }); }
+  // The parts are added up: "over 1 uur en 30 minuten", "over een kwartier", "over 2 uur en een kwartier".
+  const Q = '(?:een |drie |twee |a |three )?(?:kwartier|quarters?(?: of an hour)?)', part = `(?:${N}\\s+${UNIT}|${Q})`;
+  if ((m = new RegExp(`\\b(?:over|in|na|after)\\s+${part}(?:\\s*(?:,|en|and)?\\s*${part})*\\b(?!\\s+(?:is|zijn))`, 'i').exec(t))) {
+    let n = 0; const left = m[0].replace(new RegExp(Q, 'gi'), (x) => { n += 15 * (/drie|three/i.test(x) ? 3 : /twee/i.test(x) ? 2 : 1); return ' '; }); for (const p of left.matchAll(new RegExp(`${N}\\s+${UNIT}`, 'gi'))) n += num(p[1]) * mins(p[2].toLowerCase());
+    cut(m[0]); return end({ type: 'at', ts: from + Math.round(n * 60_000) });
+  }
   const rep = new RegExp(`\\b(?:elke|iedere|every|op)\\s+(werkdag(?:en)?|weekday|dag|day|ochtend|morgen|morning|middag|afternoon|avond|evening|nacht|night|maand|month|week|weekend|(?:${D})(?:en)?)\\b`, 'i').exec(t) ?? /\b(dagelijks|daily|wekelijks|weekly|maandelijks|monthly)\b/i.exec(t);
   const single = rep && /^op\s/i.test(rep[0]) && !/en$/i.test(rep[1]);
   if (rep && !single) {

@@ -94,6 +94,16 @@ class LogicTest {
         assertEquals("Het is 20 graden buiten", Tongue.spoken("Het is 20°C buiten \uD83D\uDE00", false)); assertEquals("It is 5 degrees", Tongue.spoken("It is 5° ✅", true)); assertEquals("Dat kost € 5", Tongue.spoken("Dat kost € 5", false))
     }
 
+    @Test fun spokenTimes() {
+        for ((t, w) in listOf("zet de wekker om half 8" to "7:30", "wekker om half acht" to "7:30", "zet een wekker om 10 over 7" to "7:10", "wekker om kwart voor 8" to "7:45", "wekker om kwart over zeven" to "7:15", "wekker om 5 voor half 9" to "8:25", "wekker om tien over half negen" to "8:40", "zet de wekker op 7 uur 30" to "7:30", "wekker 06:45" to "6:45", "wekker om 7 uur 's avonds" to "19:00", "maak me morgen om zes uur wakker" to "6:00", "wekker om een uur 's nachts" to "1:00", "wekker om half een" to "0:30", "set an alarm for half past seven" to "7:30", "set an alarm for 7 pm" to "19:00", "alarm at quarter to six" to "5:45", "set an alarm for twenty five past six" to "6:25", "zet de wekker van 7 uur uit" to null, "wekker elke maandag om 7 uur" to null, "hoe laat staat mijn wekker" to null, "wekker over 10 minuten" to null))
+            assertEquals(t, w, Times.alarm(t)?.let { (h, m) -> "%d:%02d".format(h, m) })
+        for ((t, w) in listOf("zet een timer van 1 uur en 30 minuten" to 5400, "timer van vijf minuten" to 300, "timer van anderhalf uur" to 5400, "timer van een half uur" to 1800, "timer van een kwartier" to 900, "timer van drie kwartier" to 2700, "timer 5 minuten en 30 seconden" to 330, "zet over vijfentwintig minuten een timer" to 1500, "set a timer for an hour" to 3600, "timer for half an hour" to 1800, "set a timer for twenty five minutes" to 1500, "stop de timer van 5 minuten" to null, "zet een timer" to null))
+            assertEquals(t, w, Times.timer(t))
+    }
+    @Test fun volumeAndMusicWithoutAi() {
+        fun f(t: String) = (Commands.match(t) as? PhoneCommand.Tool)?.let { it.name + it.args.values.first() }
+        assertEquals("phone_volume30", f("Jarvis, zet het volume op 30%")); assertEquals("phone_mediavolgende", f("Volgende nummer.")); assertEquals("phone_mediaplay-pauze", f("pauzeer de muziek")); assertNull(f("zet het volume van de pc op 30%"))
+    }
     @Test fun volumeRoundsAndStaysAudible() { assertEquals(listOf(0, 1, 5, 8, 15), listOf(0, 2, 30, 50, 100).map { Loud.step(15, it) }) }
     @Test fun conversationKeepsWholePairs() {
         fun u(t: String) = Turns.Said("user", t)
