@@ -1,12 +1,16 @@
 {
   "name": "jarvis-ultimate",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "JARVIS Ultimate - zelflerend persoonlijk AI-ecosysteem voor desktop, server, web en Android",
   "type": "module",
   "private": true,
   "license": "MIT",
-  "engines": { "node": ">=22.18.0" },
-  "bin": { "jarvis": "dist/jarvis.mjs" },
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "bin": {
+    "jarvis": "dist/jarvis.mjs"
+  },
   "scripts": {
     "build": "node scripts/build.mjs",
     "dev": "node scripts/build.mjs --dashboard && node core/src/main.ts serve",

@@ -52,12 +52,12 @@ De AI-antwoorden in de automatische tests komen van een vaste testserver, zodat 
 
 ## Android
 
-Uitgevoerd met de ondertekende APK 1.0.1 in een virtuele Android 9 (x86_64). De AI-antwoorden kwamen van een vaste testserver.
+Uitgevoerd met de ondertekende APK 1.0.2 in een virtuele Android 9 (x86_64). De AI-antwoorden kwamen van een vaste testserver.
 
 | Test | Uitkomst |
 |---|---|
-| Automatische tests van de app, met een echte SSH-server | 37 geslaagd, 0 mislukt |
-| Installeren over 1.0.0 heen, met behoud van gegevens | geslaagd |
+| Automatische tests van de app, met een echte SSH-server | 56 geslaagd, 0 mislukt |
+| Installeren over de vorige versie heen, met behoud van gegevens | geslaagd |
 | Kiezen wat JARVIS mag bedienen, en een onderdeel uitzetten | geslaagd |
 | Toestemming vragen; zonder antwoord gebeurt er niets | geslaagd |
 | Mediavolume echt wijzigen via een opdracht | geslaagd |
@@ -67,6 +67,13 @@ Uitgevoerd met de ondertekende APK 1.0.1 in een virtuele Android 9 (x86_64). De 
 | Computer koppelen via SSH met vingerafdruk, eigen sleutel en live cijfers | geslaagd |
 | Volledige toegang aanzetten en na toestemming als root een bestand schrijven | geslaagd |
 | Alle 14 aangeboden modellen vindbaar bij de bron | geslaagd |
+| “Jarvis, hoe laat is het?” uitspreken boven een andere app, zonder te tikken | geslaagd: verstaan en juist beantwoord |
+| Meekijken: vraag over het scherm boven de klok-app | geslaagd: precies de tekst van dat scherm, en de AI kreeg geen gereedschap |
+| Meekijken: gewone vraag boven dezelfde app | er werd niet gekeken; Android meldt nul geabonneerde schermgebeurtenissen |
+| Batterij: accu op 12% zonder lader | microfoon gaat uit, melding zegt dat JARVIS rust; boven de grens gaat hij weer aan |
+| De schermen Apps, ServerDeck, Claude Code, Apparaten, Wachtwoorden, Beveiliging en JARVIS controleren | openen zonder fouten |
+| Apps zoeken, tunnel naar een website en een codeeropdracht via een echte SSH-server | geslaagd; het codeerprogramma zelf was een vervanger |
+| Spraakherkenning met alleen Nederlandse en Engelse letters, 311 opnames met computerstemmen | Russisch 1 → 0; geen lege uitkomsten |
 | Gesprek met echt geluid: ingesproken zin → verstaan (Whisper) → antwoord → uitgesproken door de ingebouwde stem, opgenomen en teruggehoord | geslaagd, alle zinnen |
 | Microfoon gaat pas na het spreken weer open en stopt na twee keer stilte | geslaagd |
 | “Zet het mediavolume op dertig procent” inspreken terwijl “Hey JARVIS” aanstaat | geslaagd, zonder AI uitgevoerd |
@@ -75,9 +82,12 @@ Uitgevoerd met de ondertekende APK 1.0.1 in een virtuele Android 9 (x86_64). De 
 
 ## Niet aangetoond
 
-- “Hey JARVIS” doorlopend op een telefoon: de virtuele telefoon rekent te traag om live mee te luisteren.
 - Op Android: een echte telefoon, een echte stem, een model dat op de telefoon zelf draait (daarvoor is een ARM-telefoon nodig), Android 10 en nieuwer buiten GitHub Actions, en een Mac of Windows-computer via SSH.
 - Apps maken via een echt GitHub-account.
+- Rekenen op de GPU: daarvoor is een telefoon met een Snapdragon-chip nodig.
+- Hoeveel uur batterij het zuiniger luisteren scheelt op een echte telefoon.
+- Meekijken met een plaatje (Android 11 of nieuwer).
+- Een echte Claude Code, OpenCode, Tailscale, Proton Pass en ServerDeck.
 
 - Een echte menselijke stem, echte microfoon en rumoer. Whisper base maakt in het Nederlands af en toe fouten (“12 K7” in plaats van “twaalf keer zeven”).
 - Gratis online modellen achter FreeLLMAPI; daarvoor zijn eigen sleutels nodig.

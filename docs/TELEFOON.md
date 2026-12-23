@@ -37,6 +37,32 @@ Alles staat bij **Meer → Snelheid en offline**. Je kunt het ook zeggen.
 
 Vanaf 6 GB werkgeheugen is **Gemma 4 E2B** de beste keuze: goed Nederlands en weinig verzinsels. Heel kleine modellen, zoals Qwen3.5 0.8B, maken veel fouten.
 
+## Meekijken met je scherm
+
+JARVIS kijkt **alleen als jij iets vraagt over je scherm**. Vraag je niets, dan kijkt hij niet. Android stuurt hem tussendoor ook niets.
+
+1. Zet het één keer aan bij **Meer → Meekijken met je scherm**. Zegt Android dat het beperkt is? Open dan de app-info, tik op de drie puntjes en kies **Beperkte instellingen toestaan**.
+2. Open een andere app en tik op het zwevende logo, of zeg “Hey Jarvis”.
+3. Vraag “wat staat er op mijn scherm?”, “wat betekent dit?”, “lees dit voor” of “vertaal dit”.
+
+- Wat JARVIS ziet, wordt niet bewaard.
+- Met een AI op de telefoon blijft het op je telefoon. Met online AI gaat de tekst van dat ene scherm naar die aanbieder.
+- Een plaatje bekijken kan alleen met online AI en vanaf Android 11.
+- Wachtwoordvelden, wachtwoord-apps en bekende bank-apps leest JARVIS nooit.
+- Tekst op een scherm kan JARVIS geen opdrachten laten uitvoeren.
+
+## Batterij
+
+Luisteren naar “Jarvis” kost de meeste stroom. Kies bij **Meer → Snelheid en offline → Wanneer luisteren**:
+
+| Keuze | Wanneer JARVIS luistert |
+|---|---|
+| Slim (standaard) | scherm aan, aan de lader, en 10 minuten nadat het scherm uitgaat |
+| Alleen met het scherm aan | spaart het meest |
+| Altijd | ook uren in je zak; kost de meeste batterij |
+
+Onder 15% en bij batterijbesparing stopt het luisteren vanzelf, behalve bij **Altijd** (daar pas onder 5%).
+
 ## Geen onzin en geen oude praat
 
 - Na 10 minuten stilte begint een gesproken gesprek opnieuw. JARVIS komt dan niet terug op iets ouds.

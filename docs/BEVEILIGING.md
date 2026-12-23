@@ -39,6 +39,10 @@ Elke gevoelige actie krijgt een regel die met een controlegetal aan de vorige va
 
 Het wekwoord staat standaard uit en werkt pas na aparte toestemming. Herkenning van “Hey JARVIS” gebeurt op je eigen computer.
 
+## Scherm van de telefoon
+
+Meekijken staat uit tot je het zelf in Android aanzet. De dienst is op geen enkele schermgebeurtenis geabonneerd en leest alleen na een vraag over het scherm. Wachtwoordvelden, wachtwoord-apps en bekende bank-apps worden overgeslagen. Schermtekst wordt niet opgeslagen, en de AI heeft tijdens zo'n vraag geen gereedschap, zodat tekst op een scherm niets kan uitvoeren. Je computer krijgt geen schermtekst.
+
 ## Wat verlaat je computer?
 
 Alleen wat je aan een online aanbieder vraagt, wat een skill of tool met jouw permissie ophaalt, controles op nieuwe versies en de marktplaats, en bekende lekken van softwareonderdelen (naam en versie, via osv.dev). Met **Alleen lokaal** gaan er geen vragen naar online AI. Er zit geen telemetrie in.

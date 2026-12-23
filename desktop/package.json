@@ -1,7 +1,7 @@
 {
   "name": "jarvis-desktop",
   "productName": "JARVIS",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "JARVIS Ultimate voor Windows en Linux",
   "homepage": "https://github.com/Sjefke123/jarvis-ultimate",
   "author": "JARVIS Ultimate",
@@ -16,5 +16,8 @@
     "dist:win": "electron-builder --win --publish never",
     "test": "node test/smoke.mjs"
   },
-  "devDependencies": { "electron": "45.8.2", "electron-builder": "26.18.0" }
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  }
 }
