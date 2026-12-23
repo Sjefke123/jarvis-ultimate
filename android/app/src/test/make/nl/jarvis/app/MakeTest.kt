@@ -111,7 +111,7 @@ class MakeTest {
     }
     @Test fun honestAboutProblems() {
         val p = project("telt", Kind.NODE); val m = maker(ai = ::node); m.run(p); hub.outcomes = ArrayDeque(listOf("failure")); hub.noSteps = true; m.publish(p, ""); m.run(p); assertEquals(Step.FAILED, p.step); assertTrue(p.error, "bouwminuten" in p.error)
-        hub.noSteps = false; hub.outcomes = ArrayDeque(listOf("cancelled")); p.resume = Step.PUSH; m.again(p); m.run(p); assertTrue(p.error, "gestopt" in p.error)
+        hub.noSteps = false; hub.outcomes = ArrayDeque(listOf("cancelled")); assertEquals(Step.PUSH, p.resume); m.again(p); m.run(p); assertTrue(p.error, "gestopt" in p.error)
         val q = project("telt", Kind.NODE, "prj_4"); maker(token = null, ai = ::node).run { run(q); publish(q, ""); run(q) }; assertEquals(Step.FAILED, q.step); assertTrue("Koppel eerst" in q.error)
         val z = project("telt", Kind.NODE, "prj_5"); maker(ai = { "ik weet het niet" }).run(z); assertEquals(Step.FAILED, z.step); assertTrue(z.files().isEmpty())
         try { GitHub("github_pat_fout", hub.base).user(); fail() } catch (e: ApiError) { assertEquals(401, e.status); assertFalse("github_pat_fout" in e.message!!) }

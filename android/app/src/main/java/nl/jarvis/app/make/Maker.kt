@@ -34,7 +34,7 @@ class Maker(private val nl: Boolean, private val ai: () -> Ai, private val hub: 
                 else -> return
             } }
         } catch (e: Exception) {
-            val a = if (e is ApiError) e else ApiError(0, t("Onverwachte fout: ", "Unexpected error: ") + e.javaClass.simpleName + (e.message?.let { " · ${it.take(160)}" } ?: "")); p.resume = if (a.code == "build") Step.FIX else p.step
+            val a = if (e is ApiError) e else ApiError(0, t("Onverwachte fout: ", "Unexpected error: ") + e.javaClass.simpleName + (e.message?.let { " · ${it.take(160)}" } ?: "")); p.resume = if (a.code == "build") Step.FIX else if (a.code == "rebuild" || stopped && p.step == Step.BUILD) Step.PUSH else p.step
             if (stopped || a.code == "stopped") { p.status = t("Gestopt", "Stopped"); p.step = Step.STOPPED } else { p.error = a.message ?: ""; p.status = t("Niet gelukt", "Failed"); p.step = Step.FAILED; p.note(p.error) }; p.save(); changed(p)
         }
     }
@@ -124,15 +124,15 @@ class Maker(private val nl: Boolean, private val ai: () -> Ai, private val hub: 
     /** True only when GitHub reports success for exactly our commit and the result is on the phone. */
     private fun build(p: Project): Boolean {
         val g = gh(); say(p, t("Wacht op de build", "Waiting for the build")); var tries = 0
-        while (p.runId == 0L) { net(p) { g.run(p.repo, p.head, Kind.FLOW) }?.let { p.runId = it.id; p.runUrl = it.url; p.save() } ?: run { if (++tries > 40) throw ApiError(0, t("GitHub start geen build. Kijk of Actions aan staat voor deze repo.", "GitHub starts no build. Check that Actions is on for this repository.")); sleep(5_000) } }
+        while (p.runId == 0L) { net(p) { g.run(p.repo, p.head, Kind.FLOW) }?.let { p.runId = it.id; p.runUrl = it.url; p.save() } ?: run { if (++tries > 40) throw ApiError(0, t("GitHub start geen build. Kijk of Actions aan staat voor deze repo.", "GitHub starts no build. Check that Actions is on for this repository."), "rebuild"); sleep(5_000) } }
         while (true) {
             val r = net(p) { g.run(p.repo, p.runId) }; if (r.sha != p.head) throw ApiError(0, t("De build hoort niet bij deze versie.", "The build does not belong to this version."))
             if (r.status != "completed") { val s = if (r.status == "in_progress") net(p) { g.jobs(p.repo, p.runId) }.flatMap { it.steps }.firstOrNull { it.second == "in_progress" }?.first else null; say(p, if (r.status == "in_progress") t("GitHub bouwt", "GitHub is building") + (s?.let { " · $it" } ?: "") else t("In de wachtrij bij GitHub", "Queued at GitHub")); sleep(10_000); continue }
             when (r.conclusion) {
                 "success" -> { fetch(p, g); return true }
-                "failure", "timed_out" -> { val jobs = net(p) { g.jobs(p.repo, p.runId) }; val j = jobs.firstOrNull { it.conclusion == "failure" || it.conclusion == "timed_out" } ?: jobs.firstOrNull(); if (j == null || j.steps.isEmpty()) throw ApiError(0, t("GitHub kon de build niet starten, bijvoorbeeld omdat de gratis bouwminuten op zijn. Kijk op GitHub bij Actions.", "GitHub could not start the build, for example because the free build minutes are used up. See Actions on GitHub."), "github"); p.log = "Mislukte stap: ${failed(j)}\n" + Log.pick(net(p) { g.log(p.repo, j.id) }, 14_000); p.save(); if (Regex("5\\d\\d (Internal|Bad Gateway|Service Unavailable)|Could not resolve host|ETIMEDOUT|EAI_AGAIN").containsMatchIn(p.log) && !Regex("\\.java:\\d+: error|not ok|FAILED \\(").containsMatchIn(p.log)) throw ApiError(0, t("De build liep vast op een storing bij een downloadbron. Probeer het later opnieuw.", "The build hit an outage at a download source. Try again later."), "outage"); return false }
-                "cancelled" -> throw ApiError(0, t("De build is op GitHub gestopt.", "The build was stopped on GitHub."))
-                else -> throw ApiError(0, t("GitHub kon de build niet uitvoeren (${r.conclusion}).", "GitHub could not run the build (${r.conclusion})."))
+                "failure", "timed_out" -> { val jobs = net(p) { g.jobs(p.repo, p.runId) }; val j = jobs.firstOrNull { it.conclusion == "failure" || it.conclusion == "timed_out" } ?: jobs.firstOrNull(); if (j == null || j.steps.isEmpty()) throw ApiError(0, t("GitHub kon de build niet starten, bijvoorbeeld omdat de gratis bouwminuten op zijn. Kijk op GitHub bij Actions.", "GitHub could not start the build, for example because the free build minutes are used up. See Actions on GitHub."), "rebuild"); p.log = "Mislukte stap: ${failed(j)}\n" + Log.pick(net(p) { g.log(p.repo, j.id) }, 14_000); p.save(); if (Regex("5\\d\\d (Internal|Bad Gateway|Service Unavailable)|Could not resolve host|ETIMEDOUT|EAI_AGAIN").containsMatchIn(p.log) && !Regex("\\.java:\\d+: error|not ok|FAILED \\(").containsMatchIn(p.log)) throw ApiError(0, t("De build liep vast op een storing bij een downloadbron. Probeer het later opnieuw.", "The build hit an outage at a download source. Try again later."), "rebuild"); return false }
+                "cancelled" -> throw ApiError(0, t("De build is op GitHub gestopt.", "The build was stopped on GitHub."), "rebuild")
+                else -> throw ApiError(0, t("GitHub kon de build niet uitvoeren (${r.conclusion}).", "GitHub could not run the build (${r.conclusion})."), "rebuild")
             }
         }
     }

@@ -21,6 +21,7 @@ import nl.jarvis.app.data.Secrets
 import nl.jarvis.app.data.Store
 import nl.jarvis.app.device.Tools
 import nl.jarvis.app.logic.BatteryState
+import nl.jarvis.app.make.Makes
 import nl.jarvis.app.net.*
 import nl.jarvis.app.service.CheckJob
 import nl.jarvis.app.service.Keep
@@ -54,7 +55,7 @@ class App : Application(), Application.ActivityLifecycleCallbacks {
     fun event(name: String, d: JSONObject) { when (name) { "notification" -> { prefs.lastNote = maxOf(prefs.lastNote, d.optLong("ts")); note(d) }; "approval.request" -> if (!visible) Notes.approval(this, d); "approval.done" -> Notes.cancel(this, d.s("id").hashCode()); "voice.stop" -> main.post { voice.stop() }; "chat.message", "settings.changed" -> io { sync.run() }; "status" -> {} }; changed("event:$name") }
     fun note(d: JSONObject) { if (prefs.notify != "uit") Notes.show(this, d.s("title"), d.s("body"), if (d.s("level") in setOf("error", "warn")) Notes.ALERT else Notes.INFO, id = d.s("id").hashCode()) }
 
-    override fun onActivityStarted(a: Activity) { visible = true; voice.prepare(); if (prefs.paired) { pc.connect(); io { pc.probe() } }; applyBackground() }
+    override fun onActivityStarted(a: Activity) { visible = true; io { Makes.of(this).resume() }; voice.prepare(); if (prefs.paired) { pc.connect(); io { pc.probe() } }; applyBackground() }
     override fun onActivityStopped(a: Activity) { visible = false; if (prefs.notify != "direct") main.postDelayed({ if (!visible && "link" !in reasons && voice.state == Talk.IDLE) pc.disconnect() }, 60_000) }
     override fun onActivityCreated(a: Activity, b: Bundle?) {}; override fun onActivityResumed(a: Activity) {}; override fun onActivityPaused(a: Activity) {}; override fun onActivitySaveInstanceState(a: Activity, b: Bundle) {}; override fun onActivityDestroyed(a: Activity) {}
 }
