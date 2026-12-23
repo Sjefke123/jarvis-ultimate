@@ -23,5 +23,5 @@ try {
   const kill = () => app.evaluate(({ app: a }) => { const p = a.getAppMetrics().find((m) => m.name === 'JARVIS Core' || m.serviceName?.includes('JARVIS')); process.kill(p.pid, 'SIGKILL'); return p.pid; }); const pid = await kill(); assert.ok(pid); await until(async () => !(await hello()), 'stoppen'); await until(hello, 'herstart na crash'); await until(async () => new URL(w.url()).origin === url, 'venster terug'); step('kern herstart na een crash');
   if (existsSync(join(tmp, 'profile/master.key'))) { assert.ok(!existsSync(join(tmp, 'data/vault.key'))); assert.ok(readFileSync(join(tmp, 'profile/master.key')).length > 40); step('kluissleutel vergrendeld door het systeem'); } else step('geen sleutelopslag in dit systeem: kluissleutel in eigen bestand');
   await app.evaluate(({ app: a }) => { a.quit(); }).catch(() => undefined); await until(async () => !(await hello()), 'afsluiten'); step('netjes afgesloten');
-} finally { await app.close().catch(() => undefined); rmSync(tmp, { recursive: true, force: true }); }
+} finally { await Promise.race([app.close().catch(() => undefined), new Promise((r) => setTimeout(r, 8000))]) /* a browser opened by the link test may keep the pipes open */; rmSync(tmp, { recursive: true, force: true }); }
 process.exit(0);

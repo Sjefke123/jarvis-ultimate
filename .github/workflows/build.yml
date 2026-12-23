@@ -124,8 +124,8 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then
             # Ubuntu 24.04 blocks the Chromium sandbox for programs without an AppArmor profile; this runner is thrown away afterwards.
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-            xvfb-run -a npm test
-            xvfb-run -a node test/packaged.mjs dist/linux-unpacked/jarvis-desktop
+            timeout 240 xvfb-run -a npm test
+            timeout 240 xvfb-run -a node test/packaged.mjs dist/linux-unpacked/jarvis-desktop
           else
             npm test
             node test/packaged.mjs dist/win-unpacked/JARVIS.exe
