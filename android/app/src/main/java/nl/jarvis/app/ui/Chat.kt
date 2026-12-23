@@ -111,7 +111,7 @@ class ChatScreen(m: MainActivity) : Screen(m) {
 }
 
 class HistoryScreen(m: MainActivity, private val pick: (String) -> Unit) : Screen(m) {
-    override val title = t("Gesprekken", "Conversations"); private lateinit var out: LinearLayout; private var q = ""
+    override val title get() = t("Gesprekken", "Conversations"); private lateinit var out: LinearLayout; private var q = ""
     override fun build(): View { val f = ui.field(t("Zoeken in gesprekken", "Search conversations")); out = ui.col(); f.addTextChangedListener(object : android.text.TextWatcher { override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}; override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}; override fun afterTextChanged(e: android.text.Editable) { q = e.toString().trim(); app.main.removeCallbacks(go); app.main.postDelayed(go, 250) } }); find(); return ui.page(f, out).first }
     private val go = Runnable { find() }
     private fun find() { val w = q; draw(app.store.chats(w)); if (app.pc.online) load({ app.pc.getList("/api/chats?q=" + Uri.encode(w)) }, {}) { r -> if (w == q) { val ids = r.map { it.s("id") }.toSet(); draw((r + app.store.chats(w).filter { it.s("id") !in ids && it.optInt("dirty") == 1 }).sortedByDescending { it.optLong("updated_at") }) } } }

@@ -10,7 +10,7 @@ class LogicTest {
 
     @Test fun batteryFollowsThresholds() {
         assertEquals(Power.FULL, p(60)); assertEquals(Power.BALANCED, p(59)); assertEquals(Power.BALANCED, p(30)); assertEquals(Power.SAVER, p(29)); assertEquals(Power.SAVER, p(15)); assertEquals(Power.OFF, p(14))
-        assertEquals(Power.FULL, p(5, charging = true)); assertEquals(Power.OFF, p(90, save = true))
+        assertEquals(Power.FULL, p(5, charging = true)); assertEquals(Power.BALANCED, p(90, save = true)); assertEquals(Power.OFF, p(10, save = true))
         assertEquals(Power.OFF, p(5, charging = true, rules = r.copy(chargingFull = false)))
     }
     @Test fun heatAlwaysWins() { assertEquals(Power.SAVER, p(100, charging = true, heat = 3)); assertEquals(Power.OFF, p(100, charging = true, heat = 4)); assertEquals(Power.BALANCED, p(100, heat = 2)); assertEquals(Power.OFF, p(100, heat = 4, rules = r.copy(ignore = true))); assertEquals(Power.FULL, p(3, rules = r.copy(ignore = true))) }
@@ -18,13 +18,13 @@ class LogicTest {
     @Test fun limitsShrinkWithPower() { val l = Power.entries.map { BatteryPolicy.limits(it, 8, 8000) }; assertTrue(l[0].maxModelMb > l[1].maxModelMb && l[1].maxModelMb > l[2].maxModelMb); assertEquals(0, l[3].threads); assertTrue(l[0].threads <= 6) }
 
     @Test fun fastestIsOnTop() {
-        val l = Models.rank(Models.catalog, emptyMap(), 8, 8000, 4400); assertEquals("qwen3.5-0.8b", l.first().model.id); assertEquals(l.map { it.tps }.sortedDescending(), l.map { it.tps }); assertEquals(1, l.count { it.recommended })
+        val l = Models.rank(Models.catalog, emptyMap(), 8, 8000, 4400); val f = l.filter { it.fits }; assertEquals(Models.catalog.filter { it.mb <= 4400 }.minByOrNull { it.active }!!.id, l.first().model.id); assertEquals(f.map { it.tps }.sortedDescending(), f.map { it.tps }); assertEquals(f, l.take(f.size)); assertEquals(1, l.count { it.recommended })
         val m = Models.rank(Models.catalog, mapOf("qwen3.5-2b" to 99.0), 8, 8000, 4400); assertEquals("qwen3.5-2b", m.first().model.id); assertTrue(m.first().measured)
         val small = Models.rank(Models.catalog, emptyMap(), 8, 4000, 1300); assertFalse(small.last().fits); assertTrue(small.first().fits)
     }
     @Test fun pickRespectsBatteryAndChoice() {
         val all = Models.catalog; fun pick(pw: Power, pr: Prefer = Prefer.AUTO, code: Boolean = false, fixed: String = "") = Models.pick(all, emptyMap(), 8, 12000, BatteryPolicy.limits(pw, 8, 12000), pw, pr, code, fixed)
-        assertNull(pick(Power.OFF)); assertEquals("qwen3.5-0.8b", pick(Power.SAVER)!!.id); assertEquals("qwen3.5-0.8b", pick(Power.FULL, Prefer.FAST)!!.id); assertEquals("qwen3.5-4b", pick(Power.FULL, Prefer.SMART)!!.id)
+        assertNull(pick(Power.OFF)); val quick = all.minByOrNull { it.active }!!.id; assertEquals(quick, pick(Power.SAVER)!!.id); assertEquals(quick, pick(Power.FULL, Prefer.FAST)!!.id); assertEquals(all.maxOf { it.quality }, pick(Power.FULL, Prefer.SMART)!!.quality)
         assertEquals("lfm2.5-1.2b", pick(Power.FULL, fixed = "lfm2.5-1.2b")!!.id); assertTrue(pick(Power.FULL)!!.quality >= 50); assertTrue(pick(Power.SAVER, fixed = "gemma4-e2b")!!.mb <= 1400)
         assertNull(Models.pick(emptyList(), emptyMap(), 8, 8000, BatteryPolicy.limits(Power.FULL, 8, 8000), Power.FULL, Prefer.AUTO, false))
     }
@@ -62,5 +62,21 @@ class LogicTest {
         val b = Markdown.blocks("# Kop\nTekst **vet**\nverder\n\n- een\n  - twee\n1. drie\n```kotlin\nval a = 1\n\n```\n| a | b |\n|---|---|\n| 1 | 2 |\n> citaat")
         assertEquals(listOf("Head", "Para", "Item", "Item", "Item", "Code", "Table", "Quote"), b.map { it.javaClass.simpleName }); assertEquals("val a = 1", (b[5] as Block.Code).code); assertEquals(2, (b[6] as Block.Table).rows.size); assertEquals(1, (b[3] as Block.Item).depth)
         assertEquals(1, Markdown.blocks("```\nnog open").size)
+    }
+    @Test fun modelFilesAreRecognised() {
+        // Both names that the source really uses; the first is what made downloads fail in 1.0.0.
+        assertTrue(Models.isModel("application/vnd.cncf.model.weight.v1.raw", 532517120)); assertTrue(Models.isModel("application/vnd.docker.ai.gguf.v3", 2147023008)); assertFalse(Models.isModel("application/vnd.docker.ai.mmproj", 841501856)); assertFalse(Models.isModel("application/vnd.docker.ai.license", 12624))
+    }
+    @Test fun batterySaverStillAllowsLocalAi() {
+        val r = BatteryRules(); assertEquals(Power.BALANCED, BatteryPolicy.decide(BatteryState(96, false, true), r)); assertEquals(Power.SAVER, BatteryPolicy.decide(BatteryState(40, false, true), r)); assertEquals(Power.OFF, BatteryPolicy.decide(BatteryState(8, false, true), r))
+    }
+    @Test fun skillSentences() {
+        val l = listOf(Trigger("weer", "nu", "weer in {stad}"), Trigger("eenheden", "om", "{aantal} {van} naar {naar}", setOf("aantal")))
+        assertEquals(TriggerHit("weer", "nu", mapOf("stad" to "Den Bosch")), Triggers.match("Weer in Den Bosch?", l)); assertEquals("2.5", Triggers.match("2,5 km naar meter", l)!!.args["aantal"]); assertNull(Triggers.match("ik ga naar huis", l)); assertNull(Triggers.match("vertel iets over het weer", l))
+    }
+    @Test fun modelAnswers() { assertEquals("{\"a\":1}", Json.cut("Hier:\n```json\n{\"a\":1}\n```")); assertEquals("", Json.cut("niets")); assertEquals("actions.x = 1", Json.code("Tekst\n```js\nactions.x = 1\n```")) }
+    @Test fun webText() {
+        assertEquals("Kop\n\nEén & twee", Html.text("<nav>menu</nav><h1>Kop</h1><script>x()</script><p>E&eacute;n &amp; twee</p>"))
+        val d = Html.duck("<a rel=\"nofollow\" class=\"result__a\" href=\"//duckduckgo.com/l/?uddg=https%3A%2F%2Fknmi.nl%2F&amp;rut=1\"><b>KNMI</b> weer</a><a class=\"result__snippet\" href=\"x\">Het weer</a>"); assertEquals(1, d.size); assertEquals("https://knmi.nl/", d[0].second); assertEquals("KNMI weer", d[0].first); assertEquals("Het weer", d[0].third)
     }
 }

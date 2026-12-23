@@ -13,12 +13,25 @@ enum class Prefer(val key: String, val nl: String, val en: String) {
 }
 
 object Models {
+    /** The source uses two names for model files; image parts are smaller and skipped by taking the largest. */
+    fun isModel(type: String, size: Long) = size > 5_000_000 && !type.contains("mmproj") && (type.contains("gguf") || type.contains("model.weight"))
+
     val catalog = listOf(
         PhoneModel("qwen3.5-0.8b", "Qwen3.5 0.8B", 533, 0.8, 40, "Heel snel, voor korte vragen en opdrachten", "Very fast, for short questions and commands", hub = "ai/qwen3.5:0.8b-q4_K_M"),
         PhoneModel("lfm2.5-1.2b", "LFM2.5 1.2B", 731, 1.2, 42, "Zeer snel, sterker in Engels dan Nederlands", "Very fast, stronger in English than Dutch", hf = "LiquidAI/LFM2.5-1.2B-Instruct-GGUF"),
         PhoneModel("qwen3.5-2b", "Qwen3.5 2B", 1281, 2.0, 50, "Beste keuze voor de meeste telefoons", "Best choice for most phones", hub = "ai/qwen3.5:2b-q4_K_M", code = true),
         PhoneModel("gemma4-e2b", "Gemma 4 E2B", 3107, 2.3, 57, "Goed Nederlands, voor 8 GB werkgeheugen", "Good Dutch, for 8 GB of memory", hub = "ai/gemma4:e2b-q4_K_M"),
         PhoneModel("qwen3.5-4b", "Qwen3.5 4B", 2741, 4.0, 58, "Slimst op een telefoon, voor 8 GB of meer", "Smartest on a phone, for 8 GB or more", hub = "ai/qwen3.5:4b-q4_K_M", code = true),
+        PhoneModel("qwen3-0.6b", "Qwen3 0.6B", 397, 0.6, 33, "Allersnelst en kleinst, voor simpele vragen", "Fastest and smallest, for simple questions", hub = "ai/qwen3:0.6b-q4_K_M"),
+        PhoneModel("gemma3-1b", "Gemma 3 1B", 806, 1.0, 43, "Snel en redelijk goed Nederlands, voor gesprekken", "Fast with decent Dutch, for conversations", hub = "ai/gemma3:1b-q4_K_M"),
+        PhoneModel("qwen3-1.7b", "Qwen3 1.7B", 1107, 1.7, 46, "Klein model dat goed met opdrachten omgaat", "Small model that handles commands well", hub = "ai/qwen3:1.7b-q4_K_M", code = true),
+        PhoneModel("smollm3-3b", "SmolLM3 3B", 1915, 3.0, 49, "Open model, sterk in Engels en andere Europese talen", "Open model, strong in English and other European languages", hub = "ai/smollm3:Q4_K_M"),
+        PhoneModel("granite-4-h-micro", "Granite 4.0 H Micro 3B", 1943, 3.0, 49, "Zuinig met geheugen bij lange teksten", "Light on memory with long texts", hub = "ai/granite-4.0-h-micro:3B-Q4_K_M", code = true),
+        PhoneModel("llama3.2-3b", "Llama 3.2 3B", 2019, 3.0, 48, "Bekend en stabiel model van Meta", "Well-known, stable model by Meta", hub = "ai/llama3.2:3B-Q4_K_M"),
+        PhoneModel("ministral3-3b", "Ministral 3 3B", 2147, 3.0, 53, "Europees model van Mistral, vlot in Nederlands", "European model by Mistral, fluent in Dutch", hub = "ai/ministral3:3B-Q4_K_M"),
+        PhoneModel("gemma3-4b", "Gemma 3 4B", 2490, 4.0, 54, "Goed Nederlands en prettig in gesprekken", "Good Dutch, pleasant in conversations", hub = "ai/gemma3:4b-q4_K_M"),
+        PhoneModel("granite-4-h-tiny", "Granite 4.0 H Tiny 7B (1B actief)", 4231, 1.2, 55, "Snel door slim ontwerp, voor 8 GB of meer", "Fast through clever design, for 8 GB or more", hub = "ai/granite-4.0-h-tiny:7B-Q4_K_M", code = true),
+        PhoneModel("lfm2.5-8b-a1b", "LFM2.5 8B (1B actief)", 5156, 1.5, 58, "Veel kennis en toch snel, voor telefoons met 12 GB", "Lots of knowledge yet fast, for phones with 12 GB", hub = "ai/lfm2.5:8b-a1b-q4_K_M"),
     )
 
     /** Rough estimate until a benchmark has been done: memory bandwidth limits speed. */

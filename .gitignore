@@ -17,4 +17,5 @@ desktop/node_modules/
 desktop/dist/
 desktop/app/
 test-results/
-android/app/libs/sherpa-onnx.jar
+android/app/libs/*.jar
+android/app/src/main/assets/skills/

@@ -34,6 +34,8 @@ export const PERMISSIONS: PermissionDef[] = [
   P('net.fetch', 'Openbare webpagina\'s ophalen', 'Fetch public web pages', 'low', 'allow'),
   P('net.local', 'Apparaten in je eigen netwerk benaderen', 'Reach devices in your own network', 'medium', 'ask'),
   P('net.download', 'Bestanden downloaden', 'Download files', 'medium', 'ask'),
+  P('phone.control', 'Je telefoon bedienen (zaklamp, wekker, apps, berichten klaarzetten)', 'Control your phone (flashlight, alarm, apps, preparing messages)', 'medium', 'ask'),
+  P('phone.private', 'Contacten, agenda en locatie van je telefoon lezen', 'Read contacts, calendar and location on your phone', 'high', 'ask'),
   P('server.read', 'Serverstatus en logs lezen', 'Read server status and logs', 'low', 'allow'),
   P('server.exec', 'Opdrachten op een server uitvoeren', 'Run commands on a server', 'high', 'ask', 'ask'),
   P('server.restart', 'Services en containers (her)starten of stoppen', 'Restart or stop services and containers', 'high', 'ask'),
