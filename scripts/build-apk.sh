@@ -60,9 +60,11 @@ fetch "https://storage.googleapis.com/r8-releases/raw/8.7.18/r8lib.jar" r8.jar 5
 fetch "$MVN/com/squareup/okhttp3/okhttp/4.12.0/okhttp-4.12.0.jar" okhttp.jar b1050081b14bb7a3a7e55a4d3ef01b5dcfabc453b4573a4fc019767191d5f4e0
 fetch "$MVN/com/squareup/okio/okio-jvm/3.6.0/okio-jvm-3.6.0.jar" okio.jar 67543f0736fc422ae927ed0e504b98bc5e269fda0d3500579337cb713da28412
 fetch "$MVN/com/google/zxing/core/3.5.3/core-3.5.3.jar" zxing.jar 8d8064c1636fdaef7189dd9055c7d59950a8940a12f2293956446ec3c109fd82
+fetch "$MVN/com/github/mwiede/jsch/2.28.9/jsch-2.28.9.jar" jsch-2.28.9.jar c474d2eaebc8b7d9ff019d9bec37ede5d8d9a102ceae5fcec39b79cee0402c98
+fetch "$MVN/org/bouncycastle/bcprov-jdk18on/1.87/bcprov-jdk18on-1.87.jar" bcprov-1.87.jar 12d2d3dd82a9ec15e92ec7c7943ee64f6097c6dc12c07e984f1693b77565b9aa
 [ -x "$TOOLS/kotlinc/bin/kotlinc" ] || { unzip -qo "$TOOLS/kotlinc.zip" -d "$TOOLS"; chmod +x "$TOOLS/kotlinc/bin/kotlinc"; }
 for t in aapt2 zipalign apksigner java javac zip; do command -v $t >/dev/null || { echo "$t ontbreekt (apt install aapt zipalign apksigner zip default-jdk-headless)." >&2; exit 1; }; done
-STD="$TOOLS/kotlinc/lib/kotlin-stdlib.jar"; LIBS="$TOOLS/okhttp.jar:$TOOLS/okio.jar:$TOOLS/zxing.jar:$APP/libs/sherpa-onnx.jar:$APP/libs/quickjs.jar:$APP/libs/quickjs-android.jar"
+STD="$TOOLS/kotlinc/lib/kotlin-stdlib.jar"; LIBS="$TOOLS/okhttp.jar:$TOOLS/okio.jar:$TOOLS/zxing.jar:$TOOLS/jsch-2.28.9.jar:$TOOLS/bcprov-1.87.jar:$APP/libs/sherpa-onnx.jar:$APP/libs/quickjs.jar:$APP/libs/quickjs-android.jar"
 
 # ---- resources ----------------------------------------------------------------------------------------------------
 B="${W:?}/work"; rm -rf "${B:?}"; mkdir -p "$B/gen" "$B/classes" "$B/dex" "$B/pack/lib" "$B/test"
@@ -75,12 +77,12 @@ aapt2 link -o "$B/base.apk" -I "$TOOLS/android34-res.jar" --manifest "$B/Android
 find "$B/gen" -name '*.java' -print0 | xargs -0 javac -nowarn --release 17 -d "$B/classes"
 if [ $TEST = 1 ]; then
   fetch "$MVN/junit/junit/4.13.2/junit-4.13.2.jar" junit.jar 8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3; fetch "$MVN/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar" hamcrest.jar 66fdef91e9739348df7a096aa384a5685f4e875584cce89386a7a47251c4d8e9
-  "$TOOLS/kotlinc/bin/kotlinc" -nowarn -d "$B/test" -cp "$TOOLS/junit.jar" "$APP/src/main/java/nl/jarvis/app/logic" "$APP/src/test/java"
-  java -cp "$B/test:$TOOLS/junit.jar:$TOOLS/hamcrest.jar:$STD" org.junit.runner.JUnitCore nl.jarvis.app.LogicTest
+  SSH="$TOOLS/jsch-2.28.9.jar:$TOOLS/bcprov-1.87.jar"; "$TOOLS/kotlinc/bin/kotlinc" -nowarn -d "$B/test" -cp "$TOOLS/junit.jar:$SSH" "$APP/src/main/java/nl/jarvis/app/logic" "$APP/src/main/java/nl/jarvis/app/server/Ssh.kt" "$APP/src/main/java/nl/jarvis/app/server/Linux.kt" "$APP/src/test/java"
+  java -cp "$B/test:$TOOLS/junit.jar:$TOOLS/hamcrest.jar:$SSH:$STD" org.junit.runner.JUnitCore nl.jarvis.app.LogicTest nl.jarvis.app.ServerTest
 fi
 JDK="$(java -XshowSettings:properties -version 2>&1 | sed -n "s/^ *java.home = //p")"
 (cd "$B/classes" && zip -qr "$B/classes.jar" . -x 'META-INF/*')
-java -Xmx2g -cp "$TOOLS/r8.jar" com.android.tools.r8.R8 --release --min-api 28 --lib "$TOOLS/android35.jar" --lib "$JDK" --pg-conf "$A/proguard-rules.pro" --output "$B/dex" "$B/classes.jar" "$STD" "$TOOLS/okhttp.jar" "$TOOLS/okio.jar" "$TOOLS/zxing.jar" "$APP/libs/sherpa-onnx.jar" "$APP/libs/quickjs.jar" "$APP/libs/quickjs-android.jar"
+java -Xmx2g -cp "$TOOLS/r8.jar" com.android.tools.r8.R8 --release --min-api 28 --lib "$TOOLS/android35.jar" --lib "$JDK" --pg-conf "$A/proguard-rules.pro" --output "$B/dex" "$B/classes.jar" "$STD" "$TOOLS/okhttp.jar" "$TOOLS/okio.jar" "$TOOLS/zxing.jar" "$TOOLS/jsch-2.28.9.jar" "$TOOLS/bcprov-1.87.jar" "$APP/libs/sherpa-onnx.jar" "$APP/libs/quickjs.jar" "$APP/libs/quickjs-android.jar"
 
 # ---- package and sign -----------------------------------------------------------------------------------------------
 cp "$B"/dex/*.dex "$B/pack/"; cp -r "$J"/* "$B/pack/lib/"; unzip -qo "$TOOLS/okhttp.jar" 'okhttp3/internal/publicsuffix/publicsuffixes.gz' -d "$B/pack"
