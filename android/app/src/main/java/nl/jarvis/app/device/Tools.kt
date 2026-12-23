@@ -17,6 +17,7 @@ import android.os.StatFs
 import android.provider.AlarmClock
 import android.view.KeyEvent
 import nl.jarvis.app.App
+import nl.jarvis.app.logic.Loud
 import nl.jarvis.app.net.*
 import nl.jarvis.app.service.Notes
 import org.json.JSONArray
@@ -39,7 +40,7 @@ class Tools(private val app: App) {
         T("phone_open_app", "App openen", "Open app", "Open een app op de telefoon.", p(Triple("name", "string", "Naam van de app")), listOf("name"), "act") { openApp(it.getString("name")) },
         T("phone_open_url", "Website openen", "Open website", "Open een webadres op de telefoon.", p(Triple("url", "string", "Webadres")), listOf("url"), "act") { a -> val u = a.getString("url").let { if (it.contains("://")) it else "https://$it" }; if (!Regex("^https?://\\S+$").matches(u)) throw ApiError(400, "Alleen webadressen kunnen worden geopend."); launch(Intent(Intent.ACTION_VIEW, Uri.parse(u)), if (app.nl) "Geopend: $u" else "Opened: $u") },
         T("phone_ring", "Telefoon laten rinkelen", "Ring phone", "Laat de telefoon 20 seconden hard rinkelen om hem te vinden, ook op stil.", p(Triple("stop", "boolean", "Stoppen met rinkelen")), listOf(), "act") { ring(it.optBoolean("stop")) },
-        T("phone_volume", "Volume", "Volume", "Stel het mediavolume in.", p(Triple("percent", "integer", "0 tot 100")), listOf("percent"), "act") { a -> val m = audio(); val v = a.getInt("percent").coerceIn(0, 100); m.setStreamVolume(AudioManager.STREAM_MUSIC, m.getStreamMaxVolume(AudioManager.STREAM_MUSIC) * v / 100, 0); "Volume $v%." },
+        T("phone_volume", "Volume", "Volume", "Stel het mediavolume in.", p(Triple("percent", "integer", "0 tot 100")), listOf("percent"), "act") { a -> val m = audio(); val v = a.getInt("percent").coerceIn(0, 100); m.setStreamVolume(AudioManager.STREAM_MUSIC, Loud.step(m.getStreamMaxVolume(AudioManager.STREAM_MUSIC), v), 0); "Volume $v%." },
         T("phone_media", "Muziek bedienen", "Control music", "Muziek pauzeren, afspelen, volgende of vorige.", p(Triple("action", "string", "play-pauze, volgende of vorige")), listOf("action"), "act") { a -> val k = when (a.getString("action")) { "volgende", "next" -> KeyEvent.KEYCODE_MEDIA_NEXT; "vorige", "previous" -> KeyEvent.KEYCODE_MEDIA_PREVIOUS; else -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE }; audio().dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, k)); audio().dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, k)); if (app.nl) "Doorgegeven aan de muziekspeler." else "Sent to the music player." },
         T("phone_notify", "Melding tonen", "Show notification", "Toon een melding op de telefoon.", p(Triple("title", "string", "Titel"), Triple("text", "string", "Tekst")), listOf("title"), "act") { a -> if (!Notes.show(app, a.getString("title"), a.s("text"))) throw ApiError(403, "Meldingen staan uit voor JARVIS op deze telefoon."); if (app.nl) "Melding getoond." else "Notification shown." },
         T("phone_apps", "Apps bekijken", "List apps", "Welke apps staan er op de telefoon.", p(), listOf(), "read", "phone.private") { JSONArray(apps().map { it.first }) },
@@ -96,7 +97,7 @@ class Tools(private val app: App) {
         val a = audio(); player?.let { try { it.stop() } catch (_: Exception) {}; it.release() }; player = null; if (oldVol >= 0) { a.setStreamVolume(AudioManager.STREAM_ALARM, oldVol, 0); oldVol = -1 }
         if (stop) return if (app.nl) "Gestopt met rinkelen." else "Stopped ringing."
         val u = RingtoneManager.getActualDefaultRingtoneUri(app, RingtoneManager.TYPE_RINGTONE) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: throw ApiError(404, "Er is geen beltoon ingesteld."); oldVol = a.getStreamVolume(AudioManager.STREAM_ALARM); a.setStreamVolume(AudioManager.STREAM_ALARM, a.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
-        player = MediaPlayer().apply { setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()); setDataSource(app, u); isLooping = true; prepare(); start() }; app.main.postDelayed({ ring(true) }, 20_000); return if (app.nl) "De telefoon rinkelt nu 20 seconden." else "The phone is ringing for 20 seconds."
+        player = MediaPlayer().apply { setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()); setDataSource(app, u); isLooping = true; prepare(); start() }; val mine = player; app.main.postDelayed({ if (player === mine) ring(true) }, 20_000); return if (app.nl) "De telefoon rinkelt nu 20 seconden." else "The phone is ringing for 20 seconds."
     }
     @Suppress("unused") private fun now() = SimpleDateFormat("HH:mm", Locale.ROOT).format(Date())
 }

@@ -93,4 +93,13 @@ class LogicTest {
         assertTrue(Tongue.english("Timer set.", false)); assertTrue(Tongue.english("Volume 30%.", true)); assertFalse(Tongue.english("Volume 30%.", false)); assertFalse(Tongue.english("De timer staat aan.", true)); assertTrue(Tongue.english("The lights are on.", false))
         assertEquals("Het is 20 graden buiten", Tongue.spoken("Het is 20°C buiten \uD83D\uDE00", false)); assertEquals("It is 5 degrees", Tongue.spoken("It is 5° ✅", true)); assertEquals("Dat kost € 5", Tongue.spoken("Dat kost € 5", false))
     }
+
+    @Test fun volumeRoundsAndStaysAudible() { assertEquals(listOf(0, 1, 5, 8, 15), listOf(0, 2, 30, 50, 100).map { Loud.step(15, it) }) }
+    @Test fun conversationKeepsWholePairs() {
+        fun u(t: String) = Turns.Said("user", t)
+        fun a(t: String, bad: Boolean = false) = Turns.Said("assistant", t, bad)
+        fun show(l: List<Turns.Said>) = l.joinToString("|") { it.text }
+        assertEquals("1|A|3|C", show(Turns.pairs(listOf(a("los"), u("1"), a("A"), u("2"), a("fout", true), u("3"), a("C"), u("open")), 10))); assertEquals("3|C", show(Turns.pairs(listOf(u("1"), a("A"), u("3"), a("C")), 1)))
+        assertEquals("", Turns.heard(" Ondertitels ingediend door de Amara.org gemeenschap")); assertEquals("", Turns.heard("[Muziek]")); assertEquals("zet muziek aan", Turns.heard("zet muziek aan"))
+    }
 }

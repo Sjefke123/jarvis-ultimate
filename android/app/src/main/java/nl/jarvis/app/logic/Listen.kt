@@ -19,3 +19,6 @@ object Tongue {
     /** Signs a voice can't read: emoji are left out, degrees are said in words. */
     fun spoken(s: String, en: Boolean) = s.replace(Regex("(?<=\\d) ?° ?C?\\b|(?<=\\d) ?°"), if (en) " degrees" else " graden").replace(Regex("[\\p{So}\\p{Cs}\\x{1F000}-\\x{1FAFF}\\x{2190}-\\x{21FF}\\x{FE0F}\\x{200D}]"), " ").replace(Regex("\\s+"), " ").trim()
 }
+
+/** A percentage as one of the few volume steps Android has. Anything above zero stays audible. */
+object Loud { fun step(max: Int, percent: Int) = if (percent <= 0) 0 else Math.round(max * percent.coerceAtMost(100) / 100f).coerceIn(1, max) }

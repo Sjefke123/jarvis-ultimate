@@ -12,6 +12,7 @@ import android.provider.ContactsContract
 import android.provider.DocumentsContract
 import android.provider.Settings
 import nl.jarvis.app.App
+import nl.jarvis.app.logic.Loud
 import nl.jarvis.app.ai.Provider
 import nl.jarvis.app.logic.Html
 import nl.jarvis.app.net.*
@@ -77,7 +78,7 @@ class Reach(private val app: App, private val launch: (Intent, String) -> String
         fun num(min: Int, max: Int) = (Regex("\\d+").find(v)?.value?.toIntOrNull() ?: throw ApiError(400, t("Geef een getal.", "Give a number."))).coerceIn(min, max)
         fun system() { if (!Settings.System.canWrite(app)) { launch(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${app.packageName}")), ""); throw ApiError(403, t("Zet eerst “Systeeminstellingen wijzigen” aan voor JARVIS in het scherm dat nu opent. Vraag het daarna opnieuw.", "First turn on “Modify system settings” for JARVIS on the screen that opens now. Then ask again.")) } }
         fun quiet() { if (!nm.isNotificationPolicyAccessGranted) { launch(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS), ""); throw ApiError(403, t("Geef JARVIS eerst toegang tot Niet storen in het scherm dat nu opent. Vraag het daarna opnieuw.", "First give JARVIS access to Do Not Disturb on the screen that opens now. Then ask again.")) } }
-        fun volume(s: Int): String { val n = num(0, 100); if (n == 0 && s != android.media.AudioManager.STREAM_ALARM) quiet(); try { au.setStreamVolume(s, au.getStreamMaxVolume(s) * n / 100, 0) } catch (e: SecurityException) { quiet() }; return t("Volume $n%.", "Volume $n%.") }
+        fun volume(s: Int): String { val n = num(0, 100); if (n == 0 && s != android.media.AudioManager.STREAM_ALARM) quiet(); try { au.setStreamVolume(s, Loud.step(au.getStreamMaxVolume(s), n), 0) } catch (e: SecurityException) { quiet() }; return t("Volume $n%.", "Volume $n%.") }
         val p = app.prefs
         return when (w) {
             "brightness" -> { system(); if (v.startsWith("auto")) { Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, 1); t("Automatische helderheid staat aan.", "Automatic brightness is on.") } else { val n = num(1, 100); Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, 0); Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, (n * 255 / 100).coerceAtLeast(3)); t("Helderheid $n%.", "Brightness $n%.") } }

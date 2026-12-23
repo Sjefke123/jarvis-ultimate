@@ -88,30 +88,37 @@ class Brain(private val app: App) {
     }
 
     private fun alone(kind: String, bot: PhoneBot, text: String, chat: String, images: List<String>, voice: Boolean, at: Long, t: Turn) {
-        val hist = app.store.messages(chat).filter { it.s("role") in setOf("user", "assistant") && !it.getJSONObject("meta").optBoolean("error") }.takeLast(if (kind == "phone") 8 else 20)
+        val hist = Turns.pairs(app.store.messages(chat).filter { it.s("role") in setOf("user", "assistant") }.map { Turns.Said(it.s("role"), it.s("content"), it.getJSONObject("meta").let { m -> m.optBoolean("error") || m.optBoolean("stopped") }) }, if (kind == "phone") 4 else 10)
         val power = app.local.power(); val lim = app.local.limits(); val model: String; val prov: Provider; var tools: JSONArray? = null
         if (kind == "phone") { val m = app.local.pick(bot) ?: throw ApiError(0, nothing(bot)); model = m.id; t.route((if (nl) "Op dit toestel · " else "On this phone · ") + m.name, true); prov = app.local.provider(m, lim); if (m.quality >= 46 && lim.ctx >= 4096) tools = app.tools.openai(text).takeIf { it.length() > 0 } }
         else { prov = provider()!!; model = app.prefs.bot(bot.id).second.takeIf { it.isNotEmpty() && Models.catalog.none { m -> m.id == it } && !it.startsWith("eigen-") } ?: when { !app.prefs.provUrl.contains(":3001") && app.prefs.provName != "FreeLLMAPI" -> app.prefs.provModel; app.prefs.bot(bot.id).first == Prefer.FAST -> "auto:fast"; app.prefs.bot(bot.id).first == Prefer.SMART || bot != PhoneBot.MAIN -> "auto:smart"; else -> app.prefs.provModel.ifEmpty { "auto" } }; t.route("${prov.name} · $model", false); tools = app.tools.openai() }
-        val msgs = JSONArray().put(obj("role" to "system", "content" to system(bot, text, voice, tools != null))); for (h in hist) msgs.put(obj("role" to h.s("role"), "content" to h.s("content").take(if (kind == "phone") 1500 else 8000)))
+        val msgs = JSONArray().put(obj("role" to "system", "content" to system(bot, text, voice, tools != null))); for (h in hist) msgs.put(obj("role" to h.role, "content" to h.text.take(if (kind == "phone") 1500 else 8000)))
         msgs.put(obj("role" to "user", "content" to if (images.isEmpty() || kind == "phone") text else JSONArray().put(obj("type" to "text", "text" to text.ifEmpty { "Wat staat er op deze afbeelding?" })).apply { for (i in images) put(obj("type" to "image_url", "image_url" to obj("url" to i))) }))
         val steps = JSONArray(); val seen = HashSet<String>(); var r: Reply
         var round = 0
         while (true) {
-            val go = { prov.chat(model, msgs, if (round < 7) tools else null, if (kind == "phone") lim.maxTokens else if (voice) 500 else 2500, 0.5, if (kind == "phone") Local.NO_THINK else null, { call = it; if (stopped) it.cancel() }, t::delta) }
-            r = if (kind == "phone") app.local.use(go) else try { go() } catch (e: ApiError) { if (tools != null && e.status == 400) { tools = null; go() } else throw e }
+            val go = { prov.chat(model, msgs, if (round < 7) tools else null, if (kind == "phone") lim.maxTokens else if (voice) 1200 else 2500, 0.5, if (kind == "phone") Local.NO_THINK else null, { call = it; if (stopped) it.cancel() }, t::delta) }
+            r = try { if (kind == "phone") app.local.use(go) else try { go() } catch (e: ApiError) { if (tools != null && e.status == 400) { tools = null; go() } else throw e } } catch (e: ApiError) {
+                // Something was already done: letting another model start over would do it twice.
+                if (steps.length() == 0 || stopped || e.code == "stopped") throw e; val s = did(steps, e.message ?: ""); t.reset(); t.delta(s); Reply(s, emptyList(), model, 0, 0.0, "")
+            }
             if (r.calls.isEmpty() || round++ >= 7) break
             msgs.put(obj("role" to "assistant", "content" to r.text, "tool_calls" to JSONArray(r.calls.map { obj("id" to it.id, "type" to "function", "function" to obj("name" to it.name, "arguments" to it.args.toString().ifEmpty { "{}" })) }))); t.reset()
             for (c in r.calls) { val a = try { JSONObject(c.args.toString().ifEmpty { "{}" }) } catch (e: Exception) { JSONObject() }; val title = app.tools.title(c.name); t.step(title, 0); var ok = true; val o = if (!seen.add(c.name + a)) "Deze actie is al uitgevoerd." else try { app.tools.run(c.name, a, By.AI).toString() } catch (e: Exception) { ok = false; "Fout: ${e.message}" }; t.step(title, if (ok) 1 else 2); steps.put(obj("name" to c.name, "title" to title, "ok" to ok, "output" to o.take(500))); msgs.put(obj("role" to "tool", "tool_call_id" to c.id, "content" to o.take(6000))) }
             if (stopped) throw ApiError(0, "Gestopt.", "stopped")
         }
+        if (r.text.isBlank()) { if (steps.length() == 0) throw ApiError(0, if (nl) "De AI gaf een leeg antwoord." else "The AI gave an empty answer.", "empty"); r = Reply(did(steps, ""), emptyList(), r.model, r.tokens, r.tps, r.via); t.delta(r.text) }
         val meta = obj("providerName" to prov.name, "model" to (if (kind == "phone") Models.catalog.firstOrNull { it.id == model }?.name ?: model else r.via.ifEmpty { r.model }), "local" to (kind == "phone"), "ms" to System.currentTimeMillis() - at, "agent" to bot.id, "power" to if (kind == "phone") power.name else null); if (steps.length() > 0) meta.put("steps", steps); if (r.tps > 0) meta.put("tps", r.tps)
         app.store.addMessage(chat, "user", text, at = at); app.store.addMessage(chat, "assistant", r.text, meta); if (app.prefs.autoLearn) learn(text); t.done(r.text, true, meta, chat)
     }
+    /** What was really done, for when the AI can no longer say so itself. */
+    private fun did(steps: JSONArray, why: String): String { val l = steps.list(); val good = l.filter { it.optBoolean("ok") }.joinToString(", ") { it.s("title") }; val bad = l.filter { !it.optBoolean("ok") }.joinToString(", ") { it.s("title") }; return listOf(if (good.isEmpty()) "" else if (nl) "Gedaan: $good." else "Done: $good.", if (bad.isEmpty()) "" else if (nl) "Niet gelukt: $bad." else "Did not work: $bad.", if (why.isEmpty()) "" else if (nl) "Daarna viel de AI weg: $why" else "Then the AI stopped answering: $why").filter { it.isNotEmpty() }.joinToString(" ") }
     private fun system(bot: PhoneBot, text: String, voice: Boolean, tools: Boolean): String {
         val mem = app.store.recall(text); return buildString {
             append("Je bent JARVIS, een persoonlijke assistent op de Android-telefoon van de gebruiker. ${bot.prompt} Antwoord in de taal van de gebruiker, kort en concreet. Verzin niets; zeg het als je iets niet weet of niet kunt."); append(" Het is nu ${SimpleDateFormat("EEEE d MMMM yyyy HH:mm", Locale("nl")).format(Date())}.")
             if (app.prefs.userName.isNotEmpty()) append(" De gebruiker heet ${app.prefs.userName}."); if (voice) append(" Je antwoord wordt voorgelezen: maximaal drie zinnen, geen opmaak."); if (tools) append(" Je kunt nieuwe skills laten bouwen met skill_make; zeg dus nooit dat je geen skills kunt maken. Gebruik een tool als de gebruiker iets met de telefoon wil doen en meld alleen wat echt gelukt is."); else append(" Je kunt nu zelf geen apps of apparaten bedienen.")
             app.grants.off().takeIf { it.isNotEmpty() }?.let { append(" Deze onderdelen heeft de gebruiker uitgezet: ${it.joinToString("; ") { a -> a.nl }}. Zeg dat als hij erom vraagt; aanzetten kan bij Meer, Wat mag JARVIS. Je kunt dat niet zelf.") }
+            if (tools) app.servers.list().takeIf { it.isNotEmpty() && app.grants.off().none { a -> a.id == "computers" } }?.let { append(" Gekoppelde computers en servers, te bedienen met de computer-tools: ${it.take(20).joinToString(", ") { s -> s.name }}.") }
             if (tools) app.skills.catalog().takeIf { it.isNotEmpty() }?.let { append("\n\nGeïnstalleerde skills voor skill_run (skill.actie):\n" + it.take(5000)) }
             if (mem.isNotEmpty()) append("\n\nWat je over de gebruiker weet (gebruik dit alleen als het past):\n" + mem.joinToString("\n") { "- $it" })
         }

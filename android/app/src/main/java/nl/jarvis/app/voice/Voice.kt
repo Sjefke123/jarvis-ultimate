@@ -17,6 +17,7 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice as TtsVoice
 import nl.jarvis.app.App
+import nl.jarvis.app.logic.Turns
 import nl.jarvis.app.ai.Provider
 import nl.jarvis.app.ai.Turn
 import nl.jarvis.app.logic.SentenceSplitter
@@ -86,7 +87,7 @@ class Voice(private val app: App) : TextToSpeech.OnInitListener {
     private fun close() { app.main.removeCallbacks(stuck); rec?.let { try { it.destroy() } catch (_: Exception) {} }; rec = null; pcm?.stop = true; pcm = null; focus(false) }
     private fun record() {
         focus(true); val p = Recorder(app.nl) { v -> level = v; app.main.post { app.changed("level") } }; pcm = p; set(Talk.LISTENING)
-        app.io { try { val wav = p.run(); if (pcm !== p) return@io; app.main.post { set(Talk.THINKING) }; val t = if (wav == null) "" else { val l = app.prefs.sttLang; if (app.pc.online) app.pc.transcribe(wav, l) else Provider(app.prefs.provName, app.prefs.provUrl, app.secrets["provider"]).transcribe(wav, l) }; app.main.post { if (pcm === p) { close(); got(t) } } } catch (e: Exception) { app.main.post { if (pcm === p) { close(); fail(e.message ?: if (app.nl) "Verstaan lukte niet." else "Speech recognition failed.") } } } }
+        app.io { try { val wav = p.run(); if (pcm !== p) return@io; app.main.post { set(Talk.THINKING) }; val t = if (wav == null) "" else { val l = app.prefs.sttLang; if (app.pc.online) app.pc.transcribe(wav, l) else Provider(app.prefs.provName, app.prefs.provUrl, app.secrets["provider"]).transcribe(wav, l) }; app.main.post { if (pcm === p) { close(); got(Turns.heard(t)) } } } catch (e: Exception) { app.main.post { if (pcm === p) { close(); fail(e.message ?: if (app.nl) "Verstaan lukte niet." else "Speech recognition failed.") } } } }
     }
     /** Push-to-talk released: use what was said so far. */
     fun release() { rec?.stopListening(); pcm?.stop = true }
