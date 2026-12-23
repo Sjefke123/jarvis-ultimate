@@ -114,6 +114,7 @@ class LogicTest {
         fun a(t: String, bad: Boolean = false) = Turns.Said("assistant", t, bad)
         fun show(l: List<Turns.Said>) = l.joinToString("|") { it.text }
         assertEquals("1|A|3|C", show(Turns.pairs(listOf(a("los"), u("1"), a("A"), u("2"), a("fout", true), u("3"), a("C"), u("open")), 10))); assertEquals("3|C", show(Turns.pairs(listOf(u("1"), a("A"), u("3"), a("C")), 1)))
+        assertEquals(null, Tongue.again("nl", "en")); assertEquals(null, Tongue.again("<|en|>", "nl")); assertEquals("nl", Tongue.again("af", "en")); assertEquals("en", Tongue.again("ja", "en"))
         assertEquals("", Turns.heard(" Ondertitels ingediend door de Amara.org gemeenschap")); assertEquals("", Turns.heard("[Muziek]")); assertEquals("zet muziek aan", Turns.heard("zet muziek aan"))
     }
 }

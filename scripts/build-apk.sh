@@ -24,10 +24,11 @@ fetch "$GH/k2-fsa/sherpa-onnx/releases/download/kws-models/$KWS.tar.bz2" kws.tar
 fetch "$GH/ggml-org/llama.cpp/releases/download/$LLAMA/llama-$LLAMA-bin-android-arm64.tar.gz" llama.tar.gz 14ad0974fe07b253c62b83ce334ad3245390bb38e98a7de1615791e68ad3f1a5
 fetch "$GH/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-nl_NL-ronnie-medium-int8.tar.bz2" voice-nl.tar.bz2 eb16022c9c8ee48b75dc833e8a8b04e08730929ea68cde9b67e2dc712f988978
 fetch "$GH/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_GB-alan-medium-int8.tar.bz2" voice-en.tar.bz2 f0b2526c9600657141ccbbe412f6159dceedab5bab4ba4e8857d9443acb50de4
+fetch "$GH/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-base.tar.bz2" ears.tar.bz2 911b2083efd7c0dca2ac3b358b75222660dc09fb716d64fbfc417ba6c99ff3de
 fetch "$MVN/wang/harlon/quickjs/wrapper-android/3.2.3/wrapper-android-3.2.3.aar" quickjs-3.2.3.aar b1d0c550818f07e411b6e6f0eb21b28d83ed2e227d6129395be9e5a2167f4f0c
 fetch "$MVN/wang/harlon/quickjs/wrapper-java/3.2.3/wrapper-java-3.2.3.jar" quickjs-java-3.2.3.jar 2f795c28787ecf77b7081fdc9764ce75dc7f9d39402c56b09161625d3ce97de3
-J="${APP:?}/src/main/jniLibs"; K="${APP:?}/src/main/assets/kws"; V="${APP:?}/src/main/assets/tts"
-rm -rf "${W:?}/native" "${J:?}" "${K:?}" "${V:?}"; mkdir -p "$APP/libs" "$W/native/sherpa" "$W/native/llama" "$W/native/kws" "$K"
+J="${APP:?}/src/main/jniLibs"; K="${APP:?}/src/main/assets/kws"; V="${APP:?}/src/main/assets/tts"; H="${APP:?}/src/main/assets/stt"
+rm -rf "${W:?}/native" "${J:?}" "${K:?}" "${V:?}" "${H:?}"; mkdir -p "$H" "$W/native/ears" "$APP/libs" "$W/native/sherpa" "$W/native/llama" "$W/native/kws" "$K"
 unzip -qo "$TOOLS/sherpa-$SHERPA.aar" -d "$W/native/sherpa"; cp "$W/native/sherpa/classes.jar" "$APP/libs/sherpa-onnx.jar"
 tar xzf "$TOOLS/llama.tar.gz" -C "$W/native/llama" --strip-components=1; tar xjf "$TOOLS/kws.tar.bz2" -C "$W/native/kws" --strip-components=1
 for abi in $ABIS; do
@@ -48,6 +49,9 @@ done
 E="$W/native/voice-nl/espeak-ng-data"; mkdir -p "$V/espeak/lang/gmw"; cp "$E"/{phondata,phonindex,phontab,intonations,nl_dict,en_dict} "$V/espeak/"; cp "$E"/lang/gmw/{nl,en,en-US,en-GB-x-rp} "$V/espeak/lang/gmw/"
 # Every voice names the pronunciation it needs; without that file it stays silent.
 for l in nl en; do v="$(sed -n '/"espeak"/,/}/s/.*"voice": *"\([^"]*\)".*/\1/p' "$W/native/voice-$l"/*.onnx.json | head -1)"; grep -rqiE "^language +$v( |\$)" "$V/espeak/lang" || { echo "Uitspraak $v voor de stem $l ontbreekt." >&2; exit 1; }; done
+# The built-in speech recognition (Whisper base, Dutch and English). The name .model lets the APK compress these files, unlike .onnx.
+tar xjf "$TOOLS/ears.tar.bz2" -C "$W/native/ears" --strip-components=1 --wildcards '*/base-*.int8.onnx' '*/base-tokens.txt'
+for n in encoder decoder; do mv "$W/native/ears/base-$n.int8.onnx" "$H/$n.model"; done; mv "$W/native/ears/base-tokens.txt" "$H/tokens.txt"
 unzip -qoj "$TOOLS/quickjs-3.2.3.aar" classes.jar -d "$W/native"; mv "$W/native/classes.jar" "$APP/libs/quickjs-android.jar"; cp "$TOOLS/quickjs-java-3.2.3.jar" "$APP/libs/quickjs.jar"
 # The skills and safety checks of the computer, made ready for the phone.
 (cd "$ROOT" && node scripts/phone-skills.mjs)

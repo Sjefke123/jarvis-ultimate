@@ -22,7 +22,7 @@ class Prefs(c: Context) {
     var route by P("auto")
     var provUrl by P(""); var provModel by P(""); var provName by P("")
     // voice
-    var speak by P(true); var speed by P(1.0f); var pitch by P(1.0f); var volume by P(1.0f); var voice by P(""); var handsfree by P(false); var offlineSpeech by P(false); var sttLang by P("auto"); var wake by P(false); var wakeConsent by P(false); var wakeSense by P(0.5f)
+    var speak by P(true); var speed by P(1.0f); var pitch by P(1.0f); var volume by P(1.0f); var voice by P(""); var handsfree by P(false); var offlineSpeech by P(false); var sttLang by P("auto"); /* who listens: auto, phone or own */ var ears by P("auto"); /* until when the phone's own recognition is skipped, because it does not work here */ var earsSkip by P(0L); var wake by P(false); var wakeConsent by P(false); var wakeSense by P(0.5f)
     // notifications: "direct" keeps a connection open, "zuinig" looks every 15 minutes, "uit"
     var notify by P("zuinig"); var lastNote by P(0L)
     /** What JARVIS may control, chosen at the first start. */

@@ -16,6 +16,8 @@ class SpeechGate {
 object Tongue {
     private val EN = Regex("\\b(the|and|you|your|are|of|to|it|for|with|have|has|was|will|can|this|that|not|there|here|what|now|turned|set|done)\\b"); private val NL = Regex("\\b(de|het|een|en|je|jouw|van|dat|dit|ik|niet|voor|met|zijn|wordt|heb|heeft|kan|er|hier|nu|staat|aan|uit|op|om|naar|klaar)\\b")
     fun english(s: String, before: Boolean): Boolean { val t = s.lowercase(); val e = EN.findAll(t).count(); val n = NL.findAll(t).count(); return if (e == n) before else e > n }
+    /** The recogniser guesses the language of short sentences. Anything but Dutch or English is heard again: a neighbour of Dutch as Dutch, the rest in the language of the app. */
+    fun again(heard: String, app: String): String? = when (heard.trim('<', '|', '>')) { "nl", "en", "" -> null; "af", "de", "fy", "lb", "da", "no", "nn", "sv" -> "nl"; else -> app }
     /** Signs a voice can't read: emoji are left out, degrees are said in words. */
     fun spoken(s: String, en: Boolean) = s.replace(Regex("(?<=\\d) ?° ?C?\\b|(?<=\\d) ?°"), if (en) " degrees" else " graden").replace(Regex("[\\p{So}\\p{Cs}\\x{1F000}-\\x{1FAFF}\\x{2190}-\\x{21FF}\\x{FE0F}\\x{200D}]"), " ").replace(Regex("\\s+"), " ").trim()
 }

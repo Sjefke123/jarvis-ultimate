@@ -38,7 +38,8 @@ class Voice(private val app: App) : TextToSpeech.OnInitListener {
     var state = Talk.IDLE; private set; var level = 0f; private set; var heard = ""; private set; var answer = ""; private set; var problem = ""; private set; var chat = ""
     /** Extra listener for the chat screen, so a spoken question also shows there. */
     var mirror: Turn? = null; var onHeard: ((String) -> Unit)? = null
-    private var rec: SpeechRecognizer? = null; private var pcm: Recorder? = null; private var tts: TextToSpeech? = null; private var ttsOk = false; private var ttsKnown = false; private val own = OwnVoice(app) { r, ok -> if (r == round) { if (!ok) mute = true; spoken++; check() } }; private var mute = false; private var waiting = ArrayList<String>(); private val split = SentenceSplitter(); private var queued = 0; private var spoken = 0; private var finished = false; private var round = 0; private var hands = false; private var silent = 0; private var focus: AudioFocusRequest? = null; private var english = false; private var tries = 0; private val stuck = Runnable { if (rec != null && state == Talk.LISTENING) { val t = heard; close(); got(t) } }
+    private var rec: SpeechRecognizer? = null; private var pcm: Recorder? = null; private var tts: TextToSpeech? = null; private var ttsOk = false; private var ttsKnown = false; private val own = OwnVoice(app) { r, ok -> if (r == round) { if (!ok) mute = true; spoken++; check() } }; private var mute = false; private var waiting = ArrayList<String>(); private val split = SentenceSplitter(); private var queued = 0; private var spoken = 0; private var finished = false; private var round = 0; private var hands = false; private var silent = 0; private var focus: AudioFocusRequest? = null; private var english = false; private var tries = 0; private var ready = false; private var spoke = false; private val ears = Ears(app)
+    private val stuck = Runnable { if (rec != null && state == Talk.LISTENING) { val t = heard; val r = ready; close(); if (r) got(t) else { skip(); other(if (app.nl) "De spraakherkenning van je telefoon reageert niet." else "Your phone's speech recognition doesn't respond.") } } }
     private val audio = app.getSystemService(AudioManager::class.java)!!
 
     fun prepare() { if (tts == null) { tts = TextToSpeech(app, this); app.main.postDelayed({ if (!ttsKnown) onInit(TextToSpeech.ERROR) }, 4000) } }
@@ -51,7 +52,11 @@ class Voice(private val app: App) : TextToSpeech.OnInitListener {
     private fun done(id: String) { app.main.post { if (id.startsWith("$round:")) { spoken++; check() } } }
     /** The phone has a voice of its own; without one JARVIS uses the voice that comes with the app. */
     val phoneSpeech get() = ttsOk || !ttsKnown; val hasSpeech get() = ttsOk || OwnVoice.available; val hasRecognizer get() = SpeechRecognizer.isRecognitionAvailable(app)
-    val canListen get() = hasRecognizer || app.pc.online || app.prefs.provUrl.isNotEmpty()
+    val canListen get() = hasRecognizer || canRecord
+    private val canRecord get() = Ears.available || app.pc.online || app.prefs.provUrl.isNotEmpty()
+    /** The phone's own recognition is used first, unless it recently turned out not to work or the user chose the built-in one. */
+    val phoneListens get() = hasRecognizer && when (app.prefs.ears) { "own" -> !canRecord; "phone" -> true; else -> !canRecord || System.currentTimeMillis() > app.prefs.earsSkip }
+    private fun skip() { if (app.prefs.ears == "auto") app.prefs.earsSkip = System.currentTimeMillis() + 7 * 86_400_000L }
     val granted get() = app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     fun voices(): List<TtsVoice> = try { tts?.voices?.filter { it.locale.language in setOf("nl", "en") && !it.features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) }?.sortedWith(compareBy({ it.locale.language != app.prefs.lang }, { it.isNetworkConnectionRequired }, { it.name })) ?: emptyList() } catch (e: Exception) { emptyList() }
 
@@ -63,31 +68,39 @@ class Voice(private val app: App) : TextToSpeech.OnInitListener {
         hush(); hands = handsFree; problem = ""; heard = ""
         if (!granted) { problem = if (app.nl) "Geef JARVIS toestemming voor de microfoon." else "Allow JARVIS to use the microphone."; return set(Talk.IDLE) }
         prepare(); warm(); tries = 0
-        if (hasRecognizer) system() else if (canListen) record() else { problem = if (app.nl) "Deze telefoon heeft geen spraakherkenning. Koppel je computer of vul een online aanbieder in." else "This phone has no speech recognition. Link your computer or add an online provider."; set(Talk.IDLE) }
+        if (phoneListens) system() else if (canRecord) record() else { problem = if (app.nl) "Deze telefoon heeft geen spraakherkenning. Koppel je computer of vul een online aanbieder in." else "This phone has no speech recognition. Link your computer or add an online provider."; set(Talk.IDLE) }
     }
     /** The wake word lets go of the microphone when the state changes; starting before that gives "microphone in use". */
     private fun system() { focus(true); set(Talk.LISTENING); val me = round; var n = 0; fun go() { if (me != round || state != Talk.LISTENING) return; if (Wake.holds && n++ < 60) { app.main.postDelayed(::go, 50); return }; recognize() }; go() }
     private fun watch(ms: Long) { app.main.removeCallbacks(stuck); app.main.postDelayed(stuck, ms) }
-    /** Without the phone's own recognition the computer or online provider can still understand speech. */
-    private fun other(m: String) { if (app.pc.online || app.prefs.provUrl.isNotEmpty()) record() else fail(m) }
+    /** Without the phone's own recognition the computer, JARVIS itself or the online provider can still understand speech. */
+    private fun other(m: String) { if (!canRecord) return fail(m); if (spoke) app.toast(if (app.nl) "Zeg het nog een keer" else "Please say that again"); record() }
     private fun recognize() {
-        val r = SpeechRecognizer.createSpeechRecognizer(app); rec = r
+        ready = false; spoke = false; val r = SpeechRecognizer.createSpeechRecognizer(app); rec = r
         r.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(b: Bundle?) { if (rec === r) watch(15_000) }; override fun onBeginningOfSpeech() { if (rec === r) watch(30_000) }; override fun onBufferReceived(b: ByteArray?) {}; override fun onEvent(t: Int, b: Bundle?) {}; override fun onEndOfSpeech() { if (rec === r) watch(12_000) }
+            override fun onReadyForSpeech(b: Bundle?) { if (rec === r) { ready = true; watch(15_000) } }; override fun onBeginningOfSpeech() { if (rec === r) { ready = true; spoke = true; watch(30_000) } }; override fun onBufferReceived(b: ByteArray?) {}; override fun onEvent(t: Int, b: Bundle?) {}; override fun onEndOfSpeech() { if (rec === r) watch(12_000) }
             override fun onRmsChanged(v: Float) { level = ((v + 2) / 12).coerceIn(0f, 1f); app.changed("level") }
             override fun onPartialResults(b: Bundle) { if (rec === r) b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { heard = it; watch(15_000); app.changed("voice") } }
             override fun onResults(b: Bundle) { if (rec !== r) return; close(); got(b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: "") }
             override fun onError(e: Int) { if (rec !== r) return; close()
                 // The microphone or the service was still busy: that is usually over after a moment.
-                if (e in setOf(SpeechRecognizer.ERROR_AUDIO, SpeechRecognizer.ERROR_CLIENT, SpeechRecognizer.ERROR_RECOGNIZER_BUSY, 11) && tries++ < 2) { val me = round; focus(true); app.main.postDelayed({ if (me == round && state == Talk.LISTENING) recognize() }, 400); return }
-                when (e) { SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> got(""); SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> other(if (app.nl) "Spraakherkenning heeft nu geen internet. Zet offline herkenning aan bij Instellingen, als je telefoon die heeft." else "Speech recognition has no internet now. Turn on offline recognition in Settings if your phone has it."); SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> fail(if (app.nl) "De spraakherkenning van de telefoon mag de microfoon niet gebruiken." else "The phone's speech recognition may not use the microphone."); 12, 13 -> other(if (app.nl) "Deze taal is niet beschikbaar in de spraakherkenning van de telefoon." else "This language is not available in the phone's speech recognition."); else -> other((if (app.nl) "Spraakherkenning mislukt" else "Speech recognition failed") + " ($e).") } }
+                if (e in setOf(SpeechRecognizer.ERROR_AUDIO, SpeechRecognizer.ERROR_CLIENT, SpeechRecognizer.ERROR_RECOGNIZER_BUSY, 11) && tries++ < (if (canRecord) 1 else 2)) { val me = round; focus(true); app.main.postDelayed({ if (me == round && state == Talk.LISTENING) recognize() }, 400); return }
+                when (e) { SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> got(""); SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> other(if (app.nl) "Spraakherkenning heeft nu geen internet. Zet offline herkenning aan bij Instellingen, als je telefoon die heeft." else "Speech recognition has no internet now. Turn on offline recognition in Settings if your phone has it."); SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> { skip(); other(if (app.nl) "De spraakherkenning van de telefoon mag de microfoon niet gebruiken." else "The phone's speech recognition may not use the microphone.") }; 12, 13 -> other(if (app.nl) "Deze taal is niet beschikbaar in de spraakherkenning van de telefoon." else "This language is not available in the phone's speech recognition."); else -> { if (e == SpeechRecognizer.ERROR_CLIENT || e == 10 || e == 11) skip(); other((if (app.nl) "Spraakherkenning mislukt" else "Speech recognition failed") + " ($e).") } } }
         })
-        watch(20_000); r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang()).putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true).putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, app.prefs.offlineSpeech).putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, app.packageName))
+        watch(if (canRecord) 7_000 else 20_000); try { r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang()).putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true).putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, app.prefs.offlineSpeech).putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, app.packageName)) } catch (e: Exception) { close(); skip(); other((if (app.nl) "Spraakherkenning mislukt" else "Speech recognition failed") + ": ${e.message}") }
     }
     private fun close() { app.main.removeCallbacks(stuck); rec?.let { try { it.destroy() } catch (_: Exception) {} }; rec = null; pcm?.stop = true; pcm = null; focus(false) }
     private fun record() {
-        focus(true); val p = Recorder(app.nl) { v -> level = v; app.main.post { app.changed("level") } }; pcm = p; set(Talk.LISTENING)
-        app.io { try { val wav = p.run(); if (pcm !== p) return@io; app.main.post { set(Talk.THINKING) }; val t = if (wav == null) "" else { val l = app.prefs.sttLang; if (app.pc.online) app.pc.transcribe(wav, l) else Provider(app.prefs.provName, app.prefs.provUrl, app.secrets["provider"]).transcribe(wav, l) }; app.main.post { if (pcm === p) { close(); got(Turns.heard(t)) } } } catch (e: Exception) { app.main.post { if (pcm === p) { close(); fail(e.message ?: if (app.nl) "Verstaan lukte niet." else "Speech recognition failed.") } } } }
+        if (Ears.available && (app.prefs.ears == "own" || !app.pc.online)) ears.warm(); focus(true); val p = Recorder(app.nl) { v -> level = v; app.main.post { app.changed("level") } }; pcm = p; set(Talk.LISTENING)
+        app.io { try { val wav = p.run(); if (pcm !== p) return@io; app.main.post { set(Talk.THINKING) }; val t = if (wav == null) "" else understand(wav); app.main.post { if (pcm === p) { close(); got(Turns.heard(t)) } } } catch (e: Exception) { app.main.post { if (pcm === p) { close(); fail(e.message ?: if (app.nl) "Verstaan lukte niet." else "Speech recognition failed.") } } } }
+    }
+    /** The computer has the best recognition, then the one in the app, then the online provider. When one fails the next one gets the same recording. */
+    private fun understand(wav: ByteArray): String {
+        val l = app.prefs.sttLang; val own = app.prefs.ears == "own"; val ways = ArrayList<() -> String>()
+        if (app.pc.online && !own) ways.add { app.pc.transcribe(wav, l) }; if (Ears.available) ways.add { ears.hear(wav, l) }; if (app.pc.online && own) ways.add { app.pc.transcribe(wav, l) }
+        if (app.prefs.provUrl.isNotEmpty()) ways.add { Provider(app.prefs.provName, app.prefs.provUrl, app.secrets["provider"]).transcribe(wav, l) }
+        var bad: Throwable? = null; for (w in ways) try { return w() } catch (e: Throwable) { android.util.Log.e("JARVIS", "Verstaan", e); if (bad == null) bad = e }
+        throw ApiError(0, bad?.message ?: if (app.nl) "Verstaan lukte niet." else "Speech recognition failed.")
     }
     /** Push-to-talk released: use what was said so far. */
     fun release() { rec?.stopListening(); pcm?.stop = true }

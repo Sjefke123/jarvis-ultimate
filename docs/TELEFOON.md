@@ -21,6 +21,10 @@ Zet hem aan bij **Meer → Instellingen → Zwevende JARVIS**. Het logo blijft b
 
 De microfoon gaat alleen aan na een tik, of na “Hey JARVIS” als je dat apart hebt aangezet.
 
+## Verstaan
+
+JARVIS gebruikt de spraakherkenning van je telefoon. Ontbreekt die of werkt hij niet, dan neemt de ingebouwde herkenning het vanzelf over. Die werkt zonder internet, hoort zelf of je Nederlands of Engels praat, en je geluid verlaat de telefoon niet. Kiezen kan bij **Meer → Stem en spraak → Spraakherkenning**.
+
 ## Wat kan zonder computer
 
 | | |

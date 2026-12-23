@@ -70,6 +70,7 @@ Uitgevoerd met de ondertekende APK 1.0.1 in een virtuele Android 9 (x86_64). De 
 | Gesprek met echt geluid: ingesproken zin → verstaan (Whisper) → antwoord → uitgesproken door de ingebouwde stem, opgenomen en teruggehoord | geslaagd, alle zinnen |
 | Microfoon gaat pas na het spreken weer open en stopt na twee keer stilte | geslaagd |
 | “Zet het mediavolume op dertig procent” inspreken terwijl “Hey JARVIS” aanstaat | geslaagd, zonder AI uitgevoerd |
+| Spraakherkenning van de telefoon faalt met fout 5: JARVIS neemt het over met de ingebouwde herkenning en voert de ingesproken opdracht uit, zonder server | geslaagd |
 | Wekmodel uit de app met dezelfde instellingen: “Hey Jarvis” op drie gevoeligheden, met en zonder ruis | steeds herkend, geen valse meldingen bij andere zinnen; getest op de computer |
 
 ## Niet aangetoond

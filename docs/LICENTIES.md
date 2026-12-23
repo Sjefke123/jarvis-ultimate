@@ -6,6 +6,7 @@ De eigen code van JARVIS valt onder de [MIT-licentie](../LICENSE). De installati
 |---|---|---|
 | [llama.cpp](https://github.com/ggml-org/llama.cpp) | lokale AI op de telefoon | MIT |
 | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | “Hey JARVIS” en spraak | Apache 2.0 |
+| [Whisper base](https://github.com/openai/whisper) | spraakherkenning in de telefoon-app | MIT |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) | rekenwerk voor spraak | MIT |
 | [eSpeak NG](https://github.com/espeak-ng/espeak-ng), in sherpa-onnx | uitspraak | GPL 3.0 |
 | [Piper-stem ronnie](https://github.com/OHF-Voice/voice-datasets) | Nederlandse stem | opnames CC0 |

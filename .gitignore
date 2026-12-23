@@ -11,6 +11,7 @@ android/.gradle/
 android/app/src/main/jniLibs/
 android/app/src/main/assets/kws/
 android/app/src/main/assets/tts/
+android/app/src/main/assets/stt/
 android/local.properties
 android/*.keystore
 desktop/node_modules/
