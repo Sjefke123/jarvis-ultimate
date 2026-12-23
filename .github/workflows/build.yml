@@ -47,7 +47,7 @@ jobs:
           npm install --global playwright@1
           playwright install --with-deps chromium
           NODE_PATH="$(npm root -g)" npm run test:ui
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with: { name: ui-resultaten, path: test-results, if-no-files-found: ignore }
 
@@ -74,7 +74,7 @@ jobs:
           sudo test -f /var/lib/jarvis/jarvis.db
       - if: failure()
         run: sudo journalctl -u jarvis --no-pager | tail -80 || true
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: kern, path: release/*, if-no-files-found: error }
 
   windows-install:
@@ -130,7 +130,7 @@ jobs:
             npm test
             node test/packaged.mjs dist/win-unpacked/JARVIS.exe
           fi
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: 'desktop-${{ matrix.name }}', path: "desktop/dist/JARVIS-*.*", if-no-files-found: error }
 
   android:
@@ -176,9 +176,9 @@ jobs:
       - run: |
           mkdir -p out; v=$(node -p "require('./package.json').version")
           f=$(find android/app/build/outputs/apk/release -name '*.apk' | head -1); cp "$f" "out/JARVIS-$v-android.apk"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: android, path: out/*.apk, if-no-files-found: error }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: android-schermen, path: test-results, if-no-files-found: ignore }
 
