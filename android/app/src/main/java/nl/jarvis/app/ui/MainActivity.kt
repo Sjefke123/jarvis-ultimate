@@ -22,6 +22,7 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import nl.jarvis.app.voice.Ears
 import nl.jarvis.app.App
 import nl.jarvis.app.R
 import nl.jarvis.app.logic.Pairing
@@ -40,7 +41,7 @@ abstract class Screen(val m: MainActivity) {
 
 class MainActivity : Activity() {
     val app get() = application as App; lateinit var ui: Ui; private lateinit var body: FrameLayout; private lateinit var nav: LinearLayout; private lateinit var head: LinearLayout; private lateinit var root: FrameLayout; private var cover: View? = null; private val stack = ArrayList<Screen>(); private var chat: ChatScreen? = null; private var left = 0L; private var unlocking = false; private var perm: ((Boolean) -> Unit)? = null; private var pick: ((Uri) -> Unit)? = null; private var voiceView: VoiceView? = null
-    private val listen: (String) -> Unit = { w -> stack.lastOrNull()?.event(w); chat?.takeIf { it !== stack.lastOrNull() }?.event(w); if (w == "voice" || w == "level") voice(w); if (w == "ask" && cover == null && app.visible) nl.jarvis.app.device.Asks.show(this); if (w == "event:approval.request") Sheets.approvals(this); if (w == "skill.ready") app.factory.jobs.lastOrNull { it.state == "klaar" }?.let { SkillSheets.review(this, it) }; if (w == "signedout") app.toast(if (app.nl) "Deze telefoon is afgemeld op de computer. Koppel opnieuw." else "This phone was signed out on the computer. Pair again.") }
+    private val listen: (String) -> Unit = { w -> stack.lastOrNull()?.event(w); chat?.takeIf { it !== stack.lastOrNull() }?.event(w); if (w == "voice" || w == "level") voice(w); if (w == "ears-ask") askEars(); if (w == "lang" && stack.isNotEmpty()) { refresh(); if (app.voice.state != Talk.IDLE) chat?.attachVoice() }; if (w == "called" && app.visible) chat?.attachVoice(); if (w == "ask" && cover == null && app.visible) nl.jarvis.app.device.Asks.show(this); if (w == "event:approval.request") Sheets.approvals(this); if (w == "skill.ready") app.factory.jobs.lastOrNull { it.state == "klaar" }?.let { SkillSheets.review(this, it) }; if (w == "signedout") app.toast(if (app.nl) "Deze telefoon is afgemeld op de computer. Koppel opnieuw." else "This phone was signed out on the computer. Pair again.") }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(null); ui = Ui(this); window.statusBarColor = 0; window.navigationBarColor = 0; if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
@@ -49,6 +50,7 @@ class MainActivity : Activity() {
         root = FrameLayout(this).apply { setBackgroundColor(C.BG); addView(col, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }; @Suppress("DEPRECATION") run { root.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION }
         root.setOnApplyWindowInsetsListener { _, i -> if (Build.VERSION.SDK_INT >= 30) { val s = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()); val k = i.getInsets(WindowInsets.Type.ime()); val z = Insets.max(s, k); col.setPadding(z.left, z.top, z.right, z.bottom); nav.visibility = if (k.bottom > 0) View.GONE else tabsVisible() } else @Suppress("DEPRECATION") { col.setPadding(i.systemWindowInsetLeft, i.systemWindowInsetTop, i.systemWindowInsetRight, i.systemWindowInsetBottom); nav.visibility = if (i.systemWindowInsetBottom > ui.dp(150)) View.GONE else tabsVisible() }; i }
         setContentView(root); app.listeners.add(listen); if (!app.prefs.welcomed && intent.data == null) open(Welcome(this)) else tab(0); handle(intent)
+        app.main.postDelayed({ val p = app.prefs; if (!isDestroyed && app.visible && cover == null && p.welcomed && !p.wake && !p.wakeAsked && nl.jarvis.app.voice.Wake.available) offerWake {} }, 1500)
     }
     override fun onDestroy() { app.listeners.remove(listen); super.onDestroy() }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); handle(i) }
@@ -81,6 +83,14 @@ class MainActivity : Activity() {
 
     // ---- voice ---------------------------------------------------------------------------------------------------------
     fun talk(hands: Boolean = app.prefs.handsfree) { ask(Manifest.permission.RECORD_AUDIO) { ok -> if (ok) { chat?.attachVoice(); app.voice.listen(hands) } else app.toast(if (app.nl) "Zonder microfoon kan JARVIS je niet horen. Je kunt dit aanzetten bij de app-instellingen van Android." else "JARVIS can't hear you without the microphone. You can turn it on in Android's app settings.") } }
+    /** The microphone only stays on after a clear yes. */
+    fun offerWake(end: () -> Unit) {
+        val nl = app.nl; val p = app.prefs; p.wakeAsked = true; var yes = false; var d: android.app.Dialog? = null
+        d = ui.sheet(if (nl) "Zal ik op de achtergrond luisteren?" else "Shall I listen in the background?", ui.text(if (nl) "Dan zeg je gewoon: “Jarvis, hoe laat is het?” Je hoeft niets aan te tikken, ook buiten de app.\n\nDe microfoon blijft daarvoor aan. Het luisteren gebeurt op je telefoon zelf. Er wordt niets bewaard, en niets verstuurd voordat ik mijn naam hoor.\n\nJe ziet altijd een melding met een knop om de microfoon uit te zetten. Dit kost extra batterij." else "Then you just say: “Jarvis, what time is it?” No tapping, also outside the app.\n\nThe microphone stays on for that. Listening happens on your phone itself. Nothing is stored, and nothing is sent before I hear my name.\n\nYou always see a notification with a button to turn the microphone off. This uses extra battery.", 15, C.MUTED),
+            ui.button(if (nl) "Ja, luister mee" else "Yes, listen") { yes = true; d?.dismiss(); ask(Manifest.permission.RECORD_AUDIO) { ok -> if (!ok) { app.toast(if (nl) "Zonder microfoon werkt dit niet." else "This doesn't work without the microphone."); end() } else askNotify { p.wakeConsent = true; p.wake = true; app.applyBackground(); end() } } }, ui.button(if (nl) "Niet nu" else "Not now", false) { d?.dismiss() }); d.setOnDismissListener { if (!yes) end() }
+    }
+    /** On mobile data the big download only starts after a yes. */
+    private fun askEars() { val nl = app.nl; var d: android.app.Dialog? = null; d = ui.sheet(if (nl) "Zal ik je beter leren verstaan?" else "Shall I learn to understand you better?", ui.text(if (nl) "Ik haal dan één keer ${Ears.MB} MB op. Je hebt nu geen wifi, dus dat gaat van je databundel af." else "I will fetch ${Ears.MB} MB once. You are not on wifi, so this uses your mobile data.", 15, C.MUTED), ui.button(if (nl) "Ja, ophalen" else "Yes, fetch it") { d?.dismiss(); app.voice.ears.fetch() }, ui.button(if (nl) "Wacht op wifi" else "Wait for wifi", false) { d?.dismiss() }) }
     private fun voice(w: String) { val s = app.voice.state; if (w == "level") { voiceView?.level(); return }; if (s == Talk.IDLE && app.voice.problem.isEmpty()) { voiceView?.let { root.removeView(it); voiceView = null }; return }; if (s == Talk.IDLE && voiceView == null) { if (app.visible) app.toast(app.voice.problem); return }; val v = voiceView ?: (if (s == Talk.IDLE) null else VoiceView(this).also { voiceView = it; root.addView(it, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)); it.appear() }); v?.update() }
     fun closeVoice() { app.voice.stop(); voiceView?.let { root.removeView(it) }; voiceView = null }
 

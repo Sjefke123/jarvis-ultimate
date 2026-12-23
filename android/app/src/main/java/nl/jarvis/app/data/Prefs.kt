@@ -15,14 +15,14 @@ class Prefs(c: Context) {
         @Suppress("UNCHECKED_CAST") override fun getValue(thisRef: Any?, property: KProperty<*>): T = when (d) { is Boolean -> sp.getBoolean(property.name, d); is Int -> sp.getInt(property.name, d); is Long -> sp.getLong(property.name, d); is Float -> sp.getFloat(property.name, d); else -> sp.getString(property.name, d as String)!! } as T
         override fun setValue(thisRef: Any?, property: KProperty<*>, value: T) = sp.edit().run { when (value) { is Boolean -> putBoolean(property.name, value); is Int -> putInt(property.name, value); is Long -> putLong(property.name, value); is Float -> putFloat(property.name, value); else -> putString(property.name, value as String) }; apply() }
     }
-    var lang by P(if (java.util.Locale.getDefault().language == "nl") "nl" else "en"); var welcomed by P(false); var userName by P("")
+    var lang by P(if (java.util.Locale.getDefault().language == "nl") "nl" else "en"); /** The user chose the language; before that JARVIS follows the language it hears. */ var langSet by P(false); var welcomed by P(false); var userName by P("")
     // computer
     var pcUrls by P(""); var pcUrl by P(""); var pcFp by P(""); var pcName by P(""); var deviceId by P(""); var allowControl by P(true)
     // where answers come from: auto, pc, online, phone
     var route by P("auto")
     var provUrl by P(""); var provModel by P(""); var provName by P("")
     // voice
-    var speak by P(true); var speed by P(1.0f); var pitch by P(1.0f); var volume by P(1.0f); var voice by P(""); var handsfree by P(false); var offlineSpeech by P(false); var sttLang by P("auto"); /* who listens: auto, phone or own */ var ears by P("auto"); /* until when the phone's own recognition is skipped, because it does not work here */ var earsSkip by P(0L); var wake by P(false); var wakeConsent by P(false); var wakeSense by P(0.5f)
+    var speak by P(true); var speed by P(1.0f); var pitch by P(1.0f); var volume by P(1.0f); var voice by P(""); var handsfree by P(false); var offlineSpeech by P(false); var sttLang by P("auto"); /* who listens: auto, phone or own */ var ears by P("auto"); /* until when the phone's own recognition is skipped, because it does not work here */ var earsSkip by P(0L); /* fetch the better recognition by itself over wifi */ /* "Jarvis" is enough, without "hey" */ var wakeShort by P(true); var wakeAsked by P(false); var earsAuto by P(true); var earsAsked by P(0L); /* bigger, more open text, short sentences and typed answers read aloud */ var easy by P(false); var wake by P(false); var wakeConsent by P(false); var wakeSense by P(0.5f)
     // notifications: "direct" keeps a connection open, "zuinig" looks every 15 minutes, "uit"
     var notify by P("zuinig"); var lastNote by P(0L)
     /** What JARVIS may control, chosen at the first start. */

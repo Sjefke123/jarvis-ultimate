@@ -99,7 +99,7 @@ class ChatScreen(m: MainActivity) : Screen(m) {
         override fun step(title: String, state: Int) { on { b.step(title, state); down() } }
         override fun approval(d: JSONObject) { app.main.post { Sheets.approval(m, d) } }
         override fun approvalDone(id: String) { app.main.post { Sheets.close(id) } }
-        override fun done(text: String, ok: Boolean, meta: JSONObject, chat: String) { on { id = chat; app.voice.chat = chat; live = null; button(); b.finish(text, meta, "", 0); down(true); status() } }
+        override fun done(text: String, ok: Boolean, meta: JSONObject, chat: String) { on { id = chat; app.voice.chat = chat; live = null; button(); b.finish(text, meta, "", 0); down(true); status(); if (ok && app.prefs.easy && app.voice.state == Talk.IDLE) app.voice.test(text) } }
     }
     private fun begin(s: String, im: List<String>): Live { if (id.isEmpty()) { id = newId("cnv"); app.voice.chat = id }; if (list.childCount > 0 && list.getChildAt(1) is Orb) list.removeAllViews(); user(s, im); val l = Live(Bubble()); live = l; l.tick.run(); button(); down(true); return l }
     fun send(s: String, im: List<String>) { if (busy) return; val l = begin(s, im); val cid = id; app.io { app.brain.send(s, cid, im, false, l) } }

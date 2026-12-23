@@ -84,10 +84,14 @@ class LogicTest {
         assertTrue(Areas.free("memory_save")); assertNull(Areas.of("iets_nieuws")); assertEquals(Areas.all.size, Areas.all.map { it.id }.toSet().size)
     }
 
+    @Test fun volgtDeTaalVanDeGebruiker() { for (x in listOf("wat is de teit", "ik heb dyslexie", "zet de zaklamp aan", "Fix nu alle fout, doe het goed", "hoe laat is het", "open youtube en zoek een film")) assertEquals(x, "nl", Tongue.sure(x))
+        for (x in listOf("ok", "youtube", "open camera", "Jarvis", "stop")) assertNull(x, Tongue.sure(x)); assertEquals("en", Tongue.sure("what is the time and how do you do this")) }
+    @Test fun stilteKostGeenRekenwerk() { val h = Hush(); repeat(60) { h.push(60.0) }; assertFalse("stil", h.push(60.0)); assertTrue("zacht woord", h.push(300.0)); repeat(14) { assertTrue("net daarna", h.push(60.0)) }; repeat(5) { h.push(60.0) }; assertFalse(h.push(60.0))
+        val fan = Hush(); repeat(400) { fan.push(900.0) }; assertFalse("ventilator", fan.push(900.0)); assertTrue("praten bij een ventilator", fan.push(2500.0)) }
     private fun gate(vararg parts: Pair<Int, Double>): Pair<SpeechGate.Step, Int> { val g = SpeechGate(); var n = 0; for ((k, v) in parts) repeat(k) { n++; val s = g.push(v); if (s != SpeechGate.Step.GO) return s to n }; return SpeechGate.Step.GO to n }
     @Test fun recordingStopsAfterSpeech() {
-        assertEquals(SpeechGate.Step.END to 34, gate(5 to 60.0, 20 to 3000.0, 30 to 60.0)); assertEquals(SpeechGate.Step.NOTHING, gate(100 to 60.0).first)
-        assertEquals("ventilator", SpeechGate.Step.NOTHING, gate(100 to 1000.0).first); assertEquals("praten bij een ventilator", SpeechGate.Step.END to 34, gate(5 to 1000.0, 20 to 5000.0, 30 to 1000.0)); assertEquals("meteen praten", SpeechGate.Step.END, gate(15 to 4000.0, 30 to 100.0).first)
+        assertEquals(SpeechGate.Step.END to 36, gate(5 to 60.0, 20 to 3000.0, 30 to 60.0)); assertEquals(SpeechGate.Step.NOTHING, gate(100 to 60.0).first)
+        assertEquals("ventilator", SpeechGate.Step.NOTHING, gate(100 to 1000.0).first); assertEquals("praten bij een ventilator", SpeechGate.Step.END to 36, gate(5 to 1000.0, 20 to 5000.0, 30 to 1000.0)); assertEquals("meteen praten", SpeechGate.Step.END, gate(15 to 4000.0, 30 to 100.0).first)
     }
     @Test fun voiceKeepsTheLanguage() {
         assertTrue(Tongue.english("Timer set.", false)); assertTrue(Tongue.english("Volume 30%.", true)); assertFalse(Tongue.english("Volume 30%.", false)); assertFalse(Tongue.english("De timer staat aan.", true)); assertTrue(Tongue.english("The lights are on.", false))
@@ -103,6 +107,51 @@ class LogicTest {
     @Test fun volumeAndMusicWithoutAi() {
         fun f(t: String) = (Commands.match(t) as? PhoneCommand.Tool)?.let { it.name + it.args.values.first() }
         assertEquals("phone_volume30", f("Jarvis, zet het volume op 30%")); assertEquals("phone_volume30", f("Zet het media volume op 30%")); assertEquals("phone_mediavolgende", f("Volgende nummer.")); assertEquals("phone_mediaplay-pauze", f("pauzeer de muziek")); assertNull(f("zet het volume van de pc op 30%"))
+    }
+    @Test fun misspelledAndMisheardCommands() {
+        fun f(t: String) = (Commands.find(t) as? PhoneCommand.Tool)?.let { it.name + it.args.values.joinToString("") }
+        for ((t, w) in listOf("zte de zaklmp ana" to "phone_flashlighttrue", "Zet een teamer op 10 minuten." to "phone_timer600", "zet timmer op 5 minuutjes" to "phone_timer300", "Open jouw tube." to "phone_open_appjouw tube", "opne whats app" to "phone_open_appwhatsapp", "Hoeveel batterijen heb ik nog?" to "phone_battery", "hoeveel baterij nog" to "phone_battery", "Zet het volum wat zachter." to "phone_volume-20", "zet het gelid harder" to "phone_volume20", "muziek een beetje zachter" to "phone_volume-20"))
+            assertEquals(t, w, f(t))
+        for ((t, w) in listOf("zet de saklamb aan" to "phone_flashlighttrue", "hoeveel dadderei nog" to null, "hoeveel badderij nog" to "phone_battery", "zet de foluume op 30" to "phone_volume30", "zet tiemer op 5 minuten" to "phone_timer300", "ik heb dyslexie" to "setting_changejarvis_easy_readingaan", "ik ben dislectisch" to "setting_changejarvis_easy_readingaan", "zet makkelijk lezen uit" to "setting_changejarvis_easy_readinguit")) assertEquals(t, w, f(t))
+        for (t in listOf("Hoe laat is it?", "Who laat is it?", "hoe laat is het", "Wat is de tijd?", "Jarvis, wat is de tijd?", "What is the tijd?", "wat is de teit", "weet je hoe laat het is")) assertTrue(t, (Commands.find(t) as? PhoneCommand.Say)?.text?.startsWith("Het is ") == true)
+        for (t in listOf("vertel een verhaal over een timmerman", "ik ben wakker", "schrijf een brief aan mijn oma", "wat is een goede film", "zet de lamp in de kamer aan", "harder werken helpt niet", "maak een app met een rekenmachine")) assertNull(t, Commands.find(t))
+        val apps = listOf("YouTube", "YouTube Music", "Spotify", "WhatsApp", "Instellingen", "Netflix", "Maps")
+        assertEquals("YouTube", Mend.best("jouw tube", apps)?.let { apps[it] }); assertEquals("YouTube", Mend.best("joe tube", apps)?.let { apps[it] }); assertEquals("YouTube", Mend.best("jouw tupe", apps)?.let { apps[it] }); assertEquals("Spotify", Mend.best("spotifai", apps)?.let { apps[it] }); assertEquals("Netflix", Mend.best("net flikx", apps)?.let { apps[it] }); assertNull(Mend.best("rekenmachine", apps))
+    }
+    @Test fun learnsAboutTheUserAndFromMistakes() {
+        assertEquals("Ik hou van pizza", Know.fact("ik hou van pizza")); assertEquals("Mijn hond heet Bello", Know.fact("Mijn hond heet Bello")); assertEquals("Ik op dinsdag sport", Know.fact("Onthoud dat ik op dinsdag sport")); assertEquals("My birthday is in May", Know.fact("my birthday is in May"))
+        for (t in listOf("ik heb een vraag", "mijn telefoon is leeg?", "onthoud dat mijn wachtwoord geheim123 is", "zet een timer", "ik wil een app maken")) assertNull(t, Know.fact(t))
+        assertEquals("Sam", Know.name("ik heet Sam")); assertNull(Know.name("noem me een getal")); assertTrue(Know.aboutMe("wat weet je over mij")); assertTrue(Know.aboutMe("Hoe heet ik?")); assertFalse(Know.aboutMe("wat is het weer"))
+        assertEquals("open de camera", Know.meant("Nee, ik bedoel open de camera.")); assertEquals("bel mijn broer", Know.meant("nee ik zei bel mijn broer")); assertNull(Know.meant("ik zei gisteren iets tegen mama")); assertNull(Know.meant("nee")); assertNull(Know.meant("wat bedoel je")); assertNull(Know.meant("ik wil slapen"))
+        val l = listOf(Know.Lesson("doe de kamera aan het", "open de camera"), Know.Lesson("zet hem op 10", "zet de timer op 10 minuten")); assertEquals("open de camera", Know.learned("Doe de camera aan het.", l)); assertEquals("zet de timer op 10 minuten", Know.learned("zet hem op 10", l)); assertNull(Know.learned("zet hem op 20", l)); assertNull(Know.learned("doe de lamp uit", l))
+        val w = Know.read(Know.write(l[0]))!!; assertEquals(l[0].said, w.said); assertEquals(l[0].meant, w.meant)
+    }
+    @Test fun backgroundSoundsAreIgnored() {
+        for (t in listOf("Uh.", "Hmm", "mmm", "Oh", "eh, uh", "K")) assertEquals(t, "", Turns.heard(t)); for (t in listOf("Ja", "Nee.", "Oké", "hoe laat is het")) assertEquals(t, t, Turns.heard(t))
+        assertTrue("na een tik altijd", Turns.mine("zacht gezegd", 200.0, 3000.0, false)); assertFalse("televisie", Turns.mine("en dan nu het nieuws", 900.0, 3000.0, true)); assertTrue(Turns.mine("en morgen?", 2500.0, 3000.0, true)); assertTrue("bij naam", Turns.mine("jarvis wat zei je", 900.0, 3000.0, true)); assertFalse(Turns.mine("", 3000.0, 3000.0, true))
+    }
+    @Test fun itsNameIsHeardInOneBreath() {
+        assertEquals("hoe laat is het?", Turns.called("Jarvis, hoe laat is het?")); assertEquals("zet de lamp aan.", Turns.called("Hey Jarvis zet de lamp aan.")); assertEquals("", Turns.called("Jarvis!")); assertEquals("", Turns.called("Hé Jarvis."))
+        for (n in listOf("Jofisch", "Joues", "Jervis", "Jorfis", "Yardis", "Jörfisch", "Yarvis", "Jafis", "Jarfis", "Jvis", "Jartvis")) assertEquals(n, "wat is de tijd?", Turns.called("$n, wat is de tijd?")); assertEquals("wat is de tijd?", Turns.called("Jarf is wat is de tijd?"))
+        for (t in listOf("Ik ga morgen naar de markt.", "Jeroen is er al.", "Jaren geleden was dit een school.", "Jullie zijn laat", "Jas aan", "Jawel hoor", "Ja, dus wat gaan we doen?", "")) assertNull(t, Turns.called(t))
+        assertNull(Turns.called("Jarvis, hoe laat is het?", true)); assertEquals("hoe laat is het?", Turns.called("Hey Jarvis, hoe laat is het?", true)); assertNull("te laat in de zin", Turns.called("ik vertelde gisteren aan iedereen die daar was over Jarvis"))
+        val g = SpeechGate(); fun f(v: Double, n: Int): SpeechGate.Step { var s = SpeechGate.Step.GO
+            repeat(n) { if (s == SpeechGate.Step.GO) s = g.push(v) }
+            return s }
+        f(50.0, 4); f(3000.0, 6); g.patient = true; assertEquals("alleen de naam: wachten", SpeechGate.Step.GO, f(50.0, 30)); f(3000.0, 8); g.patient = false; assertEquals(SpeechGate.Step.END, f(50.0, 11))
+        assertEquals("setting_change{what=jarvis_bubble, value=uit}", (Commands.find("verberg het logo") as PhoneCommand.Tool).let { it.name + it.args }); assertEquals("aan", (Commands.find("laat het logo zien") as PhoneCommand.Tool).args["value"])
+    }
+    @Test fun butlerVoiceStaysClean() {
+        val s = FloatArray(22050) { (0.5 * Math.sin(it * 2 * Math.PI * 200 / 22050)).toFloat() }; val o = Butler.shape(s, 22050); assertTrue(o.size > s.size); assertTrue(o.all { it.isFinite() && Math.abs(it) <= 0.95f }); assertTrue(o.maxOf { Math.abs(it) } > 0.4f); assertEquals(0, Butler.shape(FloatArray(0), 22050).size)
+    }
+    @Test fun tarIsReadCompletely() {
+        fun head(n: String, z: Int, type: Char) = ByteArray(512).also { h -> n.toByteArray().copyInto(h); String.format("%011o", z).toByteArray().copyInto(h, 124); h[156] = type.code.toByte() }
+        val a = ByteArray(700) { it.toByte() }; val raw = head("x/", 0, '5') + head("x/a.txt", 700, '0') + a + ByteArray(324) + head("x/b.txt", 3, '0') + "abc".toByteArray() + ByteArray(509) + ByteArray(1024); val got = HashMap<String, java.io.ByteArrayOutputStream>()
+        Tar.each(raw.inputStream()) { n, z -> assertTrue(z > 0); java.io.ByteArrayOutputStream().also { got[n] = it } }
+        assertEquals(setOf("a.txt", "b.txt"), got.keys); assertArrayEquals(a, got["a.txt"]!!.toByteArray()); assertEquals("abc", got["b.txt"].toString())
+    }
+    @Test fun theAnswerStartsSooner() {
+        val s = SentenceSplitter(); assertEquals(listOf("Het wordt morgen een mooie dag,"), s.push("Het wordt morgen een mooie dag, met in de middag veel zon en")); assertEquals(listOf("met in de middag veel zon en wind, en geen regen."), s.push(" wind, en geen regen. "))
     }
     @Test fun longTextIsSpokenInParts() {
         val s = SentenceSplitter(); val word = "woord ".repeat(200); val l = s.push(word) + s.end(); assertTrue(l.size > 3); assertTrue(l.all { it.length <= 320 }); assertEquals(word.trim(), l.joinToString(" "))

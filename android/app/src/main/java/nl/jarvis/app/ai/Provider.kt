@@ -25,9 +25,9 @@ class Provider(val name: String, private val base: String, private val key: Stri
 
     fun models(): List<String> { try { Http.base.newCall(req("/models").build()).execute().use { val t = it.body?.string() ?: ""; if (!it.isSuccessful) throw explain(it.code, t); val a = JSONObject(t).optJSONArray("data") ?: throw ApiError(0, "$name gaf geen lijst met modellen."); return a.list().map { m -> m.s("id") }.filter { m -> m.isNotEmpty() && !Regex("embed|whisper|tts|rerank|moderation", RegexOption.IGNORE_CASE).containsMatchIn(m) } } } catch (e: org.json.JSONException) { throw ApiError(0, "Op dit adres draait geen OpenAI-compatibele dienst.") } catch (e: Exception) { throw Http.fail(e, name) } }
 
-    fun chat(model: String, messages: JSONArray, tools: JSONArray? = null, maxTokens: Int = 1500, temperature: Double = 0.5, extra: JSONObject? = null, onCall: (Call) -> Unit = {}, onDelta: (String) -> Unit): Reply {
+    fun chat(model: String, messages: JSONArray, tools: JSONArray? = null, maxTokens: Int = 1500, temperature: Double = 0.5, extra: JSONObject? = null, onCall: (Call) -> Unit = {}, wait: Long = 0, onDelta: (String) -> Unit): Reply {
         val body = obj("model" to model, "messages" to messages, "stream" to true, "max_tokens" to maxTokens, "temperature" to temperature); if (tools != null && tools.length() > 0) body.put("tools", tools); extra?.keys()?.forEach { body.put(it, extra.get(it)) }
-        val c = Http.base.newBuilder().readTimeout(if (local) 600L else 90L, TimeUnit.SECONDS).build().newCall(req("/chat/completions").post(Http.body(body)).build()); onCall(c)
+        val c = Http.base.newBuilder().readTimeout(if (wait > 0) wait else if (local) 600L else 90L, TimeUnit.SECONDS).build().newCall(req("/chat/completions").post(Http.body(body)).build()); onCall(c)
         val out = StringBuilder(); val think = ThinkFilter(); val calls = sortedMapOf<Int, ToolCall>(); var used = model; var tokens = 0; var tps = 0.0; var bad: ApiError? = null
         try {
             c.execute().use { r ->
