@@ -20,6 +20,7 @@ class LookScreen(m: MainActivity) : Screen(m) {
     private fun draw() {
         val on = Eyes.me != null; val l = app.grants.level("screen"); val v = ArrayList<View>()
         v += ui.note(t("JARVIS kijkt alleen als jij iets vraagt over je scherm. Vraag je niets, dan kijkt hij niet.", "JARVIS only looks when you ask something about your screen. If you ask nothing, it does not look."))
+        if (!Eyes.present(app)) { v += ui.note(t("Meekijken zit niet in deze versie van de app. Maak een schermafdruk en stuur die in het gesprek, dan leg ik hem uit.", "Looking at your screen is not in this version of the app. Take a screenshot and send it in the chat, then I will explain it.")); return box.swap(*v.toTypedArray()) }
         if (!on) { v += ui.button(t("Aanzetten", "Turn on"), icon = R.drawable.ic_check) { go(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
             v += ui.note(t("Tik in het scherm dat opent op JARVIS en zet hem aan.", "In the screen that opens, tap JARVIS and turn it on."))
             if (Build.VERSION.SDK_INT >= 33) { v += ui.note(t("Zegt Android dat het beperkt is? Open dan de app-info, tik rechtsboven op de drie puntjes en kies Beperkte instellingen toestaan. Probeer het daarna opnieuw.", "Does Android say it is restricted? Open the app info, tap the three dots at the top right and choose Allow restricted settings. Then try again.")); v += ui.button(t("App-info openen", "Open app info"), false) { go(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.packageName}"))) } }

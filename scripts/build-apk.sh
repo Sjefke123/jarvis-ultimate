@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Builds the Android app without the Android SDK or Google's Maven: Kotlin from GitHub, the Android 15 framework from
 # Maven Central, R8 from its public bucket and aapt2/zipalign/apksigner from the system (apt install aapt zipalign apksigner llvm).
-# Usage: scripts/build-apk.sh [--abis "arm64-v8a x86_64"] [--out file.apk] [--natives-only] [--test]
+# Usage: scripts/build-apk.sh [--abis "arm64-v8a x86_64"] [--out file.apk] [--natives-only] [--test] [--slim]
+# --slim leaves out the accessibility service (Look at your screen), for phones that refuse to install an app that has one, and packs only the chosen ABIs.
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; A="${ROOT:?}/android"; APP="${A:?}/app"; W="${A:?}/build/offline"; TOOLS="${JARVIS_APK_TOOLS:-$A/build/tools}"; ABIS="arm64-v8a x86_64"; NATIVES=0; TEST=0; OUT=""
-while [ $# -gt 0 ]; do case "$1" in --abis) ABIS="$2"; shift 2;; --out) OUT="$(realpath -m "$2")"; shift 2;; --natives-only) NATIVES=1; shift;; --test) TEST=1; shift;; *) echo "Onbekende optie: $1" >&2; exit 2;; esac; done
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; A="${ROOT:?}/android"; APP="${A:?}/app"; W="${A:?}/build/offline"; TOOLS="${JARVIS_APK_TOOLS:-$A/build/tools}"; ABIS="arm64-v8a x86_64"; NATIVES=0; TEST=0; SLIM=0; OUT=""
+while [ $# -gt 0 ]; do case "$1" in --abis) ABIS="$2"; shift 2;; --out) OUT="$(realpath -m "$2")"; shift 2;; --natives-only) NATIVES=1; shift;; --test) TEST=1; shift;; --slim) SLIM=1; shift;; *) echo "Onbekende optie: $1" >&2; exit 2;; esac; done
 VERSION="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' "$APP/build.gradle.kts")"; CODE="$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' "$APP/build.gradle.kts")"
 mkdir -p "$W" "$TOOLS"
 # Every download is checked against a fixed SHA-256; a file that does not match is never used.
@@ -86,6 +87,7 @@ STD="$TOOLS/kotlinc/lib/kotlin-stdlib.jar"; LIBS="$TOOLS/okhttp.jar:$TOOLS/okio.
 B="${W:?}/work"; rm -rf "${B:?}"; mkdir -p "$B/gen" "$B/classes" "$B/dex" "$B/pack/lib" "$B/test"
 aapt2 compile --dir "$APP/src/main/res" -o "$B/res.zip"
 sed 's/<manifest /<manifest package="nl.jarvis.app" /' "$APP/src/main/AndroidManifest.xml" > "$B/AndroidManifest.xml"
+if [ $SLIM = 1 ]; then sed -i '/<service android:name="\.service\.Eyes"/d' "$B/AndroidManifest.xml"; ! grep -q BIND_ACCESSIBILITY_SERVICE "$B/AndroidManifest.xml" || { echo "Meekijken staat nog in het manifest." >&2; exit 1; }; fi
 aapt2 link -o "$B/base.apk" -I "$TOOLS/android34-res.jar" --manifest "$B/AndroidManifest.xml" --java "$B/gen" -A "$APP/src/main/assets" --min-sdk-version 28 --target-sdk-version 35 --compile-sdk-version-code 35 --compile-sdk-version-name 15 --version-code "$CODE" --version-name "$VERSION" --auto-add-overlay -0 onnx "$B/res.zip"
 
 # ---- code ---------------------------------------------------------------------------------------------------------
@@ -101,7 +103,7 @@ JDK="$(java -XshowSettings:properties -version 2>&1 | sed -n "s/^ *java.home = /
 java -Xmx2g -cp "$TOOLS/r8.jar" com.android.tools.r8.R8 --release --min-api 28 --lib "$TOOLS/android35.jar" --lib "$JDK" --pg-conf "$A/proguard-rules.pro" --output "$B/dex" "$B/classes.jar" "$STD" "$TOOLS/okhttp.jar" "$TOOLS/okio.jar" "$TOOLS/zxing.jar" "$TOOLS/jsch-2.28.9.jar" "$TOOLS/bcprov-1.87.jar" "$TOOLS/bzip2-0.9.1.jar" "$APP/libs/sherpa-onnx.jar" "$APP/libs/quickjs.jar" "$APP/libs/quickjs-android.jar"
 
 # ---- package and sign -----------------------------------------------------------------------------------------------
-cp "$B"/dex/*.dex "$B/pack/"; cp -r "$J"/* "$B/pack/lib/"; unzip -qo "$TOOLS/okhttp.jar" 'okhttp3/internal/publicsuffix/publicsuffixes.gz' -d "$B/pack"
+cp "$B"/dex/*.dex "$B/pack/"; if [ $SLIM = 1 ]; then for a in $ABIS; do cp -r "$J/$a" "$B/pack/lib/"; done; else cp -r "$J"/* "$B/pack/lib/"; fi; unzip -qo "$TOOLS/okhttp.jar" 'okhttp3/internal/publicsuffix/publicsuffixes.gz' -d "$B/pack"
 (cd "$B/pack" && zip -qr -9 "$B/base.apk" .); zipalign -f -p 4 "$B/base.apk" "$B/aligned.apk"
 OUT="${OUT:-$ROOT/release/JARVIS-$VERSION.apk}"; mkdir -p "$(dirname "$OUT")"
 if [ -n "${ANDROID_KEYSTORE:-}" ]; then

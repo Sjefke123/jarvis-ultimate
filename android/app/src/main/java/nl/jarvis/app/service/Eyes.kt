@@ -49,5 +49,7 @@ class Eyes : AccessibilityService() {
         }) } catch (_: Exception) { return null }
         done.await(4, TimeUnit.SECONDS); return out
     }
-    companion object { @Volatile var me: Eyes? = null; private set }
+    companion object { @Volatile var me: Eyes? = null; private set
+        /** The slim app is made without this service. */
+        fun present(c: android.content.Context) = try { c.packageManager.getServiceInfo(android.content.ComponentName(c, Eyes::class.java), 0); true } catch (_: android.content.pm.PackageManager.NameNotFoundException) { false } }
 }

@@ -9,6 +9,12 @@ De Android-app werkt ook zonder computer. Voor antwoorden is één van deze drie
 
 Aanpassen kan altijd bij **Meer → Wat mag JARVIS**, per onderdeel: aan, eerst vragen of uit. Is er een computer gekoppeld, dan kies je op hetzelfde scherm wat JARVIS dáár mag. De AI kan deze keuzes zelf niet wijzigen. Gevaarlijke opdrachten vragen altijd, ook als alles aan staat.
 
+## Zegt Android “App not installed”?
+
+1. Kijk of er minstens 1 GB vrij is.
+2. Gebruik `JARVIS-…-installeren.apk`. Die is lichter en heeft geen Meekijken. Sommige telefoons houden een app met toegang tot je scherm tegen. Al het andere werkt gewoon.
+3. Verwijder je oude JARVIS niet zomaar: dan ben je je gesprekken en instellingen op de telefoon kwijt.
+
 ## Zwevende JARVIS
 
 Zet hem aan bij **Meer → Instellingen → Zwevende JARVIS**. Het logo blijft boven je andere apps staan.

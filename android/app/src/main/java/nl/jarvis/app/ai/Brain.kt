@@ -87,6 +87,7 @@ class Brain(private val app: App) {
         fun s(a: String, b: String) = Glance(if (nl) a else b)
         val e = Eyes.me
         if (app.grants.level("screen") == Level.OFF) return s("Meekijken staat uit. Je zet het aan bij Meer, Meekijken met je scherm.", "Looking at your screen is off. Turn it on under More, Look at your screen.")
+        if (e == null && !Eyes.present(app)) return s("Meekijken zit niet in deze versie. Maak een schermafdruk en stuur die in het gesprek, dan kijk ik ernaar.", "Looking at your screen is not in this version. Take a screenshot and send it in the chat, then I will look at it.")
         if (e == null) { if (app.visible) app.changed("look") else Notes.show(app, if (nl) "Meekijken aanzetten" else "Turn on looking along", if (nl) "Tik hier, dan leg ik het uit." else "Tap here and I will explain.", tap = Notes.open(app, "look")); return s("Ik kan je scherm nog niet zien. Zet eerst Meekijken aan; dat hoeft maar één keer.", "I can't see your screen yet. First turn on Look at your screen; once is enough.") }
         if (app.visible) return s("Je ziet nu JARVIS zelf. Open de app die je bedoelt en vraag het daar, met het logo of met Hey Jarvis.", "You are looking at JARVIS itself. Open the app you mean and ask there, with the logo or with Hey Jarvis.")
         if (app.grants.level("screen") == Level.ASK && !Asks.ask(app, if (nl) "Naar je scherm kijken?" else "Look at your screen?", q, false, always = { app.grants.set("screen", Level.ON) })) return s("Goed, ik kijk niet.", "All right, I won't look.")
