@@ -16,6 +16,8 @@ class SentenceSplitter {
                 if (c in ".!?" && i + 1 < buf.length && buf[i + 1].isWhitespace() && i >= 12 && !abbreviation(i)) { cut = i + 1; break }
                 i++
             }
+            // A sentence that never seems to end: speak it in parts. Voices refuse very long texts.
+            val end = if (cut < 0) buf.length else cut; if (end > 320) { val a = buf.lastIndexOf(", ", 300).takeIf { it > 80 } ?: buf.lastIndexOf(" ", 300); if (a > 80) cut = a + 1 else if (end > 1000) cut = 300 }
             if (cut < 0) { if (!all || buf.isEmpty()) break; cut = buf.length }
             val raw = buf.substring(0, cut); buf.delete(0, cut)
             if (raw.trimStart().startsWith("```")) { fence = !fence; continue }

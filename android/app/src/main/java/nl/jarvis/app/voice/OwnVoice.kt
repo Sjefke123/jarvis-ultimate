@@ -36,7 +36,7 @@ class OwnVoice(private val app: App, private val done: (Int, Boolean) -> Unit) {
         }
     }
     private fun play(s: FloatArray, rate: Int, me: Int) {
-        val min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT); val t = AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()).setAudioFormat(AudioFormat.Builder().setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build()).setBufferSizeInBytes(maxOf(min, rate / 2)).build()
+        val min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT); val t = AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()).setAudioFormat(AudioFormat.Builder().setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())/* half a second, in whole samples of two bytes: Android refuses an odd size */.setBufferSizeInBytes(maxOf(min, rate) / 2 * 2).build()
         track = t; try {
             t.setVolume(app.prefs.volume); if (app.prefs.pitch != 1f) try { t.playbackParams = t.playbackParams.setPitch(app.prefs.pitch) } catch (_: Exception) {}
             // A short silence at the end keeps the last sound from being cut off.

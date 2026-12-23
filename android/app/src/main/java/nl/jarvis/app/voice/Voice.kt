@@ -125,7 +125,8 @@ class Voice(private val app: App) : TextToSpeech.OnInitListener {
         // A short pause, so JARVIS does not hear the end of its own sentence.
         if (hands && problem.isEmpty()) { val me = round; app.main.postDelayed({ if (me == round && hands) listen(true) }, 250) } else set(Talk.IDLE)
     }
-    fun test(s: String) { hush(); hands = false; english = !app.nl; round++; finished = true; queued = 0; spoken = 0; say(s) }
+    /** Reads a whole text aloud, sentence by sentence. */
+    fun test(s: String) { hush(); hands = false; problem = ""; english = !app.nl; round++; finished = true; queued = 0; spoken = 0; val sp = SentenceSplitter(); (sp.push(s) + sp.end()).forEach(::say); if (queued == 0 && waiting.isEmpty()) set(Talk.IDLE) }
     private fun hush() { round++; tts?.stop(); own.stop(); waiting.clear(); close() }
     /** Interrupts listening, thinking and speaking at once. */
     fun stop() { val busy = state == Talk.THINKING || (state == Talk.SPEAKING && !finished); hands = false; hush(); if (busy) app.brain.stop(); problem = ""; set(Talk.IDLE) }
