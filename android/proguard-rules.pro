@@ -1,0 +1,18 @@
+-dontobfuscate
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,SourceFile,LineNumberTable
+# Classes named in the manifest
+-keep class nl.jarvis.app.App { <init>(); }
+-keep class nl.jarvis.app.ui.MainActivity { <init>(); }
+-keep class nl.jarvis.app.service.* { <init>(); }
+# Read and written by native code
+-keep class com.k2fsa.sherpa.onnx.** { *; }
+# Enum names are stored in settings and conversations
+-keepclassmembers enum * { public static **[] values(); public static ** valueOf(java.lang.String); }
+-dontwarn okhttp3.internal.platform.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+-dontwarn org.codehaus.mojo.animal_sniffer.*
+-dontwarn javax.annotation.**
+-dontwarn java.lang.invoke.StringConcatFactory
+-dontwarn org.jetbrains.annotations.**

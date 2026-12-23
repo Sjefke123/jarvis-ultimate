@@ -1,0 +1,38 @@
+package nl.jarvis.app.data
+
+import android.content.Context
+import nl.jarvis.app.logic.BatteryRules
+import nl.jarvis.app.logic.Prefer
+import org.json.JSONObject
+import kotlin.properties.ReadWriteProperty
+import kotlin.reflect.KProperty
+
+class Prefs(c: Context) {
+    val sp = c.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+    private inner class P<T : Any>(val d: T) : ReadWriteProperty<Any?, T> {
+        @Suppress("UNCHECKED_CAST") override fun getValue(thisRef: Any?, property: KProperty<*>): T = when (d) { is Boolean -> sp.getBoolean(property.name, d); is Int -> sp.getInt(property.name, d); is Long -> sp.getLong(property.name, d); is Float -> sp.getFloat(property.name, d); else -> sp.getString(property.name, d as String)!! } as T
+        override fun setValue(thisRef: Any?, property: KProperty<*>, value: T) = sp.edit().run { when (value) { is Boolean -> putBoolean(property.name, value); is Int -> putInt(property.name, value); is Long -> putLong(property.name, value); is Float -> putFloat(property.name, value); else -> putString(property.name, value as String) }; apply() }
+    }
+    var lang by P(if (java.util.Locale.getDefault().language == "nl") "nl" else "en"); var welcomed by P(false); var userName by P("")
+    // computer
+    var pcUrls by P(""); var pcUrl by P(""); var pcFp by P(""); var pcName by P(""); var deviceId by P(""); var allowControl by P(true)
+    // where answers come from: auto, pc, online, phone
+    var route by P("auto")
+    var provUrl by P(""); var provModel by P(""); var provName by P("")
+    // voice
+    var speak by P(true); var speed by P(1.0f); var pitch by P(1.0f); var volume by P(1.0f); var voice by P(""); var handsfree by P(false); var offlineSpeech by P(false); var sttLang by P("auto"); var wake by P(false); var wakeConsent by P(false); var wakeSense by P(0.5f)
+    // notifications: "direct" keeps a connection open, "zuinig" looks every 15 minutes, "uit"
+    var notify by P("zuinig"); var lastNote by P(0L)
+    var lock by P(false); var lockMinutes by P(1)
+    // on-device model
+    var battFull by P(60); var battBalanced by P(30); var battSaver by P(15); var battCharging by P(true); var battIgnore by P(false); var localOn by P(true)
+    var syncAt by P(0L); var autoLearn by P(true)
+    private var bots by P("{}"); private var benches by P("{}")
+
+    var rules: BatteryRules get() = BatteryRules(battFull, battBalanced, battSaver, battCharging, battIgnore); set(v) { val n = v.normalized(); battFull = n.full; battBalanced = n.balanced; battSaver = n.saver; battCharging = n.chargingFull; battIgnore = n.ignore }
+    fun bot(id: String): Pair<Prefer, String> { val o = JSONObject(bots).optJSONObject(id); return Prefer.of(o?.optString("prefer")) to (o?.optString("model") ?: "") }
+    fun setBot(id: String, p: Prefer, model: String) { bots = JSONObject(bots).put(id, JSONObject().put("prefer", p.key).put("model", model)).toString() }
+    val bench: Map<String, Double> get() { val o = JSONObject(benches); return o.keys().asSequence().associateWith { o.getDouble(it) } }
+    fun setBench(id: String, tps: Double) { benches = JSONObject(benches).put(id, tps).toString() }
+    val paired get() = pcUrl.isNotEmpty()
+}

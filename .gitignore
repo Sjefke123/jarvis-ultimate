@@ -10,9 +10,11 @@ android/app/build/
 android/.gradle/
 android/app/src/main/jniLibs/
 android/app/src/main/assets/kws/
+android/app/src/main/assets/tts/
 android/local.properties
 android/*.keystore
 desktop/node_modules/
 desktop/dist/
 desktop/app/
 test-results/
+android/app/libs/sherpa-onnx.jar

@@ -1,0 +1,126 @@
+package nl.jarvis.app.voice
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice as TtsVoice
+import nl.jarvis.app.App
+import nl.jarvis.app.ai.Provider
+import nl.jarvis.app.ai.Turn
+import nl.jarvis.app.logic.SentenceSplitter
+import nl.jarvis.app.net.ApiError
+import nl.jarvis.app.net.s
+import org.json.JSONObject
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.Locale
+import kotlin.math.sqrt
+
+enum class Talk { IDLE, LISTENING, THINKING, SPEAKING }
+
+/** One spoken conversation: listen, answer, read aloud. The microphone is only open while the state is LISTENING. */
+class Voice(private val app: App) : TextToSpeech.OnInitListener {
+    var state = Talk.IDLE; private set; var level = 0f; private set; var heard = ""; private set; var answer = ""; private set; var problem = ""; private set; var chat = ""
+    /** Extra listener for the chat screen, so a spoken question also shows there. */
+    var mirror: Turn? = null; var onHeard: ((String) -> Unit)? = null
+    private var rec: SpeechRecognizer? = null; private var pcm: Recorder? = null; private var tts: TextToSpeech? = null; private var ttsOk = false; private var ttsKnown = false; private val own = OwnVoice(app) { r, ok -> if (r == round) { spoken++; check() } }; private var waiting = ArrayList<String>(); private val split = SentenceSplitter(); private var queued = 0; private var spoken = 0; private var finished = false; private var round = 0; private var hands = false; private var silent = 0; private var focus: AudioFocusRequest? = null
+    private val audio = app.getSystemService(AudioManager::class.java)!!
+
+    fun prepare() { if (tts == null) { tts = TextToSpeech(app, this); app.main.postDelayed({ if (!ttsKnown) onInit(TextToSpeech.ERROR) }, 4000) } }
+    override fun onInit(status: Int) {
+        ttsKnown = true; ttsOk = status == TextToSpeech.SUCCESS; val t = tts ?: return
+        if (ttsOk) { t.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()); t.setOnUtteranceProgressListener(object : UtteranceProgressListener() { override fun onStart(id: String) {}; override fun onDone(id: String) = done(id); @Deprecated("oud") override fun onError(id: String) = done(id); override fun onStop(id: String, i: Boolean) {} }) }
+        app.main.post { val w = waiting; waiting = ArrayList(); w.forEach(::say); app.changed("voice") }
+    }
+    private fun done(id: String) { app.main.post { if (id.startsWith("$round:")) { spoken++; check() } } }
+    /** The phone has a voice of its own; without one JARVIS uses the voice that comes with the app. */
+    val phoneSpeech get() = ttsOk || !ttsKnown; val hasSpeech get() = ttsOk || OwnVoice.available; val hasRecognizer get() = SpeechRecognizer.isRecognitionAvailable(app)
+    val canListen get() = hasRecognizer || app.pc.online || app.prefs.provUrl.isNotEmpty()
+    val granted get() = app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    fun voices(): List<TtsVoice> = try { tts?.voices?.filter { it.locale.language in setOf("nl", "en") && !it.features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) }?.sortedWith(compareBy({ it.locale.language != app.prefs.lang }, { it.isNetworkConnectionRequired }, { it.name })) ?: emptyList() } catch (e: Exception) { emptyList() }
+
+    private fun set(s: Talk) { state = s; if (s != Talk.LISTENING) level = 0f; app.changed("voice") }
+    private fun lang() = when (app.prefs.sttLang) { "nl" -> "nl-NL"; "en" -> "en-US"; "de" -> "de-DE"; "fr" -> "fr-FR"; "es" -> "es-ES"; else -> if (app.nl) "nl-NL" else "en-US" }
+
+    /** @param handsFree keep listening after each answer until nothing is said twice or stop is pressed */
+    fun listen(handsFree: Boolean = app.prefs.handsfree) {
+        hush(); hands = handsFree; problem = ""; heard = ""
+        if (!granted) { problem = if (app.nl) "Geef JARVIS toestemming voor de microfoon." else "Allow JARVIS to use the microphone."; return set(Talk.IDLE) }
+        if (hasRecognizer) system() else if (canListen) record() else { problem = if (app.nl) "Deze telefoon heeft geen spraakherkenning. Koppel je computer of vul een online aanbieder in." else "This phone has no speech recognition. Link your computer or add an online provider."; set(Talk.IDLE) }
+    }
+    private fun system() {
+        focus(true); val r = SpeechRecognizer.createSpeechRecognizer(app); rec = r
+        r.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(b: Bundle?) {}; override fun onBeginningOfSpeech() {}; override fun onBufferReceived(b: ByteArray?) {}; override fun onEvent(t: Int, b: Bundle?) {}; override fun onEndOfSpeech() {}
+            override fun onRmsChanged(v: Float) { level = ((v + 2) / 12).coerceIn(0f, 1f); app.changed("level") }
+            override fun onPartialResults(b: Bundle) { if (rec === r) b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { heard = it; app.changed("voice") } }
+            override fun onResults(b: Bundle) { if (rec !== r) return; close(); got(b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: "") }
+            override fun onError(e: Int) { if (rec !== r) return; close(); when (e) { SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> got(""); SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> fail(if (app.nl) "Spraakherkenning heeft nu geen internet. Zet offline herkenning aan bij Instellingen, als je telefoon die heeft." else "Speech recognition has no internet now. Turn on offline recognition in Settings if your phone has it."); SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> fail(if (app.nl) "De spraakherkenning van de telefoon mag de microfoon niet gebruiken." else "The phone's speech recognition may not use the microphone."); 12, 13 -> fail(if (app.nl) "Deze taal is niet beschikbaar in de spraakherkenning van de telefoon." else "This language is not available in the phone's speech recognition."); else -> fail((if (app.nl) "Spraakherkenning mislukt" else "Speech recognition failed") + " ($e).") } }
+        })
+        set(Talk.LISTENING); r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang()).putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true).putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, app.prefs.offlineSpeech).putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, app.packageName))
+    }
+    private fun close() { rec?.let { try { it.destroy() } catch (_: Exception) {} }; rec = null; pcm?.stop = true; pcm = null; focus(false) }
+    private fun record() {
+        focus(true); val p = Recorder { v -> level = v; app.main.post { app.changed("level") } }; pcm = p; set(Talk.LISTENING)
+        app.io { try { val wav = p.run(); if (pcm !== p) return@io; app.main.post { set(Talk.THINKING) }; val t = if (wav == null) "" else { val l = app.prefs.sttLang; if (app.pc.online) app.pc.transcribe(wav, l) else Provider(app.prefs.provName, app.prefs.provUrl, app.secrets["provider"]).transcribe(wav, l) }; app.main.post { if (pcm === p) { close(); got(t) } } } catch (e: Exception) { app.main.post { if (pcm === p) { close(); fail(e.message ?: "Mislukt") } } } }
+    }
+    /** Push-to-talk released: use what was said so far. */
+    fun release() { rec?.stopListening(); pcm?.stop = true }
+
+    private fun fail(m: String) { problem = m; set(Talk.IDLE) }
+    private fun got(t: String) {
+        if (t.isBlank()) { if (hands && silent++ < 1) return listen(true); silent = 0; if (!hands) problem = if (app.nl) "Ik heb niets gehoord." else "I didn't hear anything."; return set(Talk.IDLE) }
+        silent = 0; heard = t; if (Regex("^(jarvis )?(stop|stil|annuleer|laat maar|cancel|never ?mind|dat was het)( maar)?[.!]?$", RegexOption.IGNORE_CASE).matches(t.trim())) { hands = false; return set(Talk.IDLE) }
+        ask(t)
+    }
+    fun ask(t: String) {
+        round++; val me = round; split.reset(); queued = 0; spoken = 0; finished = false; answer = ""; problem = ""; set(Talk.THINKING); onHeard?.invoke(t); val m = mirror
+        app.io { app.brain.send(t, chat, emptyList(), true, object : Turn {
+            fun ui(f: () -> Unit) = app.main.post { if (me == round) f() }
+            override fun route(label: String, local: Boolean) { m?.route(label, local) }
+            override fun delta(t: String) { m?.delta(t); ui { answer += t; if (app.prefs.speak) split.push(t).forEach(::say); app.changed("voice") } }
+            override fun reset() { m?.reset(); ui { answer = ""; split.reset(); tts?.stop(); own.stop(); queued = 0; spoken = 0 } }
+            override fun step(title: String, state: Int) { m?.step(title, state) }
+            override fun approval(d: JSONObject) { m?.approval(d); ui { if (app.prefs.speak) say(if (app.nl) "Hiervoor heb ik je toestemming nodig: ${d.s("title")}." else "I need your permission for this: ${d.s("title")}.") } }
+            override fun approvalDone(id: String) { m?.approvalDone(id) }
+            override fun done(text: String, ok: Boolean, meta: JSONObject, chat: String) { m?.done(text, ok, meta, chat); ui { this@Voice.chat = chat; if (answer.isEmpty()) { answer = text; if (app.prefs.speak) split.push(text).forEach(::say) }; if (app.prefs.speak) split.end().forEach(::say); finished = true; check() } }
+        }) }
+    }
+    private fun say(s: String) {
+        val t = tts; if (t == null) { waiting.add(s); return prepare() }; if (!ttsKnown) { if (waiting.size < 50) waiting.add(s); return }
+        val en = Regex("\\b(the|and|you|is|are|of|to)\\b").findAll(s.lowercase()).count() > Regex("\\b(de|het|een|en|je|van|dat|is|ik)\\b").findAll(s.lowercase()).count(); val loc = if (en) Locale.UK else if (app.nl || !en) Locale("nl", "NL") else Locale.getDefault()
+        val mine = app.prefs.voice.startsWith(OwnVoice.PREFIX); if (OwnVoice.available && (mine || !ttsOk || t.isLanguageAvailable(loc) < 0)) { queued++; focus(true); own.say(s, if (en) "en" else "nl", round); if (state != Talk.SPEAKING) set(Talk.SPEAKING); return }; if (!ttsOk) return
+        val v = app.prefs.voice.takeIf { it.isNotEmpty() }?.let { n -> t.voices?.firstOrNull { it.name == n && it.locale.language == loc.language } }; if (v != null) t.voice = v else if (t.setLanguage(loc) < 0) t.language = Locale.getDefault()
+        t.setSpeechRate(app.prefs.speed); t.setPitch(app.prefs.pitch); queued++; focus(true); if (t.speak(s, TextToSpeech.QUEUE_ADD, Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, app.prefs.volume) }, "$round:$queued") != TextToSpeech.SUCCESS) spoken++ else if (state != Talk.SPEAKING) set(Talk.SPEAKING)
+    }
+    private fun check() { if (!finished || spoken < queued) return; focus(false); if (hands && problem.isEmpty()) listen(true) else set(Talk.IDLE) }
+    fun test(s: String) { hush(); round++; finished = true; queued = 0; spoken = 0; say(s) }
+    private fun hush() { round++; tts?.stop(); own.stop(); waiting.clear(); close() }
+    /** Interrupts listening, thinking and speaking at once. */
+    fun stop() { val busy = state == Talk.THINKING || (state == Talk.SPEAKING && !finished); hands = false; hush(); if (busy) app.brain.stop(); problem = ""; set(Talk.IDLE) }
+    private fun focus(on: Boolean) { if (on && focus == null) { focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).build()).build(); audio.requestAudioFocus(focus!!) } else if (!on) { focus?.let { audio.abandonAudioFocusRequest(it) }; focus = null } }
+}
+
+/** Records one sentence as WAV and stops by itself after a pause. */
+class Recorder(private val onLevel: (Float) -> Unit) {
+    @Volatile var stop = false
+    @android.annotation.SuppressLint("MissingPermission")
+    fun run(): ByteArray? {
+        val rate = 16000; val r = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(6400, AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT))); if (r.state != AudioRecord.STATE_INITIALIZED) { r.release(); throw ApiError(0, "De microfoon is niet beschikbaar.") }
+        val all = ArrayList<ShortArray>(); var n = 0; var voiced = 0; var quiet = 0; var floor = 300.0; val b = ShortArray(1600)
+        try { r.startRecording(); while (!stop && n < 300) { val got = r.read(b, 0, b.size); if (got <= 0) break; all.add(b.copyOf(got)); n++; var e = 0.0; for (i in 0 until got) e += b[i].toDouble() * b[i]; val rms = sqrt(e / got); onLevel((rms / 4000).toFloat().coerceIn(0f, 1f)); if (rms > floor * 2.2 + 150) { voiced++; quiet = 0 } else { floor = floor * 0.95 + rms * 0.05; quiet++ }; if (voiced >= 3 && quiet >= 9) break; if (voiced < 3 && n > 70) return null } } finally { r.stop(); r.release() }
+        if (voiced < 2) return null; val size = all.sumOf { it.size } * 2; val o = ByteBuffer.allocate(44 + size).order(ByteOrder.LITTLE_ENDIAN); o.put("RIFF".toByteArray()).putInt(36 + size).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(1).putInt(rate).putInt(rate * 2).putShort(2).putShort(16).put("data".toByteArray()).putInt(size); for (s in all) for (x in s) o.putShort(x); return o.array()
+    }
+}

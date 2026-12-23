@@ -1,0 +1,60 @@
+package nl.jarvis.app
+
+import nl.jarvis.app.voice.Talk
+import android.app.Activity
+import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.widget.Toast
+import nl.jarvis.app.ai.Brain
+import nl.jarvis.app.ai.Local
+import nl.jarvis.app.data.Prefs
+import nl.jarvis.app.data.Secrets
+import nl.jarvis.app.data.Store
+import nl.jarvis.app.device.Tools
+import nl.jarvis.app.logic.BatteryState
+import nl.jarvis.app.net.*
+import nl.jarvis.app.service.CheckJob
+import nl.jarvis.app.service.Keep
+import nl.jarvis.app.service.Notes
+import nl.jarvis.app.voice.Voice
+import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.Executors
+
+class App : Application(), Application.ActivityLifecycleCallbacks {
+    lateinit var prefs: Prefs; lateinit var secrets: Secrets; lateinit var store: Store; lateinit var pc: Pc; lateinit var sync: Sync; lateinit var tools: Tools; lateinit var local: Local; lateinit var brain: Brain; lateinit var voice: Voice
+    val main = Handler(Looper.getMainLooper()); val listeners = CopyOnWriteArraySet<(String) -> Unit>(); val reasons: MutableSet<String> = ConcurrentHashMap.newKeySet(); private val pool = Executors.newCachedThreadPool { Thread(it).apply { isDaemon = true } }
+    @Volatile var visible = false; private set
+    val nl get() = prefs.lang == "nl"
+
+    override fun onCreate() {
+        super.onCreate(); prefs = Prefs(this); secrets = Secrets(this); store = Store(this); pc = Pc(this); sync = Sync(this); tools = Tools(this); local = Local(this); brain = Brain(this); voice = Voice(this)
+        Notes.channels(this); registerActivityLifecycleCallbacks(this)
+        registerReceiver(object : BroadcastReceiver() { private var last = 0L; override fun onReceive(c: Context, i: Intent) { changed("battery"); if (local.running.isNotEmpty() && local.limits().threads == 0) io { local.stop() }; if (System.currentTimeMillis() - last > 60_000) { last = System.currentTimeMillis(); pc.sendInfo() } } }, IntentFilter(Intent.ACTION_BATTERY_CHANGED).apply { addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED) })
+    }
+    fun io(f: () -> Unit) { pool.execute { try { f() } catch (e: Exception) { android.util.Log.w("JARVIS", "achtergrondtaak: ${e.javaClass.simpleName}") } } }
+    fun changed(what: String) { if (Looper.myLooper() == Looper.getMainLooper()) listeners.forEach { it(what) } else main.post { listeners.forEach { it(what) } } }
+    fun toast(t: String) { main.post { Toast.makeText(this, t, Toast.LENGTH_LONG).show() } }
+    fun battery(): BatteryState { val i = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)); val lv = i?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1; val sc = i?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100; val pm = getSystemService(PowerManager::class.java)!!; return BatteryState(if (lv < 0 || sc <= 0) 100 else lv * 100 / sc, (i?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0, pm.isPowerSaveMode, if (Build.VERSION.SDK_INT >= 29) pm.currentThermalStatus else 0) }
+
+    /** Starts, updates or stops the visible background service. */
+    fun keepAlive(why: String, on: Boolean) { if (on) reasons.add(why) else reasons.remove(why); val i = Intent(this, Keep::class.java); main.post { try { if (reasons.isEmpty()) stopService(i) else startForegroundService(i) } catch (e: Exception) { android.util.Log.w("JARVIS", "achtergronddienst mag nu niet starten") } } }
+    fun applyBackground() { keepAlive("link", prefs.notify == "direct" && prefs.paired); if (prefs.wake && prefs.wakeConsent && voice.granted) keepAlive("wake", true) else if ("wake" in reasons) keepAlive("wake", false); CheckJob.plan(this) }
+
+    fun event(name: String, d: JSONObject) { when (name) { "notification" -> { prefs.lastNote = maxOf(prefs.lastNote, d.optLong("ts")); note(d) }; "approval.request" -> if (!visible) Notes.approval(this, d); "approval.done" -> Notes.cancel(this, d.s("id").hashCode()); "voice.stop" -> main.post { voice.stop() }; "chat.message", "settings.changed" -> io { sync.run() }; "status" -> {} }; changed("event:$name") }
+    fun note(d: JSONObject) { if (prefs.notify != "uit") Notes.show(this, d.s("title"), d.s("body"), if (d.s("level") in setOf("error", "warn")) Notes.ALERT else Notes.INFO, id = d.s("id").hashCode()) }
+
+    override fun onActivityStarted(a: Activity) { visible = true; voice.prepare(); if (prefs.paired) { pc.connect(); io { pc.probe() } }; applyBackground() }
+    override fun onActivityStopped(a: Activity) { visible = false; if (prefs.notify != "direct") main.postDelayed({ if (!visible && "link" !in reasons && voice.state == Talk.IDLE) pc.disconnect() }, 60_000) }
+    override fun onActivityCreated(a: Activity, b: Bundle?) {}; override fun onActivityResumed(a: Activity) {}; override fun onActivityPaused(a: Activity) {}; override fun onActivitySaveInstanceState(a: Activity, b: Bundle) {}; override fun onActivityDestroyed(a: Activity) {}
+}

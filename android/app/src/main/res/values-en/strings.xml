@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile">Talk to JARVIS</string>
+    <string name="s_talk">Talk</string>
+    <string name="s_new">New conversation</string>
+    <string name="s_servers">Servers</string>
+</resources>

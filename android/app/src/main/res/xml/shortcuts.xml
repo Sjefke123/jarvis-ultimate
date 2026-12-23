@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut android:shortcutId="praat" android:icon="@drawable/ic_mic" android:shortcutShortLabel="@string/s_talk"><intent android:action="nl.jarvis.app.TALK" android:targetPackage="nl.jarvis.app" android:targetClass="nl.jarvis.app.ui.MainActivity"/></shortcut>
+  <shortcut android:shortcutId="nieuw" android:icon="@drawable/ic_chat" android:shortcutShortLabel="@string/s_new"><intent android:action="nl.jarvis.app.NEW" android:targetPackage="nl.jarvis.app" android:targetClass="nl.jarvis.app.ui.MainActivity"/></shortcut>
+  <shortcut android:shortcutId="servers" android:icon="@drawable/ic_server" android:shortcutShortLabel="@string/s_servers"><intent android:action="nl.jarvis.app.SERVERS" android:targetPackage="nl.jarvis.app" android:targetClass="nl.jarvis.app.ui.MainActivity"/></shortcut>
+</shortcuts>

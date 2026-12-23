@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Unencrypted HTTP is needed for the model on this phone (127.0.0.1) and Tailscale. The app itself refuses it for every other computer address (Pairing.plainAllowed) and for every public provider (Pairing.privateHost). -->
+<network-security-config><base-config cleartextTrafficPermitted="true"><trust-anchors><certificates src="system"/></trust-anchors></base-config></network-security-config>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="emerald">#FF10B981</color>
+    <string name="app_name">JARVIS</string>
+    <string name="tile">Praat met JARVIS</string>
+    <string name="s_talk">Praten</string>
+    <string name="s_new">Nieuw gesprek</string>
+    <string name="s_servers">Servers</string>
+    <style name="App" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/black</item>
+        <item name="android:colorAccent">@color/emerald</item>
+        <item name="android:colorPrimary">@color/black</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowTranslucentStatus">false</item>
+        <item name="android:windowContentTransitions">false</item>
+        <item name="android:textCursorDrawable">@null</item>
+    </style>
+    <style name="Sheet" parent="android:Theme.Material.Dialog.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.66</item>
+        <item name="android:colorAccent">@color/emerald</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.InputMethod</item>
+        <item name="android:windowCloseOnTouchOutside">true</item>
+    </style>
+</resources>

@@ -1,0 +1,101 @@
+package nl.jarvis.app.ai
+
+import nl.jarvis.app.App
+import nl.jarvis.app.data.newId
+import nl.jarvis.app.logic.*
+import nl.jarvis.app.net.*
+import okhttp3.Call
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** What the screen shows while an answer is being made. */
+interface Turn { fun route(label: String, local: Boolean); fun delta(t: String); fun reset(); fun step(title: String, state: Int); fun approval(d: JSONObject); fun approvalDone(id: String); fun done(text: String, ok: Boolean, meta: JSONObject, chat: String) }
+
+/** Decides who answers: the computer, an online provider or the model on the phone. Works without the computer. */
+class Brain(private val app: App) {
+    @Volatile private var call: Call? = null; @Volatile private var stopped = false; @Volatile var active = false; private set; private var pcChat = ""
+    private val nl get() = app.nl
+
+    fun stop() { stopped = true; call?.cancel(); if (pcChat.isNotEmpty()) { val c = pcChat; app.io { try { app.pc.post("/api/chat/stop", obj("convId" to c)) } catch (_: Exception) {} } } }
+    private fun provider(): Provider? = app.prefs.provUrl.takeIf { it.isNotEmpty() }?.let { Provider(app.prefs.provName.ifEmpty { "Online" }, it, app.secrets["provider"]) }
+    /** Short description of what would answer right now. */
+    fun current(): String = when (choose(PhoneBot.MAIN).firstOrNull()) { "pc" -> if (nl) "Via ${app.pc.host}" else "Via ${app.pc.host}"; "online" -> "Online · ${app.prefs.provModel.ifEmpty { app.prefs.provName }}"; "phone" -> (if (nl) "Op dit toestel" else "On this phone") + (app.local.pick(PhoneBot.MAIN)?.let { " · ${it.name}" } ?: ""); else -> if (nl) "Nog geen AI ingesteld" else "No AI set up yet" }
+    private fun choose(bot: PhoneBot): List<String> {
+        val pc = app.prefs.paired && app.secrets["token"] != null; val on = app.prefs.provUrl.isNotEmpty(); val ph = app.local.pick(bot) != null; val pr = app.prefs.bot(bot.id).first
+        val alone = if (pr == Prefer.LOCAL || pr == Prefer.FAST && ph) listOf("phone", "online") else listOf("online", "phone")
+        return (when (app.prefs.route) { "pc" -> listOf("pc"); "online" -> listOf("online"); "phone" -> listOf("phone"); else -> if (app.pc.online) listOf("pc") + alone else alone + "pc" }).filter { it == "pc" && pc || it == "online" && on || it == "phone" && ph }
+    }
+
+    /** Runs on a background thread and always ends with [Turn.done]. */
+    fun send(text: String, chat0: String, images: List<String>, voice: Boolean, t: Turn) {
+        stopped = false; active = true; pcChat = ""; val chat = chat0.ifEmpty { newId("cnv") }; val at = System.currentTimeMillis()
+        try {
+            if (images.isEmpty()) Commands.match(text)?.let { c ->
+                val r = when (c) { is PhoneCommand.Say -> c.text; is PhoneCommand.Tool -> try { app.tools.say(app.tools.run(c.name, JSONObject(c.args))) } catch (e: ApiError) { if (e.code == "unknown_app" && app.pc.online) null else e.message!! } }
+                if (r != null) { app.store.addMessage(chat, "user", text, at = at); val m = obj("quick" to "telefoon", "ms" to System.currentTimeMillis() - at); app.store.addMessage(chat, "assistant", r, m); return t.done(r, true, m, chat) }
+            }
+            val bot = PhoneBot.pick(text); val order = choose(bot); if (order.isEmpty()) return finish(chat, text, at, nothing(bot), false, obj("error" to true), t)
+            var last: ApiError? = null
+            for (o in order) { if (stopped) break; try { if (o == "pc") viaPc(text, chat, images, voice, t) else alone(o, bot, text, chat, images, voice, at, t); return } catch (e: ApiError) { if (e.code == "stopped" || stopped) return finish(chat, text, at, if (nl) "Gestopt." else "Stopped.", false, obj("stopped" to true), t); if (o == "pc" && e.status in 400..499) return finish(chat, text, at, e.message!!, false, obj("error" to true), t); last = e; t.reset() } }
+            finish(chat, text, at, last?.message ?: "Mislukt", false, obj("error" to true), t)
+        } catch (e: Exception) { finish(chat, text, at, e.message ?: "Mislukt", false, obj("error" to true), t) } finally { active = false; call = null; pcChat = "" }
+    }
+    private fun nothing(bot: PhoneBot): String { val p = app.local.power(); return if (app.local.installed().isNotEmpty() && p == Power.OFF) (if (nl) "Lokale AI staat nu uit (${BatteryPolicy.why(app.battery(), app.prefs.rules, true)}). Sluit de lader aan, pas de batterijgrenzen aan bij Modellen, of koppel een computer of online aanbieder." else "Local AI is off now (${BatteryPolicy.why(app.battery(), app.prefs.rules, false)}). Plug in the charger, change the battery limits under Models, or link a computer or online provider.") else if (nl) "Er is nog geen AI ingesteld. Koppel je computer, vul een online aanbieder in of download een model op deze telefoon. Dat kan bij Meer." else "No AI is set up yet. Link your computer, add an online provider or download a model on this phone, under More." }
+    private fun finish(chat: String, user: String, at: Long, text: String, ok: Boolean, meta: JSONObject, t: Turn) { if (app.store.rows("SELECT 1 x FROM messages WHERE chat=? AND created_at=?", chat, at).isEmpty()) app.store.addMessage(chat, "user", user, at = at); app.store.addMessage(chat, "assistant", text, meta); t.done(text, ok, meta, chat) }
+
+    private fun viaPc(text: String, chat: String, images: List<String>, voice: Boolean, t: Turn) {
+        pcChat = chat; val lock = Object(); var err: Exception? = null; var fin = false; var got: JSONObject? = null; var failed = ""; val full = StringBuilder()
+        // The computer can only continue a conversation it knows, so send what was said without it first.
+        if (app.store.rows("SELECT 1 x FROM messages WHERE chat=? AND dirty=1 LIMIT 1", chat).isNotEmpty()) app.sync.run()
+        call = app.pc.chat(obj("text" to text, "convId" to chat, "voice" to voice).apply { if (images.isNotEmpty()) put("images", JSONArray(images)) }, { e, d ->
+            when (e) {
+                "delta" -> { full.append(d.s("text")); t.delta(d.s("text")) }
+                "reset" -> { full.setLength(0); t.reset() }
+                "route" -> t.route("${d.s("providerName").ifEmpty { d.s("provider") }} · ${d.s("model")}", d.optBoolean("local"))
+                "tool.start" -> t.step(d.s("title").ifEmpty { d.s("name") }, 0); "tool.end" -> t.step(d.s("title").ifEmpty { d.s("name") }, if (d.optBoolean("ok")) 1 else 2)
+                "agent" -> if (d.s("state") == "start") t.step((if (nl) "Agent: " else "Agent: ") + d.s("agent"), 3)
+                "approval" -> t.approval(d); "approval.done" -> t.approvalDone(d.s("id")); "final" -> got = d; "error" -> failed = d.s("message")
+            }
+        }) { x -> synchronized(lock) { err = x; fin = true; lock.notifyAll() } }
+        synchronized(lock) { while (!fin) lock.wait() }
+        val g = got
+        if (g != null) { t.done(g.s("text"), g.optBoolean("ok", true), (g.optJSONObject("meta") ?: JSONObject()).put("pc", app.pc.host), g.s("convId").ifEmpty { chat }); app.io { app.sync.run() }; return }
+        if (failed.isNotEmpty()) return t.done(failed, false, obj("error" to true, "pc" to app.pc.host), chat)
+        // Falling back is only safe while nothing has been done or shown yet.
+        val x = err as? ApiError ?: ApiError(0, if (nl) "De verbinding met ${app.pc.host} viel weg." else "Lost the connection to ${app.pc.host}.", "offline")
+        if (full.isNotEmpty() && x.code != "stopped") throw ApiError(499, x.message!!, "lost"); throw x
+    }
+
+    private fun alone(kind: String, bot: PhoneBot, text: String, chat: String, images: List<String>, voice: Boolean, at: Long, t: Turn) {
+        val hist = app.store.messages(chat).filter { it.s("role") in setOf("user", "assistant") && !it.getJSONObject("meta").optBoolean("error") }.takeLast(if (kind == "phone") 8 else 20)
+        val power = app.local.power(); val lim = app.local.limits(); val model: String; val prov: Provider; var tools: JSONArray? = null
+        if (kind == "phone") { val m = app.local.pick(bot) ?: throw ApiError(0, nothing(bot)); model = m.id; t.route((if (nl) "Op dit toestel · " else "On this phone · ") + m.name, true); prov = app.local.provider(m, lim) }
+        else { prov = provider()!!; model = app.prefs.bot(bot.id).second.takeIf { it.isNotEmpty() && Models.catalog.none { m -> m.id == it } && !it.startsWith("eigen-") } ?: when { !app.prefs.provUrl.contains(":3001") && app.prefs.provName != "FreeLLMAPI" -> app.prefs.provModel; app.prefs.bot(bot.id).first == Prefer.FAST -> "auto:fast"; app.prefs.bot(bot.id).first == Prefer.SMART || bot != PhoneBot.MAIN -> "auto:smart"; else -> app.prefs.provModel.ifEmpty { "auto" } }; t.route("${prov.name} · $model", false); tools = app.tools.openai() }
+        val msgs = JSONArray().put(obj("role" to "system", "content" to system(bot, text, voice, tools != null))); for (h in hist) msgs.put(obj("role" to h.s("role"), "content" to h.s("content").take(if (kind == "phone") 1500 else 8000)))
+        msgs.put(obj("role" to "user", "content" to if (images.isEmpty() || kind == "phone") text else JSONArray().put(obj("type" to "text", "text" to text.ifEmpty { "Wat staat er op deze afbeelding?" })).apply { for (i in images) put(obj("type" to "image_url", "image_url" to obj("url" to i))) }))
+        val steps = JSONArray(); val seen = HashSet<String>(); var r: Reply
+        var round = 0
+        while (true) {
+            val go = { prov.chat(model, msgs, if (round < 5) tools else null, if (kind == "phone") lim.maxTokens else if (voice) 500 else 2500, 0.5, if (kind == "phone") Local.NO_THINK else null, { call = it; if (stopped) it.cancel() }, t::delta) }
+            r = if (kind == "phone") app.local.use(go) else try { go() } catch (e: ApiError) { if (tools != null && e.status == 400) { tools = null; go() } else throw e }
+            if (r.calls.isEmpty() || round++ >= 5) break
+            msgs.put(obj("role" to "assistant", "content" to r.text, "tool_calls" to JSONArray(r.calls.map { obj("id" to it.id, "type" to "function", "function" to obj("name" to it.name, "arguments" to it.args.toString().ifEmpty { "{}" })) }))); t.reset()
+            for (c in r.calls) { val a = try { JSONObject(c.args.toString().ifEmpty { "{}" }) } catch (e: Exception) { JSONObject() }; val title = app.tools.title(c.name); t.step(title, 0); var ok = true; val o = if (!seen.add(c.name + a)) "Deze actie is al uitgevoerd." else try { app.tools.run(c.name, a).toString() } catch (e: Exception) { ok = false; "Fout: ${e.message}" }; t.step(title, if (ok) 1 else 2); steps.put(obj("name" to c.name, "title" to title, "ok" to ok, "output" to o.take(500))); msgs.put(obj("role" to "tool", "tool_call_id" to c.id, "content" to o.take(6000))) }
+            if (stopped) throw ApiError(0, "Gestopt.", "stopped")
+        }
+        val meta = obj("providerName" to prov.name, "model" to (if (kind == "phone") Models.catalog.firstOrNull { it.id == model }?.name ?: model else r.via.ifEmpty { r.model }), "local" to (kind == "phone"), "ms" to System.currentTimeMillis() - at, "agent" to bot.id, "power" to if (kind == "phone") power.name else null); if (steps.length() > 0) meta.put("steps", steps); if (r.tps > 0) meta.put("tps", r.tps)
+        app.store.addMessage(chat, "user", text, at = at); app.store.addMessage(chat, "assistant", r.text, meta); if (app.prefs.autoLearn) learn(text); t.done(r.text, true, meta, chat)
+    }
+    private fun system(bot: PhoneBot, text: String, voice: Boolean, tools: Boolean): String {
+        val mem = app.store.recall(text); return buildString {
+            append("Je bent JARVIS, een persoonlijke assistent op de Android-telefoon van de gebruiker. ${bot.prompt} Antwoord in de taal van de gebruiker, kort en concreet. Verzin niets; zeg het als je iets niet weet of niet kunt."); append(" Het is nu ${SimpleDateFormat("EEEE d MMMM yyyy HH:mm", Locale("nl")).format(Date())}.")
+            if (app.prefs.userName.isNotEmpty()) append(" De gebruiker heet ${app.prefs.userName}."); if (voice) append(" Je antwoord wordt voorgelezen: maximaal drie zinnen, geen opmaak."); if (tools) append(" Gebruik een tool als de gebruiker iets met de telefoon wil doen en meld alleen wat echt gelukt is."); else append(" Je kunt nu zelf geen apps of apparaten bedienen.")
+            if (mem.isNotEmpty()) append("\n\nWat je over de gebruiker weet (gebruik dit alleen als het past):\n" + mem.joinToString("\n") { "- $it" })
+        }
+    }
+    /** Remembers what someone explicitly asks to remember, or clearly states as a preference. */
+    private fun learn(text: String) { val m = Regex("^(?:jarvis[, ]+)?(?:onthoud|vergeet niet|remember)(?: dat| that)?[: ]+(.{4,400})$", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)).find(text.trim())?.groupValues?.get(1) ?: Regex("^(ik (?:hou van|heet|woon in|werk (?:bij|als)|drink altijd) .{2,120})$", RegexOption.IGNORE_CASE).find(text.trim())?.groupValues?.get(1)?: return; if (Regex("wachtwoord|password|pincode|\\bsk-|api.?key", RegexOption.IGNORE_CASE).containsMatchIn(m)) return; val s = m.trim().replaceFirstChar { it.uppercase() }; if (app.store.memories().none { it.s("text").equals(s, true) }) { app.store.saveMemory(s, "preference"); app.changed("memory") } }
+}
