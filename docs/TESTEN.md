@@ -34,8 +34,27 @@ Lokaal uitgevoerd op Ubuntu 24.04:
 
 ## Uitslagen
 
-<!-- UITSLAGEN: aantallen en datum invullen na de laatste volledige testronde -->
+Laatste ronde: 23 december 2026, Ubuntu 24.04.
+
+| Onderdeel | Uitkomst |
+|---|---|
+| Automatische tests van de kern (`npm test`) | 46 geslaagd, 0 mislukt |
+| Dashboard in Chromium, 40 schermen op computer- en telefoonbreedte | 272 controles geslaagd, 0 mislukt |
+| Desktop-app met echte kern | 8 controles geslaagd |
+| Echt lokaal model (Qwen3.5 0.8B via llama.cpp) | gesprek geslaagd |
+| Echte FreeLLMAPI-server met een lokaal model erachter | aanbiedertest en tool-aanroepen geslaagd; uitval → automatisch over op lokaal |
+| Spraak offline: spreken, verstaan, “Hé Jarvis”, antwoord | geslaagd, met computerstemmen als spreker |
+| Zonder wekwoord praten in wekwoordstand | geen reactie, zoals bedoeld |
+| Serverbeheer | tegen een echte OpenSSH-server |
+| n8n, Home Assistant, MCP, eigen API | tegen een nagebouwde server met hetzelfde protocol |
+
+De AI-antwoorden in de automatische tests komen van een vaste testserver, zodat fouten precies na te spelen zijn.
 
 ## Niet aangetoond
 
-<!-- NIET-AANGETOOND: aanvullen na de laatste volledige testronde -->
+- Een echte menselijke stem, echte microfoon en rumoer. Whisper base maakt in het Nederlands af en toe fouten (“12 K7” in plaats van “twaalf keer zeven”).
+- Gratis online modellen achter FreeLLMAPI; daarvoor zijn eigen sleutels nodig.
+- Een echte n8n-, Home Assistant- of GitHub-omgeving en een echte Debian-server met Docker.
+- Modellen downloaden vanaf Hugging Face; die site was in de bouwomgeving geblokkeerd. Controlegetallen worden bij elke download gecontroleerd.
+- Een videokaart, macOS en ARM-computers.
+- Skills laten maken door een klein lokaal model. De Skill Factory is met vaste modelantwoorden getest; de kwaliteit hangt van het gekozen model af.

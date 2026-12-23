@@ -9,6 +9,8 @@ publish: []
 # The core stays outside the archive so that its native speech libraries can be loaded.
 extraResources:
   - { from: app/core, to: core, filter: ['**/*'] }
+  # Named separately: the packager silently skips a folder called node_modules inside another one.
+  - { from: app/core/node_modules, to: core/node_modules, filter: ['**/*'] }
 electronFuses:
   # Needed: the core runs the user's own Node scripts with this program (after approval).
   runAsNode: true
