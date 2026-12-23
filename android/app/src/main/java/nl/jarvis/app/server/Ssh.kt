@@ -1,12 +1,14 @@
 package nl.jarvis.app.server
 
 import com.jcraft.jsch.ChannelExec
+import com.jcraft.jsch.ChannelSftp
 import com.jcraft.jsch.HostKey
 import com.jcraft.jsch.HostKeyRepository
 import com.jcraft.jsch.JSch
 import com.jcraft.jsch.JSchException
 import com.jcraft.jsch.KeyPair
 import com.jcraft.jsch.Session
+import com.jcraft.jsch.SftpException
 import com.jcraft.jsch.UIKeyboardInteractive
 import com.jcraft.jsch.UserInfo
 import java.io.ByteArrayOutputStream
@@ -66,14 +68,17 @@ object Ssh {
     /** Connects only to see the server's key, so its fingerprint can be compared before anything is sent to it. [type] is the kind confirmed before. */
     fun probe(host: String, port: Int, type: String? = null): HostPrint { val r = Pinned(null, type); val s = session(Target("", host, port, "jarvis-probe", null, Login()), r); try { s.connect(12_000) } catch (e: Exception) { r.seen?.let { return it }; throw friendly(e) } finally { s.disconnect() }; throw SshError("De server liet geen sleutel zien.") }
 
+    /** While true nothing connects; see [dropAll]. */
+    @Volatile var off = false
     private fun open(t: Target): Live {
+        if (off) throw SshError("Alle toegang tot computers en servers staat uit.", "paused")
         val lock = synchronized(live) { locks.getOrPut(t.id) { Any() } }
         synchronized(lock) {
             synchronized(live) { live[t.id]?.let { if (it.s.isConnected) { it.users++; return it }; live.remove(t.id) } }
             if (t.pin == null) throw SshError("De vingerafdruk van deze server is nog niet bevestigd.", "hostkey")
             val r = Pinned(t.pin); val s = try { session(t, r) } catch (e: Exception) { throw friendly(e) }
             try { s.connect(15_000) } catch (e: Exception) { s.disconnect(); val x = r.seen; throw if (x != null && x.print != t.pin.print) SshError("LET OP: de vingerafdruk van deze server is veranderd (nu $x). JARVIS verbindt niet. Heb je de server opnieuw geïnstalleerd, bevestig dan de nieuwe vingerafdruk bij Servers.", "hostkey") else friendly(e) }
-            return Live(s, System.currentTimeMillis(), 1).also { synchronized(live) { live[t.id] = it } }
+            if (off) { s.disconnect(); throw SshError("Alle toegang tot computers en servers staat uit.", "paused") }; return Live(s, System.currentTimeMillis(), 1).also { synchronized(live) { live[t.id] = it } }
         }
     }
     fun exec(t: Target, cmd: String, timeoutMs: Long = 60_000, input: String? = null): Output {
@@ -85,6 +90,16 @@ object Ssh {
         } catch (e: Exception) { if (e is InterruptedException) Thread.currentThread().interrupt(); drop(t.id); throw friendly(e) }
         finally { ch?.disconnect(); synchronized(live) { l.users--; l.last = System.currentTimeMillis() }; timer.schedule({ sweep() }, IDLE + 1000, TimeUnit.MILLISECONDS) }
     }
+    /** File transfer as the signed-in user. */
+    fun <T> sftp(t: Target, f: (ChannelSftp) -> T): T {
+        val l = open(t); var ch: ChannelSftp? = null
+        try { val c = l.s.openChannel("sftp") as ChannelSftp; ch = c; c.connect(15_000); return f(c) }
+        catch (e: SshError) { throw e } catch (e: SftpException) { throw SshError(when (e.id) { ChannelSftp.SSH_FX_NO_SUCH_FILE -> "Dit bestand of deze map bestaat niet."; ChannelSftp.SSH_FX_PERMISSION_DENIED -> "Geen toegang als ${t.user}. Met volledige toegang (root) kan het wel."; else -> "Bestandsfout: ${e.message ?: e.id}" }, if (e.id == ChannelSftp.SSH_FX_PERMISSION_DENIED) "denied" else "file") }
+        catch (e: Exception) { if (e is InterruptedException) Thread.currentThread().interrupt(); drop(t.id); throw friendly(e) }
+        finally { ch?.disconnect(); synchronized(live) { l.users--; l.last = System.currentTimeMillis() }; timer.schedule({ sweep() }, IDLE + 1000, TimeUnit.MILLISECONDS) }
+    }
+    /** Ends every connection at once, also when a command is running. */
+    fun dropAll() { off = true; val all = synchronized(live) { live.values.toList().also { live.clear() } }; all.forEach { it.s.disconnect() } }
     private class Limited : ByteArrayOutputStream() { @Synchronized override fun write(b: ByteArray, off: Int, len: Int) { if (count < MAX) super.write(b, off, minOf(len, MAX - count)) }; @Synchronized override fun write(b: Int) { if (count < MAX) super.write(b) }; override fun toString() = String(toByteArray()) }
     private fun sweep() { val old = synchronized(live) { live.filterValues { it.users == 0 && System.currentTimeMillis() - it.last >= IDLE }.also { m -> m.keys.forEach(live::remove) } }; old.values.forEach { it.s.disconnect() } }
     fun drop(id: String) { synchronized(live) { live.remove(id) }?.s?.disconnect() }

@@ -23,6 +23,8 @@ interface AutoAction {
     /** Finishes within a second or two without a connection. */
     val quick: Boolean get() = false
     fun title(nl: Boolean): String
+    /** The keys of [fields] for the AI, with ? when optional. */
+    val inputs: String get() = ""
     /** May depend on what was chosen before, such as the inputs of a chosen tool. */
     fun fields(app: App, args: JSONObject): List<Field>
     /** Short line for lists, such as the text of a notification. */
@@ -40,7 +42,7 @@ object Actions {
     fun check(app: App, id: String, args: JSONObject) { val a = get(id) ?: throw ApiError(400, if (app.nl) "Onbekende actie: $id." else "Unknown action: $id."); for (f in a.fields(app, args)) { val v = args.s(f.key); if (v.isBlank()) { if (!f.optional && f.kind != Field.Kind.BOOL) throw ApiError(400, (if (app.nl) "Vul in: " else "Fill in: ") + f.label) } else if (f.kind == Field.Kind.CHOICE && f.options.none { it.first == v }) throw ApiError(400, "${f.label}: “$v” ${if (app.nl) "bestaat niet" else "does not exist"}.") else if (f.kind == Field.Kind.NUMBER && v.toDoubleOrNull() == null) throw ApiError(400, f.label + if (app.nl) " moet een getal zijn." else " must be a number.") } }
 
     private object Notify : AutoAction {
-        override val id = "notify"; override val icon = R.drawable.ic_bell; override val quick = true
+        override val id = "notify"; override val inputs get() = "title, text?"; override val icon = R.drawable.ic_bell; override val quick = true
         override fun title(nl: Boolean) = if (nl) "Melding tonen" else "Show notification"
         override fun fields(app: App, args: JSONObject) = listOf(Field("title", if (app.nl) "Titel" else "Title"), Field("text", if (app.nl) "Tekst" else "Text", Field.Kind.LONG, true))
         override fun summary(app: App, args: JSONObject) = args.s("title")
@@ -48,7 +50,7 @@ object Actions {
     }
     /** Asks the same JARVIS as the chat, with the same choice of computer, online provider or model on the phone. */
     private object Ask : AutoAction {
-        override val id = "ask"; override val icon = R.drawable.ic_chat
+        override val id = "ask"; override val inputs get() = "prompt"; override val icon = R.drawable.ic_chat
         override fun title(nl: Boolean) = if (nl) "JARVIS iets vragen" else "Ask JARVIS something"
         override fun fields(app: App, args: JSONObject) = listOf(Field("prompt", if (app.nl) "Vraag of opdracht" else "Question or task", Field.Kind.LONG))
         override fun summary(app: App, args: JSONObject) = args.s("prompt")
@@ -64,7 +66,7 @@ object Actions {
     }
     /** Only reports what changed, so a full disk gives one notification and not one every hour. */
     private object ServerCheck : AutoAction {
-        override val id = "servers"; override val icon = R.drawable.ic_server; override val network = true
+        override val id = "servers"; override val inputs get() = "server?, always?"; override val icon = R.drawable.ic_server; override val network = true
         override fun title(nl: Boolean) = if (nl) "Servers controleren" else "Check servers"
         override fun fields(app: App, args: JSONObject) = listOf(Field("server", "Server", Field.Kind.CHOICE, true, listOf("" to if (app.nl) "Alle servers op deze telefoon" else "All servers on this phone") + app.servers.list().map { it.id to it.name }), Field("always", if (app.nl) "Ook melden als alles goed is" else "Also report when all is well", Field.Kind.BOOL, true))
         override fun summary(app: App, args: JSONObject) = app.servers.list().firstOrNull { it.id == args.s("server") }?.name ?: if (app.nl) "Alle servers op deze telefoon" else "All servers on this phone"
@@ -78,13 +80,13 @@ object Actions {
     }
     /** Runs a function of the phone. The ones that need permission still ask for it every time. */
     private object Tool : AutoAction {
-        override val id = "tool"; override val icon = R.drawable.ic_phone
+        override val id = "tool"; override val inputs get() = "tool (naam van een telefoonfunctie) en de invoer als arg.<naam>"; override val icon = R.drawable.ic_phone
         override fun title(nl: Boolean) = if (nl) "Functie van de telefoon" else "Phone function"
         private fun specs(app: App) = app.tools.openai().list().map { it.getJSONObject("function") }.filter { val n = it.s("name"); !n.startsWith("automation_") && n != "memory_search" }
         override fun fields(app: App, args: JSONObject): List<Field> { val l = specs(app); val f = l.firstOrNull { it.s("name") == args.s("tool") }; val out = arrayListOf(Field("tool", if (app.nl) "Functie" else "Function", Field.Kind.CHOICE, false, l.map { it.s("name") to app.tools.title(it.s("name")) }))
             f?.getJSONObject("parameters")?.let { p -> val req = p.optJSONArray("required")?.strings().orEmpty(); val ps = p.optJSONObject("properties") ?: JSONObject(); for (k in ps.keys()) { val x = ps.getJSONObject(k); out += Field("arg.$k", x.s("description").ifEmpty { k }, when (x.s("type")) { "boolean" -> Field.Kind.BOOL; "integer", "number" -> Field.Kind.NUMBER; "object" -> Field.Kind.LONG; else -> if (x.optJSONArray("enum") != null) Field.Kind.CHOICE else Field.Kind.TEXT }, k !in req, x.optJSONArray("enum")?.strings().orEmpty().map { it to it }) } }; return out }
         override fun summary(app: App, args: JSONObject) = app.tools.title(args.s("tool")) + args.keys().asSequence().filter { it.startsWith("arg.") && args.s(it).isNotEmpty() }.joinToString("") { " · " + args.s(it) }
         override fun run(r: Run): String { val f = specs(r.app).firstOrNull { it.s("name") == r.args.s("tool") } ?: throw ApiError(404, if (r.app.nl) "Deze functie bestaat niet meer." else "This function no longer exists."); val ps = f.getJSONObject("parameters").optJSONObject("properties") ?: JSONObject(); val a = JSONObject()
-            for (k in ps.keys()) { val v = r.args.s("arg.$k"); if (v.isEmpty()) continue; a.put(k, when (ps.getJSONObject(k).s("type")) { "boolean" -> v == "true"; "integer" -> v.toDouble().toInt(); "number" -> v.toDouble(); "object" -> try { JSONObject(v) } catch (e: org.json.JSONException) { throw ApiError(400, "$k moet JSON zijn, zoals {\"plaats\":\"Breda\"}.") }; else -> v }) }; return r.app.tools.say(r.app.tools.run(f.s("name"), a)) }
+            for (k in ps.keys()) { val v = r.args.s("arg.$k"); if (v.isEmpty()) continue; a.put(k, when (ps.getJSONObject(k).s("type")) { "boolean" -> v == "true"; "integer" -> v.toDouble().toInt(); "number" -> v.toDouble(); "object" -> try { JSONObject(v) } catch (e: org.json.JSONException) { throw ApiError(400, "$k moet JSON zijn, zoals {\"plaats\":\"Breda\"}.") }; else -> v }) }; return r.app.tools.say(r.app.tools.run(f.s("name"), a, nl.jarvis.app.device.By.AI)) }
     }
 }
