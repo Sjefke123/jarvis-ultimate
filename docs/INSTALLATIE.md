@@ -35,7 +35,7 @@ Komt de eerste aanmelding van een ander apparaat, dan vraagt JARVIS om de instal
 De desktop-app installeer je met de `.exe`. Het programma is niet ondertekend met een betaald certificaat; Windows kan daarom een SmartScreen-waarschuwing tonen. Vergelijk het bestand met `SHA256SUMS` bij de release:
 
 ```powershell
-Get-FileHash .\JARVIS-1.0.0-win-x64.exe
+Get-FileHash .\JARVIS-1.0.1-win-x64.exe
 ```
 
 Zonder venster, startend bij het aanmelden:

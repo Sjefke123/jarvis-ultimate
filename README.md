@@ -36,6 +36,7 @@ Open daarna `http://127.0.0.1:7700`, kies een wachtwoord en voeg bij **Modellen*
 | [Architectuur](docs/ARCHITECTUUR.md) | Hoe het in elkaar zit |
 | [API](docs/API.md) | Eén API voor alle apps |
 | [Testen](docs/TESTEN.md) | Wat is getest en wat niet |
+| [Licenties](docs/LICENTIES.md) | Onderdelen van anderen |
 | [Audit](docs/AUDIT.md) | Uitgangspunten en keuzes vooraf |
 
 ## Zelf bouwen

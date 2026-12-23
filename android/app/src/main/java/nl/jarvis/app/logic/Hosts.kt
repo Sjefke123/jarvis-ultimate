@@ -7,7 +7,11 @@ enum class Os(val title: String) { LINUX("Linux"), MAC("macOS"), WINDOWS("Window
 
 /** [READ] runs at once, [ASK] may be allowed for a conversation, [ALWAYS] is asked every single time and [NEVER] is refused. */
 enum class Need { READ, ASK, ALWAYS, NEVER }
-class Decision(val need: Need, val why: String)
+class Decision(val need: Need, val why: String) {
+    /** The reason in the language of the app. */
+    fun reason(nl: Boolean) = if (nl) why else EN[why] ?: if (need == Need.NEVER) "this could damage the computer" else "may change something"
+    private companion object { val EN = mapOf("alleen lezen" to "only reads", "leest alleen" to "only reads", "kan iets wijzigen" to "may change something", "is leeg" to "it is empty", "is geen geldig pad" to "this is not a valid path", "kan wachtwoorden of sleutels lezen" to "may read passwords or keys", "raakt toegang, beveiliging of het systeem" to "touches access, security or the system", "schrijft rechtstreeks naar het systeem" to "writes directly to the system", "voert code uit die JARVIS niet kan beoordelen" to "runs code JARVIS can't judge", "wijzigt een bestand" to "changes a file", "wijzigt een systeembestand" to "changes a system file", "schakelt beveiliging of toegang uit" to "turns off security or access", "schakelt beveiliging uit" to "turns off security", "formatteert of wijzigt een schijf" to "formats or changes a disk", "gebruikt beheerdersrechten" to "uses administrator rights", "gooit wijzigingen weg" to "throws away changes", "opent een externe shell" to "opens a remote shell", "schrijft rechtstreeks naar een schijf" to "writes directly to a disk", "start het systeem opnieuw op of sluit het af" to "restarts or shuts down the system", "verwijdert bestanden" to "deletes files", "verwijdert herstelpunten" to "deletes restore points", "verwijdert software of containers" to "removes software or containers", "voert code van internet uit" to "runs code from the internet", "wijzigt gebruikers" to "changes users", "wijzigt het register" to "changes the registry", "wijzigt rechten" to "changes permissions", "wist het hele systeem of een systeemmap" to "erases the whole system or a system folder", "wist sporen in logboeken" to "erases traces in logs") }
+}
 
 /**
  * Decides whether a command on another computer needs permission. Stricter than [ShellGuard] about what counts as reading, because that

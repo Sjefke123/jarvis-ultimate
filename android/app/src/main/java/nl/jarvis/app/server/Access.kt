@@ -39,12 +39,12 @@ class Access(private val app: App) {
     fun <T> use(s: ServerInfo, what: String, d: Decision, root: Boolean, sure: Boolean, detail: String = what, f: (Machine) -> T): T {
         val nl = app.nl; val by = if (sure) (if (nl) "gebruiker" else "user") else "JARVIS"; fun no(m: String, code: String): Nothing { note(s.name, what, root, by, 2); throw SshError(m, code) }
         open(); val now = app.servers.list().firstOrNull { it.id == s.id } ?: throw SshError(if (nl) "Deze computer staat niet meer op de telefoon." else "This computer is no longer on the phone.", "server")
-        if (d.need == Need.NEVER) no(if (nl) "JARVIS doet dit nooit: het ${d.why}." else "JARVIS never does this: ${d.why}.", "blocked")
+        if (d.need == Need.NEVER) no(if (nl) "JARVIS doet dit nooit: het ${d.why}." else "JARVIS never does this: ${d.reason(false)}.", "blocked")
         // Signed in as root everything is root, so more than reading needs the switch as well.
         if (!now.full && (root || now.admin && d.need != Need.READ)) no(if (nl) "Volledige toegang (root) staat uit voor ${s.name}. De gebruiker kan die aanzetten bij Servers." else "Full access (root) is off for ${s.name}. The user can turn it on under Servers.", "root")
         val key = "${s.id}|$root|${chat.get()}"
         // "On" under What JARVIS may do is the user's own choice for changes; dangerous actions are asked anyway.
-        if (!sure && d.need != Need.READ && !(d.need == Need.ASK && (has(key) || app.grants.on("computers")))) { val r = Asks.choose(app, if (nl) "Uitvoeren op ${s.name}" else "Run on ${s.name}", detail + "\n\n" + (if (nl) "Dit ${d.why}" else "Assessment: ${d.why}") + (if (root || now.admin) (if (nl) ", met root-rechten." else ", with root rights.") else "."), d.need == Need.ALWAYS || root, d.need == Need.ASK && chat.get() != null)
+        if (!sure && d.need != Need.READ && !(d.need == Need.ASK && (has(key) || app.grants.on("computers")))) { val r = Asks.choose(app, if (nl) "Uitvoeren op ${s.name}" else "Run on ${s.name}", detail + "\n\n" + (if (nl) "Dit ${d.why}" else "This ${d.reason(false)}") + (if (root || now.admin) (if (nl) ", met root-rechten." else ", with root rights.") else "."), d.need == Need.ALWAYS || root, d.need == Need.ASK && chat.get() != null)
             if (r == Asks.NO) no(if (nl) "De gebruiker gaf geen toestemming; er is niets uitgevoerd." else "The user did not give permission; nothing was done.", "denied"); if (r == Asks.CHAT) give(key); open(); if (root && app.servers.list().none { it.id == s.id && it.full }) no(if (nl) "Volledige toegang is intussen uitgezet." else "Full access was turned off meanwhile.", "root") }
         return try { f(app.servers.machine(now)).also { note(s.name, what, root, by, if (it is String && it.startsWith("Mislukt met code")) 0 else 1) } } catch (e: Exception) { note(s.name, what, root, by, 0); throw e }
     }

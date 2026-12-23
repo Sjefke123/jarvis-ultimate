@@ -38,8 +38,8 @@ Laatste ronde: 23 december 2026, Ubuntu 24.04.
 
 | Onderdeel | Uitkomst |
 |---|---|
-| Automatische tests van de kern (`npm test`) | 46 geslaagd, 0 mislukt |
-| Dashboard in Chromium, 40 schermen op computer- en telefoonbreedte | 272 controles geslaagd, 0 mislukt |
+| Automatische tests van de kern (`npm test`) | 47 geslaagd, 0 mislukt |
+| Dashboard in Chromium, 40 schermen op computer- en telefoonbreedte | 276 controles geslaagd, 0 mislukt |
 | Desktop-app met echte kern | 8 controles geslaagd |
 | Echt lokaal model (Qwen3.5 0.8B via llama.cpp) | gesprek geslaagd |
 | Echte FreeLLMAPI-server met een lokaal model erachter | aanbiedertest en tool-aanroepen geslaagd; uitval → automatisch over op lokaal |
@@ -50,7 +50,28 @@ Laatste ronde: 23 december 2026, Ubuntu 24.04.
 
 De AI-antwoorden in de automatische tests komen van een vaste testserver, zodat fouten precies na te spelen zijn.
 
+## Android
+
+Uitgevoerd met de ondertekende APK 1.0.1 in een virtuele Android 9 (x86_64). De AI-antwoorden kwamen van een vaste testserver.
+
+| Test | Uitkomst |
+|---|---|
+| Automatische tests van de app, met een echte SSH-server | 30 geslaagd, 0 mislukt |
+| Installeren over 1.0.0 heen, met behoud van gegevens | geslaagd |
+| Kiezen wat JARVIS mag bedienen, en een onderdeel uitzetten | geslaagd |
+| Toestemming vragen; zonder antwoord gebeurt er niets | geslaagd |
+| Mediavolume echt wijzigen via een opdracht | geslaagd |
+| Skill laten maken: ingebouwde fout gevonden, hersteld, getest, geïnstalleerd en gebruikt | geslaagd |
+| Zwevend logo boven een andere app: slepen, één keer tikken om te luisteren, twee keer voor de balk | geslaagd |
+| Opdracht typen en toestemming vragen in de zwevende balk | geslaagd |
+| Computer koppelen via SSH met vingerafdruk, eigen sleutel en live cijfers | geslaagd |
+| Volledige toegang aanzetten en na toestemming als root een bestand schrijven | geslaagd |
+| Alle 14 aangeboden modellen vindbaar bij de bron | geslaagd |
+
 ## Niet aangetoond
+
+- Op Android: een echte telefoon, een echte stem, een model dat op de telefoon zelf draait (daarvoor is een ARM-telefoon nodig), Android 10 en nieuwer buiten GitHub Actions, en een Mac of Windows-computer via SSH.
+- Apps maken via een echt GitHub-account.
 
 - Een echte menselijke stem, echte microfoon en rumoer. Whisper base maakt in het Nederlands af en toe fouten (“12 K7” in plaats van “twaalf keer zeven”).
 - Gratis online modellen achter FreeLLMAPI; daarvoor zijn eigen sleutels nodig.

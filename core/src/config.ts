@@ -5,7 +5,7 @@ import type { Bus } from './lib/bus.ts';
 import { HttpError } from './lib/http.ts';
 import { isObj, parseJson } from './lib/util.ts';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.0.1';
 export const REPO = process.env.JARVIS_REPO || 'Sjefke123/jarvis-ultimate';
 
 export type BotPref = 'auto' | 'snel' | 'slim' | 'lokaal' | 'online';
