@@ -28,6 +28,13 @@ linux:
 win:
   target: [{ target: nsis, arch: [x64] }]
   icon: build/icon.png
+# Not signed with an Apple account: macOS asks for confirmation the first time.
+mac:
+  target: [{ target: dmg, arch: [arm64] }]
+  category: public.app-category.productivity
+  icon: build/icon.png
+  identity: null
+  extendInfo: { NSMicrophoneUsageDescription: JARVIS luistert alleen als jij dat aanzet. }
 nsis:
   oneClick: false
   perMachine: false

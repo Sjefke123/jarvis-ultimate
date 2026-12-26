@@ -10,7 +10,7 @@ env: { NODE: '22' }
 jobs:
   core:
     name: Kern (${{ matrix.os }})
-    strategy: { fail-fast: false, matrix: { os: [ubuntu-24.04, windows-2025] } }
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-24.04, windows-2025, macos-15] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -21,7 +21,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-        if: runner.os == 'Linux'
+        if: runner.os != 'Windows'
       - run: npm run build
       - name: Zelftest van de gebouwde versie
         shell: bash
@@ -102,6 +102,7 @@ jobs:
         include:
           - { os: ubuntu-24.04, name: linux, script: 'dist:linux', platform: linux-x64 }
           - { os: windows-2025, name: windows, script: 'dist:win', platform: win-x64 }
+          - { os: macos-15, name: mac, script: 'dist:mac', platform: darwin-arm64 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
@@ -116,6 +117,7 @@ jobs:
       - run: node scripts/package.mjs --no-build --stage-only desktop/app/core --platforms ${{ matrix.platform }}
       - run: npm run ${{ matrix.script }}
         working-directory: desktop
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
       - name: Desktop-app testen
         shell: bash
         working-directory: desktop
@@ -126,6 +128,9 @@ jobs:
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
             timeout 240 xvfb-run -a npm test
             timeout 240 xvfb-run -a node test/packaged.mjs dist/linux-unpacked/jarvis-desktop
+          elif [ "$RUNNER_OS" = macOS ]; then
+            npm test
+            node test/packaged.mjs dist/mac-arm64/JARVIS.app/Contents/MacOS/JARVIS
           else
             npm test
             node test/packaged.mjs dist/win-unpacked/JARVIS.exe
