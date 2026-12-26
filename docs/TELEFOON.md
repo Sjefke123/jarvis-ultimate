@@ -9,6 +9,21 @@ De Android-app werkt ook zonder computer. Voor antwoorden is één van deze drie
 
 Aanpassen kan altijd bij **Meer → Wat mag JARVIS**, per onderdeel: aan, eerst vragen of uit. Is er een computer gekoppeld, dan kies je op hetzelfde scherm wat JARVIS dáár mag. De AI kan deze keuzes zelf niet wijzigen. Gevaarlijke opdrachten vragen altijd, ook als alles aan staat.
 
+## Slim huis en containers
+
+**Meer → Slim huis** koppelt Home Assistant: vul het adres en een langlevende toegangssleutel in (Home Assistant → je naam → Beveiliging). Daarna:
+
+- “Jarvis, doe de lamp in de woonkamer aan.”
+- “Zet de verwarming op 20 graden.”
+- “Doe alle lampen uit.”
+
+Sloten, alarm en deuren vragen altijd eerst om bevestiging.
+
+Docker-containers op je servers (**Meer → Servers**):
+
+- “Welke containers draaien er?”
+- “Herstart container nginx.” JARVIS vraagt eerst of het mag.
+
 ## App bijwerken
 
 **Meer → App bijwerken** kijkt of er een nieuwe versie is.

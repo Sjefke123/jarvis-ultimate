@@ -19,6 +19,7 @@ import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice as TtsVoice
 import nl.jarvis.app.App
 import nl.jarvis.app.logic.Commands
+import nl.jarvis.app.logic.Gain
 import nl.jarvis.app.logic.Script
 import nl.jarvis.app.logic.Turns
 import nl.jarvis.app.ai.Provider
@@ -225,11 +226,11 @@ class Recorder(private val nl: Boolean, private val onLevel: (Float) -> Unit, pr
     fun run(): ByteArray? {
         val rate = 16000; val r = already?.first ?: open(rate) ?: if (stop) return null else throw ApiError(0, if (nl) "De microfoon is niet beschikbaar. Misschien gebruikt een andere app hem." else "The microphone is not available. Another app may be using it.")
         val all = ArrayList<ShortArray>(); already?.second?.forEach { s -> all.add(s); var e = 0.0; for (x in s) e += x.toDouble() * x; gate.push(sqrt(e / s.size)) }; val b = ShortArray(1600); var asked = 0; var shut = false; var none = false
-        try { while (!stop) { val got = r.read(b, 0, b.size); if (got < 0 && all.isEmpty()) throw ApiError(0, if (nl) "De microfoon viel weg." else "The microphone was lost."); if (got <= 0) break; all.add(b.copyOf(got)); var e = 0.0; for (i in 0 until got) e += b[i].toDouble() * b[i]; val rms = sqrt(e / got); onLevel((rms / 4000).toFloat().coerceIn(0f, 1f)); when (gate.push(rms)) { SpeechGate.Step.END -> break; SpeechGate.Step.NOTHING -> { none = true; break }; else -> {} }; voiced = gate.voiced; loud = gate.loud; if (onPause != null && voiced >= 3 && gate.quiet == 5 && voiced != asked) { asked = voiced; onPause.invoke(wav(all, rate), voiced) }; if (enough == voiced && voiced > 0) break } } finally { shut = gate.voiced < 2 && silenced(r); try { r.stop() } catch (_: Exception) {}; r.release() }; if (shut) throw ApiError(0, if (nl) "Android houdt de microfoon dicht. Zet de microfoon aan in het snelmenu, of sluit de andere app die hem gebruikt." else "Android keeps the microphone closed. Turn on the microphone in quick settings, or close the other app that uses it.")
+        try { while (!stop) { val got = r.read(b, 0, b.size); if (got < 0 && all.isEmpty()) throw ApiError(0, if (nl) "De microfoon viel weg." else "The microphone was lost."); if (got <= 0) break; all.add(b.copyOf(got)); var e = 0.0; for (i in 0 until got) e += b[i].toDouble() * b[i]; val rms = sqrt(e / got); onLevel((rms / 4000).toFloat().coerceIn(0f, 1f)); when (gate.push(rms)) { SpeechGate.Step.END -> break; SpeechGate.Step.NOTHING -> { none = true; break }; else -> {} }; voiced = gate.voiced; loud = gate.loud; if (onPause != null && voiced >= 3 && gate.quiet == 4 && voiced != asked) { asked = voiced; onPause.invoke(wav(all, rate), voiced) }; if (enough == voiced && voiced > 0) break } } finally { shut = gate.voiced < 2 && silenced(r); try { r.stop() } catch (_: Exception) {}; r.release() }; if (shut) throw ApiError(0, if (nl) "Android houdt de microfoon dicht. Zet de microfoon aan in het snelmenu, of sluit de andere app die hem gebruikt." else "Android keeps the microphone closed. Turn on the microphone in quick settings, or close the other app that uses it.")
         return if (none || gate.voiced < 2) null else wav(all, rate)
     }
     private fun wav(all: List<ShortArray>, rate: Int): ByteArray {
-        val size = all.sumOf { it.size } * 2; val o = ByteBuffer.allocate(44 + size).order(ByteOrder.LITTLE_ENDIAN); o.put("RIFF".toByteArray()).putInt(36 + size).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(1).putInt(rate).putInt(rate * 2).putShort(2).putShort(16).put("data".toByteArray()).putInt(size); for (s in all) for (x in s) o.putShort(x); return o.array()
+        val size = all.sumOf { it.size } * 2; val o = ByteBuffer.allocate(44 + size).order(ByteOrder.LITTLE_ENDIAN); o.put("RIFF".toByteArray()).putInt(36 + size).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(1).putInt(rate).putInt(rate * 2).putShort(2).putShort(16).put("data".toByteArray()).putInt(size); var peak = 0; for (s in all) for (x in s) peak = maxOf(peak, kotlin.math.abs(x.toInt())); val g = Gain.of(peak); for (s in all) for (x in s) o.putShort((x * g).toInt().coerceIn(-32768, 32767).toShort()); return o.array()
     }
 }
 

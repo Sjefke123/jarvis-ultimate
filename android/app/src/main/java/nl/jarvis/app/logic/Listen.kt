@@ -6,12 +6,16 @@ class SpeechGate {
     /** Only the name was said so far: wait longer for the question. */ var patient = false; var voiced = 0; private set; var quiet = 0; private set; private var n = 0; private var sum = 0.0; val loud get() = if (voiced == 0) 0.0 else sum / voiced; private var floor = 300.0; private var low = Double.MAX_VALUE
     fun push(rms: Double): Step {
         n++; if (n <= 3) { low = minOf(low, rms); if (n == 3) floor = low.coerceIn(40.0, 1500.0) }
-        if (rms > floor * 2.2 + 150) { voiced++; sum += rms; quiet = 0 } else quiet++
+        if (rms > floor * 1.7 + 90) { voiced++; sum += rms; quiet = 0 } else quiet++
         if (n > 3) floor = if (rms < floor) floor * 0.7 + rms * 0.3 else floor * 1.015
         return if (voiced >= 3 && quiet >= (if (patient) 55 else 8) || n >= 300) Step.END else if (voiced < 3 && n > 70) Step.NOTHING else Step.GO
     }
 }
 
+/** Makes a soft or distant voice louder before it is recognised. The loudest sound ends up near full, but noise is never blown up more than eight times. */
+object Gain {
+    fun of(peak: Int): Float = if (peak <= 0) 1f else (29000f / peak).coerceIn(1f, 8f)
+}
 /** Says per 100 ms whether listening for the name is worth the work. In a silent room nothing is computed, which saves most of the battery. */
 /** When the microphone may listen for the name. Quiet hours in a pocket cost the most battery and bring nothing. */
 object WakeRule {

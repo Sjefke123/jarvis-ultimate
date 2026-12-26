@@ -57,6 +57,11 @@ class LogicTest {
         for (t in listOf("hoe laat is het", "doe de keukenlamp aan", "zet de zaklamp uit")) assertTrue(t, Commands.finished(t))
         for (t in listOf("hoe laat", "zet de zaklamp", "herstart container ng", "zet een timer van 5", "vertel een verhaal")) assertFalse(t, Commands.finished(t))
     }
+    @Test fun softVoicesAreHeard() {
+        assertEquals(1f, Gain.of(32000), 0f); assertEquals(8f, Gain.of(500), 0f); assertEquals(2.9f, Gain.of(10000), 0.01f); assertEquals(1f, Gain.of(0), 0f)
+        val g = SpeechGate(); repeat(5) { g.push(60.0) }; repeat(10) { g.push(230.0) }; assertTrue("zacht praten telt", g.voiced >= 8)
+    }
+    @Test fun timeAgoInTheLanguageOfTheApp() { val n = 1_000_000_000L; assertEquals("zojuist", Ago.text(n, n, true)); assertEquals("1 minuut geleden", Ago.text(n - 90_000, n, true)); assertEquals("3 uur geleden", Ago.text(n - 3 * 3_600_000, n, true)); assertEquals("2 days ago", Ago.text(n - 2 * 86_400_000, n, false)) }
     @Test fun heatAlwaysWins() { assertEquals(Power.SAVER, p(100, charging = true, heat = 3)); assertEquals(Power.OFF, p(100, charging = true, heat = 4)); assertEquals(Power.BALANCED, p(100, heat = 2)); assertEquals(Power.OFF, p(100, heat = 4, rules = r.copy(ignore = true))); assertEquals(Power.FULL, p(3, rules = r.copy(ignore = true))) }
     @Test fun thresholdsStayOrdered() { val n = BatteryRules(full = 10, balanced = 5, saver = 40).normalized(); assertTrue(n.saver <= n.balanced && n.balanced <= n.full); assertEquals(Power.OFF, p(39, rules = BatteryRules(10, 5, 40))) }
     @Test fun limitsShrinkWithPower() { val l = Power.entries.map { BatteryPolicy.limits(it, 8, 8000) }; assertTrue(l[0].maxModelMb > l[1].maxModelMb && l[1].maxModelMb > l[2].maxModelMb); assertEquals(0, l[3].threads); assertTrue(l[0].threads <= 6) }

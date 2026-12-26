@@ -39,3 +39,12 @@ object Times {
         return if (m in 0..1439) m / 60 to m % 60 else null
     }
 }
+
+/** “5 minuten geleden”, in the language of the app and not that of the phone. */
+object Ago {
+    fun text(then: Long, now: Long, nl: Boolean): String {
+        val s = (now - then).coerceAtLeast(0) / 1000
+        fun of(n: Long, one: String, more: String, ene: String, enm: String) = if (nl) "$n ${if (n == 1L) one else more} geleden" else "$n ${if (n == 1L) ene else enm} ago"
+        return when { s < 60 -> if (nl) "zojuist" else "just now"; s < 3600 -> of(s / 60, "minuut", "minuten", "minute", "minutes"); s < 86_400 -> of(s / 3600, "uur", "uur", "hour", "hours"); else -> of(s / 86_400, "dag", "dagen", "day", "days") }
+    }
+}
