@@ -1,0 +1,30 @@
+{
+  "id": "dagen-tot",
+  "name": "Aftellen",
+  "description": "Telt hoeveel dagen het nog is tot een datum, verjaardag of feest",
+  "category": "Dagelijks",
+  "version": "1.0.0",
+  "author": "JARVIS",
+  "icon": "zap",
+  "permissions": [],
+  "hosts": [],
+  "actions": {
+    "tot": {
+      "description": "Dagen tot een datum (dag-maand of dag-maand-jaar)",
+      "params": {
+        "datum": {
+          "type": "string",
+          "description": "Bijvoorbeeld 25-12 of 1-6-2030"
+        }
+      },
+      "required": [
+        "datum"
+      ],
+      "readonly": true,
+      "triggers": [
+        "hoeveel dagen tot {datum}",
+        "hoeveel nachtjes tot {datum}"
+      ]
+    }
+  }
+}

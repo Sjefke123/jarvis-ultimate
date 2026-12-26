@@ -1,0 +1,24 @@
+[
+  {
+    "name": "ver weg",
+    "action": "tot",
+    "args": {
+      "datum": "1-1-2099"
+    },
+    "expect": {
+      "contains": [
+        "Nog"
+      ]
+    }
+  },
+  {
+    "name": "onzin",
+    "action": "tot",
+    "args": {
+      "datum": "morgen"
+    },
+    "expect": {
+      "error": "dag-maand"
+    }
+  }
+]

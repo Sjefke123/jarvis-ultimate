@@ -9,6 +9,13 @@ export interface QuickResult { text: string; ok: boolean; via: string; steps: { 
 const LEAD = /^\s*(?:(?:hey|hé|hee|hi|hallo|ok[eé]?|okay)[\s,]+)?jarvis[\s,!.:]*|^\s*(?:kun je|kan je|kunt u|wil je|zou je|could you|can you|please)\s+|\s+(?:alsjeblieft|alstublieft|aub|a\.u\.b\.|please|even)\s*(?=[.?!]*$)/gi;
 export const clean = (t: string): string => { let p = '', x = t.trim(); while (p !== x) { p = x; x = x.replace(LEAD, '').trim(); } return x.replace(/[.?!]+$/, '').trim(); };
 
+/** A short general question that needs no tools: one call to the model answers it, far quicker than an agent. */
+export function plain(raw: string): boolean {
+  const t = clean(raw).toLowerCase();
+  return t.length > 0 && t.length <= 140 && /^(wat|wie|waar|waarom|wanneer|hoe|hoeveel|welke?|what|who|where|why|when|how|which)\b/.test(t)
+    && !/\b(mijn|my|ik|computer|pc|laptop|server|bestand(en)?|file|map|folder|skill|project|container|agenda|mail|weer|weather|nieuws|news|vandaag|today|morgen|tomorrow|nu|now|koers|prijs|price|zoek|search|open|maak|make)\b/.test(t);
+}
+
 /** Simple commands that need no AI at all: instant, offline and always the same. Returns null when a model should answer. */
 export async function quick(k: Core, raw: string, ctx: ToolCtx): Promise<QuickResult | null> {
   const t = clean(raw), en = k.settings.all.general.language === 'en', say = (text: string, via: string, ok = true): QuickResult => ({ text, ok, via, steps: [] }); if (!t || t.length > 300 || /\n/.test(t)) return null;

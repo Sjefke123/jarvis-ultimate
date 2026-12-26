@@ -1,0 +1,30 @@
+{
+  "id": "kiezen",
+  "name": "Kies voor mij",
+  "description": "Kiest eerlijk tussen een paar mogelijkheden",
+  "category": "Dagelijks",
+  "version": "1.0.0",
+  "author": "JARVIS",
+  "icon": "zap",
+  "permissions": [],
+  "hosts": [],
+  "actions": {
+    "kies": {
+      "description": "Kies een van de opties",
+      "params": {
+        "opties": {
+          "type": "string",
+          "description": "Opties met komma of \"of\" ertussen"
+        }
+      },
+      "required": [
+        "opties"
+      ],
+      "readonly": true,
+      "triggers": [
+        "kies tussen {opties}",
+        "help me kiezen tussen {opties}"
+      ]
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "id": "dobbelen",
+  "name": "Dobbelen en kop of munt",
+  "description": "Gooit dobbelstenen of een muntje",
+  "category": "Dagelijks",
+  "version": "1.0.0",
+  "author": "JARVIS",
+  "icon": "zap",
+  "permissions": [],
+  "hosts": [],
+  "actions": {
+    "gooi": {
+      "description": "Dobbelstenen gooien of kop of munt",
+      "params": {
+        "wat": {
+          "type": "string",
+          "description": "dobbelsteen of munt"
+        },
+        "aantal": {
+          "type": "number",
+          "description": "Hoeveel dobbelstenen, 1 tot 10"
+        }
+      },
+      "required": [],
+      "readonly": true,
+      "triggers": [
+        "gooi een dobbelsteen",
+        "kop of munt",
+        "gooi een muntje"
+      ]
+    }
+  }
+}

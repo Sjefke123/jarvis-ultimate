@@ -1,0 +1,24 @@
+[
+  {
+    "name": "gelijke opties",
+    "action": "kies",
+    "args": {
+      "opties": "pizza of pizza"
+    },
+    "expect": {
+      "contains": [
+        "pizza"
+      ]
+    }
+  },
+  {
+    "name": "een optie",
+    "action": "kies",
+    "args": {
+      "opties": "pizza"
+    },
+    "expect": {
+      "error": "twee opties"
+    }
+  }
+]

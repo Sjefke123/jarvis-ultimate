@@ -54,7 +54,7 @@ object Arena {
     fun need(l: Int) = 50 * l * (l + 1)
     fun rank(wins: Int, nl: Boolean, level: Int = 1) = when { level >= 10 -> "JARVIS Ultimate"; wins >= 50 -> if (nl) "Kampioen" else "Champion"; wins >= 25 -> if (nl) "Leider" else "Leader"; wins >= 10 -> if (nl) "Meester" else "Master"; wins >= 3 -> if (nl) "Vechter" else "Fighter"; else -> if (nl) "Beginner" else "Rookie" }
     /** Points for one real thing; [today] is how often it already happened today, so repeating the same trick stops paying. */
-    fun reward(metric: String, today: Int): Int = when (metric) { "chat" -> if (today <= 20) 5 else 0; "skillrun", "home" -> if (today <= 10) 8 else 0; "own" -> if (today <= 10) 10 else 0; "skill" -> if (today <= 3) 40 else 0; "self" -> if (today <= 50) 4 else 0; else -> 0 }
+    fun reward(metric: String, today: Int): Int = when (metric) { "chat" -> if (today <= 20) 5 else 0; "skillrun", "home" -> if (today <= 10) 8 else 0; "skill" -> if (today <= 3) 40 else 0; "self" -> if (today <= 50) 4 else 0; else -> 0 }
 
     /** What each level opens. */
     class Step(val level: Int, val nl: String, val en: String)
@@ -71,7 +71,6 @@ object Arena {
         Quest("d_train", "Geef 10 goede antwoorden in de training", "Get 10 right answers in training", "correct", 10, 50, true),
         Quest("d_battle", "Vecht 1 keer", "Fight once", "battles", 1, 40, true),
         Quest("m_first", "Win je eerste gevecht", "Win your first battle", "wins", 1, 100, false),
-        Quest("m_teacher", "Schrijf 5 eigen vragen", "Write 5 questions of your own", "own", 5, 100, false),
         Quest("m_skill", "Laat JARVIS een skill maken", "Have JARVIS make a skill", "skill", 1, 150, false),
         Quest("m_use", "Gebruik 10 keer een skill", "Use a skill 10 times", "skillrun", 10, 100, false),
         Quest("m_home", "Bedien iets in huis", "Control something at home", "home", 1, 80, false),

@@ -1,0 +1,39 @@
+{
+  "id": "rekening-delen",
+  "name": "Rekening delen",
+  "description": "Verdeelt een bedrag over een aantal mensen, met eventueel fooi",
+  "category": "Dagelijks",
+  "version": "1.0.0",
+  "author": "JARVIS",
+  "icon": "zap",
+  "permissions": [],
+  "hosts": [],
+  "actions": {
+    "verdeel": {
+      "description": "Een rekening eerlijk delen",
+      "params": {
+        "bedrag": {
+          "type": "string",
+          "description": "Totaalbedrag in euro"
+        },
+        "personen": {
+          "type": "number",
+          "description": "Aantal mensen"
+        },
+        "fooi": {
+          "type": "number",
+          "description": "Fooi in procenten"
+        }
+      },
+      "required": [
+        "bedrag",
+        "personen"
+      ],
+      "readonly": true,
+      "triggers": [
+        "deel {bedrag} euro met {personen} personen",
+        "verdeel {bedrag} over {personen}"
+      ]
+    }
+  }
+}

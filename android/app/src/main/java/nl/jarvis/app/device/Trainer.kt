@@ -19,15 +19,15 @@ class Trainer(private val app: App) {
         return app.local.use { app.local.provider(m, app.local.limits()).chat(m.id, msgs, null, 120, 0.1, Local.NO_THINK) {} }.text
     }
     /** @param learn keep what went wrong as a lesson; [each] reports every question as it is answered */
-    /** Who is in the ring: the own AI or a model on the phone. */
-    class Fighter(val name: String, val model: PhoneModel?)
-    fun fighters(): List<Fighter> = listOf(Fighter(Mine.name(app), null)) + models().map { Fighter(it.name, it) }
+    /** A model in the ring. */
+    class Fighter(val name: String, val model: PhoneModel)
+    fun fighters(): List<Fighter> = models().map { Fighter(it.name, it) }
     fun run(f: Fighter, questions: List<Arena.Question>, learn: Boolean, each: (Int, Arena.Question, String, Boolean) -> Unit): Score {
         val lessons = Progress.lessons(app); val start = System.currentTimeMillis(); var right = 0; var done = 0
         for ((i, q) in questions.withIndex()) {
             if (stop) break
-            val a = (f.model?.let { ask(it, q, lessons) } ?: Mine.answer(app, q.q) ?: "?").trim(); val ok = Arena.correct(q.a, a); done++
-            if (ok) { right++; if (learn) Progress.add(app, "correct", xp = 2) } else if (learn && f.model != null) Progress.learn(app, q)
+            val a = ask(f.model, q, lessons).trim(); val ok = Arena.correct(q.a, a); done++
+            if (ok) { right++; if (learn) Progress.add(app, "correct", xp = 2) } else if (learn) Progress.learn(app, q)
             each(i, q, a, ok)
         }
         return Score(right, done, ((System.currentTimeMillis() - start) / 1000).toInt())

@@ -66,12 +66,16 @@ class TailScreen(m: MainActivity) : Screen(m) {
 /** Proton Pass and signing in on websites. A password is only shown after a tap and never stored by JARVIS. */
 class ProtonScreen(m: MainActivity) : Screen(m) {
     override val title get() = t("Wachtwoorden en inloggen", "Passwords and signing in"); private lateinit var out: LinearLayout; private lateinit var top: LinearLayout; private var link: Proton.Link? = null; private var error = ""; private var secret = ""; private var made: Triple<String, String, String>? = null
-    override fun build(): View { top = ui.col(gap = 10); out = ui.col(gap = 10); wish(); draw(); return ui.page(top, out).first }
+    override fun build(): View { top = ui.col(gap = 10); out = ui.col(gap = 10); wish(); draw(); return ui.page(proton(), top, out).first }
     override fun shown() { draw(); check() }; override fun hidden() { }
     override fun event(what: String) { if (what == "proton.wish") wish(); if (what == "proton" || what == "servers") { draw(); check() } }
     private fun check() { if (app.proton.server() == null) { link = null; return }; load({ app.proton.link() }, { error = it; draw() }) { link = it; error = ""; draw() } }
     private fun go(i: Intent?) { try { m.startActivity(i ?: return) } catch (e: Exception) { app.toast(t("Dat kan niet geopend worden.", "That can't be opened.")) } }
     private fun put(b: LinearLayout, v: List<View>) { b.removeAllViews(); v.forEachIndexed { i, y -> b.addView(y, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { if (i > 0) topMargin = ui.dp(10) }) } }
+
+    /** Proton's own web apps inside JARVIS; the user signs in there and JARVIS never sees or keeps the password. */
+    private fun proton(): View = ui.col(ui.section("Proton"), ui.group(*listOf(Triple(R.drawable.ic_send, "Proton Mail", "https://mail.proton.me"), Triple(R.drawable.ic_timer, t("Proton Agenda", "Proton Calendar"), "https://calendar.proton.me"), Triple(R.drawable.ic_folder, "Proton Drive", "https://drive.proton.me"), Triple(R.drawable.ic_lock, "Proton Pass", "https://pass.proton.me"))
+        .map { (icon, name, url) -> ui.item(icon, name, t("Openen in JARVIS", "Open in JARVIS"), ui.arrow()) { app.browser.go(url); m.open(BrowserScreen(m)) } }.toTypedArray()), ui.note(t("Je logt zelf in bij Proton. JARVIS bewaart je wachtwoord niet.", "You sign in at Proton yourself. JARVIS does not store your password.")), gap = 8)
 
     /** What JARVIS wants to do for a website, before anything happens. */
     private fun wish() { val w = app.proton.wish; val v = ArrayList<View>(); val e = ui.field(t("Website, bijvoorbeeld YouTube", "Website, for example YouTube"), w?.site ?: "", url = true); val u = ui.field(t("E-mail of gebruikersnaam", "Email or username"), w?.user ?: "", url = true)

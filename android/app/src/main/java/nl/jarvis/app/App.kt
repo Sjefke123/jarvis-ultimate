@@ -34,7 +34,6 @@ import nl.jarvis.app.server.Watch
 import nl.jarvis.app.server.Servers
 import nl.jarvis.app.server.Ssh
 import nl.jarvis.app.service.CheckJob
-import nl.jarvis.app.service.TrainJob
 import nl.jarvis.app.service.Keep
 import nl.jarvis.app.service.Notes
 import nl.jarvis.app.skills.Factory
@@ -78,7 +77,7 @@ class App : Application(), Application.ActivityLifecycleCallbacks {
 
     /** Starts, updates or stops the visible background service. */
     fun keepAlive(why: String, on: Boolean) { if (on) reasons.add(why) else reasons.remove(why); val i = Intent(this, Keep::class.java); main.post { try { if (reasons.isNotEmpty()) startForegroundService(i) else if (Keep.up) stopService(i) } catch (e: Exception) { android.util.Log.w("JARVIS", "achtergronddienst mag nu niet starten") } } }
-    fun applyBackground() { keepAlive("link", prefs.notify == "direct" && prefs.paired); if (prefs.wake && prefs.wakeConsent && voice.granted) keepAlive("wake", true) else if ("wake" in reasons) keepAlive("wake", false); keepAlive("bubble", prefs.bubble && android.provider.Settings.canDrawOverlays(this)); CheckJob.plan(this); TrainJob.plan(this) }
+    fun applyBackground() { keepAlive("link", prefs.notify == "direct" && prefs.paired); if (prefs.wake && prefs.wakeConsent && voice.granted) keepAlive("wake", true) else if ("wake" in reasons) keepAlive("wake", false); keepAlive("bubble", prefs.bubble && android.provider.Settings.canDrawOverlays(this)); CheckJob.plan(this) }
 
     fun event(name: String, d: JSONObject) { when (name) { "notification" -> { prefs.lastNote = maxOf(prefs.lastNote, d.optLong("ts")); note(d) }; "approval.request" -> if (!visible) Notes.approval(this, d); "approval.done" -> Notes.cancel(this, d.s("id").hashCode()); "voice.stop" -> main.post { voice.stop() }; "chat.message", "settings.changed" -> io { sync.run() }; "status" -> {} }; changed("event:$name") }
     fun note(d: JSONObject) { if (prefs.notify != "uit") Notes.show(this, d.s("title"), d.s("body"), if (d.s("level") in setOf("error", "warn")) Notes.ALERT else Notes.INFO, id = d.s("id").hashCode()) }

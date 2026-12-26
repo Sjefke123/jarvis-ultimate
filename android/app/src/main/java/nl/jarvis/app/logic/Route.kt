@@ -39,6 +39,10 @@ object Route {
         return (when (route) { "pc", "online", "phone" -> listOf(route); else -> if (pcOnline) listOf("pc") + alone else alone + "pc" }).filter { it == "pc" && pcLinked || it == "online" && online || it == "phone" && phone }
     }
 
+    private val OWN = Regex("\\b(mijn|my|computer|pc|server|laptop|bestand|map|file|folder|onthoud|herinner|remember|project|mail|agenda|skill|container)\\b", RegexOption.IGNORE_CASE)
+    /** A short general question needs nothing that only the computer has, so it may take the shortest way. */
+    fun light(t: String) = t.length <= 120 && !OWN.containsMatchIn(t)
+
     /** A sensible first model out of what a provider offers; the user can always choose another one. */
     fun suggest(l: List<String>): String {
         val talk = l.filter { !Regex("image|live|audio|guard|vision|preview|exp|embed|realtime|transcri|search|robot|instruct-v0", RegexOption.IGNORE_CASE).containsMatchIn(it) }.ifEmpty { l }

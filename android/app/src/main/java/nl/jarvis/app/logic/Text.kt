@@ -73,6 +73,7 @@ object Commands {
         Browse.letter(text)?.let { return PhoneCommand.Tool("email_send", mapOf("to" to it.to, "subject" to it.subject, "text" to it.text)) }
         Browse.unfinished(text)?.let { return PhoneCommand.Say("Wat wil je sturen? Zeg bijvoorbeeld: stuur een mail naar ${it.ifEmpty { "Jan" }}: ik kom iets later.") }
         val t = strip(text); if (t.length > 90) return null
+        Quick.answer(t.ifEmpty { text.trim().lowercase().trim(' ', '.', '!', '?') })?.let { return PhoneCommand.Say(it) }
         if (Regex("^(?:log ?in|inloggen|log me in|open) (?:in |op |bij |to )?(?:mijn |my )?(?:e-?mail|mail)$").matches(t)) return PhoneCommand.Tool("site_login", mapOf("site" to "mail"))
         if (Regex("^(?:is |hoe gaat het met |hoe staat het met |hoe ver is )(?:claude(?: code)?|open ?code|de opdracht)(?: al| nu)?(?: klaar)?$").matches(t)) return PhoneCommand.Tool("computer_code_status", emptyMap())
         if (Regex("^(?:zoek|vind|find) (?:alle |opnieuw |all )?(?:de )?apps op (?:mijn |de |al mijn )?servers?$").matches(t)) return PhoneCommand.Tool("server_apps_scan", emptyMap()); if (Regex("^(?:welke|toon|laat) (?:mijn |de |alle )?apps (?:draaien er |staan er |zien )?op (?:mijn |de )?servers?(?: zien)?$").matches(t)) return PhoneCommand.Tool("server_apps", emptyMap())

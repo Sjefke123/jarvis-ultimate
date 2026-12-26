@@ -18,7 +18,6 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice as TtsVoice
 import nl.jarvis.app.App
-import nl.jarvis.app.device.Mine
 import nl.jarvis.app.logic.Commands
 import nl.jarvis.app.logic.Gain
 import nl.jarvis.app.logic.Script
@@ -86,10 +85,7 @@ class Voice(private val app: App) : TextToSpeech.OnInitListener {
     private fun habit(): String { val s = try { app.store.rows("SELECT content FROM messages WHERE role='user' ORDER BY created_at DESC LIMIT 12").joinToString(" ") { it.s("content") } } catch (e: Exception) { "" }; return if (Tongue.english(s, !app.nl)) "en" else "nl" }
 
     /** @param handsFree keep listening after each answer until nothing is said twice or stop is pressed */
-    fun listen(handsFree: Boolean = app.prefs.handsfree) { own2 = false; listen(handsFree, false) }
-    /** True while the user talks with the AI they teach themselves; JARVIS and its tools stay out of it. */
-    private var own2 = false
-    fun listenOwn() { own2 = true; listen(false, false) }
+    fun listen(handsFree: Boolean = app.prefs.handsfree) = listen(handsFree, false)
     private var again = false; private var usual = 0.0
     /** @param more listening on after an answer, without a tap: then sounds from the background have to be ignored */
     private fun listen(handsFree: Boolean, more: Boolean) {
@@ -102,7 +98,7 @@ class Voice(private val app: App) : TextToSpeech.OnInitListener {
     /** Its name was called: listen on with the microphone that is already open. Nothing opens on the screen, and a false alarm ends silently. */
     fun called(r: AudioRecord, said: List<ShortArray>) {
         if (state != Talk.IDLE || !granted || !canRecord) { try { r.stop() } catch (_: Exception) {}; r.release(); app.changed("voice"); return }
-        own2 = false; app.changed("called"); buzz(30); /* at once: you know it heard you */ hush(); again = false; hands = app.prefs.handsfree; problem = ""; heard = ""; tries = 0; prepare(); app.io { val l = habit(); app.main.post { warm(l) } }; app.brain.warm(); record(r to said)
+        app.changed("called"); buzz(30); /* at once: you know it heard you */ hush(); again = false; hands = app.prefs.handsfree; problem = ""; heard = ""; tries = 0; prepare(); app.io { val l = habit(); app.main.post { warm(l) } }; app.brain.warm(); record(r to said)
     }
     private fun buzz(ms: Long) { try { app.getSystemService(android.os.Vibrator::class.java)?.vibrate(android.os.VibrationEffect.createOneShot(ms, 90)) } catch (_: Exception) {} }
     /** The wake word lets go of the microphone when the state changes; starting before that gives "microphone in use". */
@@ -168,9 +164,7 @@ class Voice(private val app: App) : TextToSpeech.OnInitListener {
     /** @param typed show the question as heard and stay silent */
     fun ask(t: String, typed: Boolean = false) {
         val aloud = app.prefs.speak && !typed; if (typed) { heard = t; hands = false }
-        round++; english = !app.nl; val me = round; split.reset(); queued = 0; spoken = 0; finished = false; answer = ""; problem = ""; set(Talk.THINKING)
-        if (own2) { answer = Mine.say(app, t); if (aloud) (split.push(answer) + split.end()).forEach(::say); finished = true; app.changed("voice"); return check() }
-        onHeard?.invoke(t); val m = mirror
+        round++; english = !app.nl; val me = round; split.reset(); queued = 0; spoken = 0; finished = false; answer = ""; problem = ""; set(Talk.THINKING); onHeard?.invoke(t); val m = mirror
         app.io { app.brain.send(t, chat, emptyList(), true, object : Turn {
             fun ui(f: () -> Unit) = app.main.post { if (me == round) f() }
             override fun route(label: String, local: Boolean) { m?.route(label, local) }

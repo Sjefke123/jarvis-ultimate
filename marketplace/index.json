@@ -203,6 +203,34 @@
    "sha256": "06164cb902feadf3d06f80b94ce23b847d238ed5bdd2dfc5ceb47b5350ae48c5"
   },
   {
+   "id": "dagen-tot",
+   "name": "Aftellen",
+   "description": "Telt hoeveel dagen het nog is tot een datum, verjaardag of feest",
+   "category": "Dagelijks",
+   "version": "1.0.0",
+   "author": "JARVIS",
+   "icon": "zap",
+   "permissions": [],
+   "hosts": [],
+   "builtin": false,
+   "file": "bundles/dagen-tot.json",
+   "sha256": "1fe0a816ce20d87eec3a86c8904ec53d71fcfb1abc4a3f2c121850b2d802e54d"
+  },
+  {
+   "id": "dobbelen",
+   "name": "Dobbelen en kop of munt",
+   "description": "Gooit dobbelstenen of een muntje",
+   "category": "Dagelijks",
+   "version": "1.0.0",
+   "author": "JARVIS",
+   "icon": "zap",
+   "permissions": [],
+   "hosts": [],
+   "builtin": false,
+   "file": "bundles/dobbelen.json",
+   "sha256": "55631270706120d43b2fcac279bfbbb609f7446dcfd29ead5d564741b645065f"
+  },
+  {
    "id": "github-release",
    "name": "GitHub-releases",
    "description": "Houdt bij of er een nieuwe versie van een GitHub-project is",
@@ -220,6 +248,20 @@
    "builtin": false,
    "file": "bundles/github-release.json",
    "sha256": "7e0d965fb158d92bddfd92f689d247a37292ed0ab438d6939bfddc78acba35d6"
+  },
+  {
+   "id": "kiezen",
+   "name": "Kies voor mij",
+   "description": "Kiest eerlijk tussen een paar mogelijkheden",
+   "category": "Dagelijks",
+   "version": "1.0.0",
+   "author": "JARVIS",
+   "icon": "zap",
+   "permissions": [],
+   "hosts": [],
+   "builtin": false,
+   "file": "bundles/kiezen.json",
+   "sha256": "a8ff945de2be40028720fc935d0cf2ccaf862032fb0e5c54569d94442d16f77a"
   },
   {
    "id": "minecraft-status",
@@ -256,6 +298,20 @@
    "builtin": false,
    "file": "bundles/postcode.json",
    "sha256": "bd6f13ef3a180d597319857dd11cbd4adf9d726e29fada7a215ce1d02ddbb1b3"
+  },
+  {
+   "id": "rekening-delen",
+   "name": "Rekening delen",
+   "description": "Verdeelt een bedrag over een aantal mensen, met eventueel fooi",
+   "category": "Dagelijks",
+   "version": "1.0.0",
+   "author": "JARVIS",
+   "icon": "zap",
+   "permissions": [],
+   "hosts": [],
+   "builtin": false,
+   "file": "bundles/rekening-delen.json",
+   "sha256": "4026ee3663f529611f46d77a6e6c83b13a9330aefdeeae32748ab31101400263"
   }
  ]
 }

@@ -1,0 +1,22 @@
+[
+  {
+    "name": "dobbelsteen",
+    "action": "gooi",
+    "args": {},
+    "expect": {
+      "contains": [
+        "Je gooide"
+      ]
+    }
+  },
+  {
+    "name": "te veel",
+    "action": "gooi",
+    "args": {
+      "aantal": 50
+    },
+    "expect": {
+      "error": "1 tot 10"
+    }
+  }
+]

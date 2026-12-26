@@ -2,7 +2,6 @@ package nl.jarvis.app.device
 
 import nl.jarvis.app.App
 import nl.jarvis.app.logic.Arena
-import nl.jarvis.app.logic.MyAI
 import org.json.JSONObject
 
 /** Points, quests and lessons, stored only on this phone. */
@@ -37,39 +36,10 @@ object Progress {
 
     private fun list(app: App, key: String): List<Arena.Question> = try { val a = org.json.JSONArray(app.prefs.state(key).ifEmpty { "[]" }); (0 until a.length()).map { a.getJSONObject(it).let { x -> Arena.Question(x.getString("c"), x.getString("q"), x.getString("a"), x.optString("h")) } } } catch (e: Exception) { emptyList() }
     private fun keep(app: App, key: String, l: List<Arena.Question>) = app.prefs.state(key, org.json.JSONArray(l.takeLast(200).map { JSONObject().put("c", it.cat).put("q", it.q).put("a", it.a).put("h", it.how) }).toString())
-    fun lessons(app: App) = list(app, "arena.lessons"); fun own(app: App) = list(app, "arena.own")
+    fun lessons(app: App) = list(app, "arena.lessons")
     @Synchronized fun learn(app: App, q: Arena.Question) { keep(app, "arena.lessons", lessons(app).filter { it.q != q.q } + q) }
-    @Synchronized fun addOwn(app: App, q: String, a: String) { keep(app, "arena.own", own(app).filter { it.q != q } + Arena.Question("eigen", q, a, "")); add(app, "own") }
     fun forget(app: App) { app.prefs.state("arena.lessons", "[]") }
-}
-
-/** The AI the user teaches: its name, facts and tricks. Stored on this phone only. */
-object Mine {
-    private fun load(app: App): org.json.JSONObject = try { org.json.JSONObject(app.prefs.state("myai").ifEmpty { "{}" }) } catch (e: Exception) { org.json.JSONObject() }
-    private fun save(app: App, o: org.json.JSONObject) { app.prefs.state("myai", o.toString()); app.changed("arena") }
-    fun name(app: App): String = load(app).optString("name").ifEmpty { if (app.nl) "Mijn AI" else "My AI" }
-    fun rename(app: App, v: String) = save(app, load(app).put("name", v.trim().take(30)))
-    fun facts(app: App): List<MyAI.Fact> { val a = load(app).optJSONArray("facts") ?: return emptyList(); return (0 until a.length()).map { a.getJSONObject(it).let { f -> MyAI.Fact(f.getString("q"), f.getString("a")) } } }
-    private fun keep(app: App, l: List<MyAI.Fact>) = save(app, load(app).put("facts", org.json.JSONArray(l.takeLast(500).map { org.json.JSONObject().put("q", it.q).put("a", it.a) })))
-    @Synchronized fun teach(app: App, q: String, a: String) = keep(app, facts(app).filter { !it.q.equals(q, true) } + MyAI.Fact(q, a))
-    fun taught(app: App): Map<String, Int> { val t = load(app).optJSONObject("tricks") ?: return emptyMap(); return MyAI.TRICKS.associate { it.id to t.optInt(it.id) } }
-    @Synchronized fun example(app: App, trick: String) { val o = load(app); val t = o.optJSONObject("tricks") ?: org.json.JSONObject(); t.put(trick, t.optInt(trick) + 1); save(app, o.put("tricks", t)) }
-    fun game(app: App): nl.jarvis.app.logic.Tic {
-        val t = nl.jarvis.app.logic.Tic(); try { val o = org.json.JSONObject(app.prefs.state("myai.tic").ifEmpty { "{}" }); t.games = o.optInt("games"); val m = o.optJSONObject("m"); if (m != null) for (k in m.keys()) { val a = m.getJSONArray(k); t.memory[k] = IntArray(9) { a.getInt(it) } } } catch (e: Exception) { }
-        return t
-    }
-    fun keep(app: App, t: nl.jarvis.app.logic.Tic) { val m = org.json.JSONObject(); for ((k, v) in t.memory) m.put(k, org.json.JSONArray(v.toList())); app.prefs.state("myai.tic", org.json.JSONObject().put("games", t.games).put("m", m).toString()) }
-    fun answer(app: App, q: String): String? = MyAI.answer(q, facts(app), taught(app))
-    /** The own conversation, apart from JARVIS: (true when the user said it, what was said). */
-    val talk = ArrayList<Pair<Boolean, String>>()
-    fun say(app: App, q: String): String {
-        val a = answer(app, q) ?: if (app.nl) "Hmm… dat weet ik nog niet. Leer je het me?" else "Hmm… I don't know that yet. Will you teach me?"
-        synchronized(talk) { talk.add(true to q); talk.add(false to a); while (talk.size > 40) talk.removeAt(0) }; app.changed("arena"); return a
-    }
-    fun auto(app: App) = load(app).optBoolean("auto")
-    fun setAuto(app: App, v: Boolean) = save(app, load(app).put("auto", v))
-    /** What it did on its own last time. */
-    fun log(app: App): String = load(app).optString("log")
-    @Synchronized fun setLog(app: App, v: String) = save(app, load(app).put("log", v))
-    fun reset(app: App) { app.prefs.state("myai.tic", ""); save(app, org.json.JSONObject().put("name", load(app).optString("name"))) }
+    /** Skills made per AI: name to number. */
+    fun makers(app: App): List<Pair<String, Int>> = try { val o = JSONObject(app.prefs.state("arena.makers").ifEmpty { "{}" }); o.keys().asSequence().map { it to o.getInt(it) }.toList().sortedByDescending { it.second } } catch (e: Exception) { emptyList() }
+    @Synchronized fun made(app: App, ai: String) { if (ai.isEmpty()) return; val o = JSONObject(app.prefs.state("arena.makers").ifEmpty { "{}" }); o.put(ai, o.optInt(ai) + 1); app.prefs.state("arena.makers", o.toString()) }
 }

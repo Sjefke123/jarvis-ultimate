@@ -24,24 +24,20 @@ Docker-containers op je servers (**Meer → Servers**):
 - “Welke containers draaien er?”
 - “Herstart container nginx.” JARVIS vraagt eerst of het mag.
 
-## Mijn AI (onderin de balk)
-
-Je eigen AI begint leeg. Jij leert hem:
-
-- **Trucs** (optellen, keersommen, alfabet, …): kies er een, tik het goede antwoord. Na 5 keer goed kan hij het zelf. Na 2 keer mag de **auto-trainer** de rest doen. Het is een spel om te snappen hoe leren werkt, geen groot taalmodel.
-- **Weetjes:** typ een vraag en het antwoord.
-- **Leraar:** een slimmere AI (online of op je telefoon) maakt 5 vragen over een onderwerp; jij keurt ze goed of verbetert ze.
-- **Boter, kaas en eieren:** hier leert hij echt van elk potje. De auto-trainer speelt 500 potjes.
-- **Praten:** “Praat met …” opent zijn eigen gesprek, ook met je stem. Het staat helemaal los van de gewone JARVIS.
-- **Snelle les:** tien vragen achter elkaar. Je AI groeit van ei naar genie, en een reeks goede antwoorden geeft extra XP.
-
 ## Arena en quests
 
-**Meer → Arena en quests** (of de andere tabbladen bovenin Mijn AI)
+**Meer → Arena en quests** 
 
 - **Niveaus:** XP voor wat je echt doet. Een hoger niveau opent moeilijkere vragen, sterkere bazen en cadeau-skills.
 - **Spelen:** beantwoord zelf vragen, of train een echt model op je telefoon (fouten worden voorbeelden; het modelbestand verandert niet).
-- **Vechten:** met je eigen AI of een model, tegen bazen of tegen een vriend met een **vechtkaart** die je zelf stuurt. Een kaart is een spelletje, geen bewijs.
+- **Vechten:** met een model op je telefoon, tegen bazen of tegen een vriend met een **vechtkaart** die je zelf stuurt. Een kaart is een spelletje, geen bewijs.
+
+## Direct antwoord, Proton en skills
+
+- Groetjes (“Hi”, “hoe gaat het”, “dankjewel”) en kleine sommen beantwoordt de telefoon zelf, meteen en zonder internet.
+- **Meer → Wachtwoorden en inloggen** opent Proton Mail, Agenda, Drive en Pass binnen JARVIS. Je logt daar zelf in.
+- **Meer → Skills** is de winkel, met onder andere Dobbelen, Rekening delen, Aftellen en Kies voor mij.
+- **Arena → Niveaus** laat per AI zien hoeveel skills hij gemaakt heeft en welk niveau dat is.
 
 ## App bijwerken
 

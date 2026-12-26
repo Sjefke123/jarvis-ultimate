@@ -1,0 +1,26 @@
+[
+  {
+    "name": "met vieren",
+    "action": "verdeel",
+    "args": {
+      "bedrag": "50",
+      "personen": 4
+    },
+    "expect": {
+      "contains": [
+        "12,50"
+      ]
+    }
+  },
+  {
+    "name": "niemand",
+    "action": "verdeel",
+    "args": {
+      "bedrag": "10",
+      "personen": 0
+    },
+    "expect": {
+      "error": "1 tot 100"
+    }
+  }
+]

@@ -49,7 +49,7 @@ class Ears(private val app: App, private val habit: () -> String) {
     }
     @Synchronized private fun drop() { engine?.release(); engine = null }
     /** The model takes a lot of memory, so it is let go after a while without a question. */
-    private fun later() { app.main.removeCallbacks(rest); app.main.postDelayed(rest, if (app.local.ramMb >= 7000) 15 * 60_000L else 5 * 60_000L) }
+    private fun later() { app.main.removeCallbacks(rest); app.main.postDelayed(rest, if (app.local.ramMb >= 7000) 6 * 60_000L else 2 * 60_000L) }
 
     /** Loads the model while the user is still talking, so the answer starts sooner. */
     fun warm() { app.io { try { synchronized(this) { if (engine == null) engine("") } } catch (e: Throwable) { android.util.Log.e("JARVIS", "Eigen herkenning", e) }; later() } }

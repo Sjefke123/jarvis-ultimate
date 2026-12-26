@@ -5,7 +5,7 @@ import { HttpError } from '../lib/http.ts';
 import { errMsg, estimateTokens, id, parseJson, truncate } from '../lib/util.ts';
 import { looksSecret } from '../lib/log.ts';
 import { agent as def, pickAgent } from './defs.ts';
-import { clean, quick } from './quick.ts';
+import { clean, quick, plain } from './quick.ts';
 
 export interface ChatInput { convId?: string; text: string; images?: string[]; agent?: string; projectId?: string | null; model?: string; provider?: string; prefer?: string; voice?: boolean; origin?: string; signal: AbortSignal; emit(event: string, data: any): void }
 export interface ChatOutput { convId: string; messageId: string; text: string; ok: boolean; meta: any }
@@ -50,6 +50,11 @@ export class Chat {
     try {
       const chosen = i.agent && i.agent !== 'auto' ? i.agent : null, q = !images.length && !chosen && !i.model ? await quick(k, text, { actor: { type: 'agent', id: 'main' }, runId, signal: i.signal, agent: 'main', convId: cid, projectId: i.projectId, depth: 0, emit }) : null;
       if (q) { out = { text: q.text, ok: q.ok, meta: { quick: q.via, agent: 'main' } }; k.perms.endRun(runId); }
+      else if (!images.length && !chosen && !i.model && plain(text)) {
+        const en = k.settings.all.general.language === 'en';
+        const r: any = await k.ai.chat({ messages: [{ role: 'system', content: en ? 'You are JARVIS. Answer in one or two short sentences.' : 'Je bent JARVIS. Antwoord in één of twee korte zinnen.' }, ...hist.slice(-4), { role: 'user', content: text }], signal: i.signal, maxTokens: i.voice ? 200 : 500, noThink: true, onDelta: (t: string) => emit('delta', { text: t }) } as any, { kind: 'simple', prefer: i.prefer } as any);
+        out = { text: r.text, ok: true, meta: { agent: 'main', provider: r.provider, providerName: r.providerName, model: r.model, local: r.local, via: r.via, kind: 'simple' } }; k.perms.endRun(runId);
+      }
       else {
         const aid = chosen && def(chosen) ? chosen : pickAgent(text); if (aid !== 'main') emit('agent', { agent: aid, state: 'start' });
         const r = await k.runner.run({ agent: aid, goal: text || 'Wat staat er op deze afbeelding?', history: hist, images, convId: cid, projectId: i.projectId ?? this.row(cid).project_id, signal: i.signal, runId, voice: i.voice, model: i.model, provider: i.provider, prefer: i.prefer, emit });
