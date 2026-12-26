@@ -11,7 +11,7 @@ Een persoonlijke AI-assistent die op je eigen computer of server draait, met é�
 
 ## Downloaden
 
-**[Downloadpagina](https://fromsmash.com/86tw8L~aaw-dt)** – zonder inloggen. Kies voor Android het bestand dat op `.apk` eindigt. Zulke links kunnen verlopen.
+**[Downloads](https://github.com/Sjefke123/jarvis-ultimate/releases)** – zonder inloggen en de link verloopt niet. Kies voor Android het bestand dat op `.apk` eindigt.
 
 ## Snel beginnen
 

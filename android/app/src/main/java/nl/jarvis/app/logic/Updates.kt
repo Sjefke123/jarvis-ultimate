@@ -6,7 +6,7 @@ object Updates {
     const val FEED = "https://raw.githubusercontent.com/Sjefke123/jarvis-ultimate/main/update.json"
     const val RELEASE = "https://api.github.com/repos/Sjefke123/jarvis-ultimate/releases/latest"
     /** Used when the feed can't be read. */
-    const val PAGE = "https://fromsmash.com/86tw8L~aaw-dt"
+    const val PAGE = "https://github.com/Sjefke123/jarvis-ultimate/releases"
 
     class File(val name: String, val url: String, val size: Long, val sha: String)
 
