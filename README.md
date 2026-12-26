@@ -9,6 +9,10 @@ Een persoonlijke AI-assistent die op je eigen computer of server draait, met é�
 - **Automatisering, serverbeheer via SSH, projectbouwer, computerbediening en spraak** (“Hey JARVIS”, Nederlands en Engels, ook offline).
 - **Vraagt eerst**: riskante acties hebben altijd toestemming nodig en komen in een controleerbaar logboek.
 
+## Downloaden
+
+**[Downloadpagina](https://fromsmash.com/86tw8L~aaw-dt)** – zonder inloggen. Kies voor Android het bestand dat op `.apk` eindigt. Zulke links kunnen verlopen.
+
 ## Snel beginnen
 
 **Linux** (Debian, Ubuntu; x64 en arm64):
