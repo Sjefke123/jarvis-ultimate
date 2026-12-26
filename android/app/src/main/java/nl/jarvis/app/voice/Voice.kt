@@ -51,6 +51,8 @@ class Voice(private val app: App) : TextToSpeech.OnInitListener {
         if (ttsOk && t != null) { t.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()); t.setOnUtteranceProgressListener(object : UtteranceProgressListener() { override fun onStart(id: String) {}; override fun onDone(id: String) = done(id); @Deprecated("oud") override fun onError(id: String) = done(id); override fun onStop(id: String, i: Boolean) {} }) }
         app.main.post { val w = waiting; waiting = ArrayList(); w.forEach(::say); if (w.isNotEmpty()) check() else if (state != Talk.IDLE) warm(); app.changed("voice") }
     }
+    /** Loads the voice as soon as JARVIS starts listening for its name, so the first answer does not wait for it. */
+    fun ready() { prepare(); app.io { val l = habit(); app.main.post { warm(l) } } }
     private fun warm(l: String = if (app.nl) "nl" else "en") { if (app.prefs.speak && ttsKnown && OwnVoice.available && (!ttsOk || mine)) own.warm(l) }
     /** The voice of JARVIS itself, unless the user chose one of the phone. */
     private val mine get() = app.offline || app.prefs.voice.isEmpty() || app.prefs.voice.startsWith(OwnVoice.PREFIX)
@@ -95,7 +97,7 @@ class Voice(private val app: App) : TextToSpeech.OnInitListener {
     /** Its name was called: listen on with the microphone that is already open. Nothing opens on the screen, and a false alarm ends silently. */
     fun called(r: AudioRecord, said: List<ShortArray>) {
         if (state != Talk.IDLE || !granted || !canRecord) { try { r.stop() } catch (_: Exception) {}; r.release(); app.changed("voice"); return }
-        app.changed("called"); hush(); again = false; hands = app.prefs.handsfree; problem = ""; heard = ""; tries = 0; prepare(); app.io { val l = habit(); app.main.post { warm(l) } }; app.brain.warm(); record(r to said)
+        app.changed("called"); buzz(30); /* at once: you know it heard you */ hush(); again = false; hands = app.prefs.handsfree; problem = ""; heard = ""; tries = 0; prepare(); app.io { val l = habit(); app.main.post { warm(l) } }; app.brain.warm(); record(r to said)
     }
     private fun buzz(ms: Long) { try { app.getSystemService(android.os.Vibrator::class.java)?.vibrate(android.os.VibrationEffect.createOneShot(ms, 90)) } catch (_: Exception) {} }
     /** The wake word lets go of the microphone when the state changes; starting before that gives "microphone in use". */
@@ -108,16 +110,23 @@ class Voice(private val app: App) : TextToSpeech.OnInitListener {
         r.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(b: Bundle?) { if (rec === r) { ready = true; watch(15_000) } }; override fun onBeginningOfSpeech() { if (rec === r) { ready = true; spoke = true; watch(30_000) } }; override fun onBufferReceived(b: ByteArray?) {}; override fun onEvent(t: Int, b: Bundle?) {}; override fun onEndOfSpeech() { if (rec === r) watch(12_000) }
             override fun onRmsChanged(v: Float) { level = ((v + 2) / 12).coerceIn(0f, 1f); app.changed("level") }
-            override fun onPartialResults(b: Bundle) { if (rec === r) b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { heard = it; watch(15_000); app.changed("voice") } }
+            override fun onPartialResults(b: Bundle) { if (rec === r) b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { heard = it; watch(15_000); app.changed("voice"); quickly(r, it) } }
             override fun onResults(b: Bundle) { if (rec !== r) return; close(); got(Turns.heard(b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: "")) }
             override fun onError(e: Int) { if (rec !== r) return; close()
                 // The microphone or the service was still busy: that is usually over after a moment.
                 if (e in setOf(SpeechRecognizer.ERROR_AUDIO, SpeechRecognizer.ERROR_CLIENT, SpeechRecognizer.ERROR_RECOGNIZER_BUSY, 11) && tries++ < (if (canRecord) 1 else 2)) { val me = round; focus(true); app.main.postDelayed({ if (me == round && state == Talk.LISTENING) recognize() }, 400); return }
                 when (e) { SpeechRecognizer.ERROR_NO_MATCH -> if (spoke && !again) unclear() else got(""); SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> got(""); SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> other(if (app.nl) "Spraakherkenning heeft nu geen internet. Zet offline herkenning aan bij Instellingen, als je telefoon die heeft." else "Speech recognition has no internet now. Turn on offline recognition in Settings if your phone has it."); SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> { skip(); other(if (app.nl) "De spraakherkenning van de telefoon mag de microfoon niet gebruiken." else "The phone's speech recognition may not use the microphone.") }; 12, 13 -> other(if (app.nl) "Deze taal is niet beschikbaar in de spraakherkenning van de telefoon." else "This language is not available in the phone's speech recognition."); else -> { if (e == SpeechRecognizer.ERROR_CLIENT || e == 10 || e == 11) skip(); other((if (app.nl) "Spraakherkenning mislukt" else "Speech recognition failed") + " ($e).") } } }
         })
-        watch(if (canRecord) 7_000 else 20_000); try { r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang()).putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true).putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, app.prefs.offlineSpeech).putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, app.packageName)) } catch (e: Exception) { close(); skip(); other((if (app.nl) "Spraakherkenning mislukt" else "Speech recognition failed") + ": ${e.message}") }
+        watch(if (canRecord) 7_000 else 20_000); try { r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang()).putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true).putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 700L).putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 700L).putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, app.prefs.offlineSpeech).putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, app.packageName)) } catch (e: Exception) { close(); skip(); other((if (app.nl) "Spraakherkenning mislukt" else "Speech recognition failed") + ": ${e.message}") }
     }
-    private fun close() { app.main.removeCallbacks(stuck); rec?.let { try { it.destroy() } catch (_: Exception) {} }; rec = null; pcm?.stop = true; pcm = null; focus(false) }
+    /** A short command that is clearly finished is done right away, without waiting until Android decides that the sentence has ended. */
+    private var early: Runnable? = null
+    private fun quickly(r: SpeechRecognizer, t: String) {
+        early?.let { app.main.removeCallbacks(it) }; early = null
+        if (!Commands.finished(t)) return
+        early = Runnable { if (rec === r && heard == t && state == Talk.LISTENING) { close(); got(t) } }.also { app.main.postDelayed(it, 450) }
+    }
+    private fun close() { early?.let { app.main.removeCallbacks(it) }; early = null; app.main.removeCallbacks(stuck); rec?.let { try { it.destroy() } catch (_: Exception) {} }; rec = null; pcm?.stop = true; pcm = null; focus(false) }
     private fun record(open: Pair<AudioRecord, List<ShortArray>>? = null) {
         if (Ears.available && (app.offline || app.prefs.ears == "own" || !app.pc.online)) ears.warm(); focus(true); val quick = Ears.available && (open != null || ears.best || app.offline || app.prefs.ears == "own" || !app.pc.online); var p: Recorder? = null; var guess: Pair<Int, java.util.concurrent.FutureTask<String>>? = null
         // In a short pause the recognition already starts. If nothing more is said the text is ready at once; a whole command is carried out right away.

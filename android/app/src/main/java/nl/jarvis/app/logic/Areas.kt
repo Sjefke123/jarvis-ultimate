@@ -18,6 +18,7 @@ object Areas {
         Area("web", "Zoeken op internet", "Search the web", "Zoeken en pagina's lezen", "Search and read pages", setOf("web_search", "web_read")),
         Area("files", "Bestanden", "Files", "Alleen in de map die jij kiest", "Only in the folder you choose", emptySet(), listOf("file_")),
         Area("skills", "Skills", "Skills", "Gebruiken en nieuwe maken", "Use them and make new ones", emptySet(), listOf("skill_"), true),
+        Area("home", "Slim huis (Home Assistant)", "Smart home (Home Assistant)", "Lampen en schakelaars; sloten en deuren vragen altijd", "Lights and switches; locks and doors always ask", setOf("home_devices", "home_control")),
         Area("make", "Apps maken en GitHub", "Make apps and GitHub", "Publiceren doe je altijd zelf", "You always publish yourself", emptySet(), listOf("app_", "github_"), true),
         Area("auto", "Automatiseringen", "Automations", "Vaste taken op deze telefoon", "Recurring tasks on this phone", emptySet(), listOf("automation_"), true),
         Area("computers", "Computers en servers via SSH", "Computers and servers over SSH", "Opdrachten, bestanden en beheer", "Commands, files and management", emptySet(), listOf("server_", "computer_"), true))

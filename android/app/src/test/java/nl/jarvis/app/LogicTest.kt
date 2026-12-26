@@ -38,6 +38,25 @@ class LogicTest {
         assertNull(Updates.pick(listOf(f("JARVIS-test.apk"), f("anders.apk"), f("JARVIS-1.apk", "http://x/y")))); assertNull(Updates.pick(emptyList()))
         assertEquals("https://voorbeeld.nl/a", Updates.page("https://voorbeeld.nl/a")); for (u in listOf("", "http://voorbeeld.nl", "javascript:alert(1)", "intent://x", "https://a b")) assertEquals(Updates.PAGE, Updates.page(u)); assertEquals(Updates.PAGE, Updates.page(Updates.PAGE))
     }
+    @Test fun smartHomeByVoice() {
+        fun c(t: String) = (Commands.find(t) as? PhoneCommand.Tool)?.takeIf { it.name == "home_control" }?.args
+        assertEquals("turn_on", c("Jarvis, doe de lamp in de woonkamer aan")!!["action"]); assertEquals("turn_off", c("zet de keukenlamp uit")!!["action"]); assertEquals("turn_off", c("doe het licht uit")!!["action"]); assertEquals("turn_on", c("turn on the kitchen light")!!["action"])
+        assertEquals("open_cover", c("open de gordijnen")!!["action"]); assertEquals("close_cover", c("doe het rolluik dicht")!!["action"]); assertEquals("20", c("zet de verwarming op 20 graden")!!["value"])
+        for (t in listOf("zet de zaklamp aan", "zet wifi uit", "doe de computer uit", "open camera", "zet een timer van 5 minuten", "doe maar aan")) assertNull(t, c(t))
+        val all = listOf(Home.Entity("light.woonkamer", "Woonkamer", "off"), Home.Entity("light.keuken", "Keuken lamp", "off"), Home.Entity("switch.koffie", "Koffiezetapparaat", "off"), Home.Entity("lock.voordeur", "Voordeur", "locked"))
+        assertEquals(listOf("light.woonkamer"), Home.find("de lamp in de woonkamer", all).map { it.id }); assertEquals(listOf("light.keuken"), Home.find("de keukenlamp", all).map { it.id }); assertEquals(2, Home.find("alle lampen", all).size); assertEquals("om te vragen welke", 2, Home.find("het licht", all).size); assertTrue(Home.find("de lamp op zolder", all).isEmpty())
+        assertTrue(Home.sensitive("lock", "unlock")); assertTrue(Home.sensitive("cover", "open_cover")); assertFalse(Home.sensitive("light", "turn_on"))
+        for (u in listOf("http://192.168.1.5:8123", "http://homeassistant.local:8123", "http://100.101.2.3:8123", "https://huis.example.com", "http://nas:8123")) assertTrue(u, Home.safeAddress(u)); for (u in listOf("http://huis.example.com", "http://8.8.8.8:8123", "ftp://x", "http://a@evil.com", "")) assertFalse(u, Home.safeAddress(u))
+    }
+    @Test fun containersByVoice() {
+        fun c(t: String) = (Commands.find(t) as? PhoneCommand.Tool)?.takeIf { it.name.startsWith("server_container") }
+        assertEquals("restart", c("herstart container nginx")!!.args["action"]); assertEquals("nginx", c("herstart de nginx container")!!.args["name"]); assertEquals("stop", c("stop docker plex")!!.args["action"]); assertEquals("server_containers", c("welke containers draaien er")!!.name); assertNull(c("stop de muziek"))
+        val n = listOf("nginx-proxy", "plex", "homeassistant", "db_1", "db_2"); assertEquals(listOf(1), Home.match("plex", n)); assertEquals(listOf(2), Home.match("home assistant", n)); assertEquals(listOf(3, 4), Home.match("db", n)); assertEquals(listOf(0), Home.match("nginx", n)); assertTrue(Home.match("bestaatniet", n).isEmpty())
+    }
+    @Test fun onlyFinishedCommandsGoEarly() {
+        for (t in listOf("hoe laat is het", "doe de keukenlamp aan", "zet de zaklamp uit")) assertTrue(t, Commands.finished(t))
+        for (t in listOf("hoe laat", "zet de zaklamp", "herstart container ng", "zet een timer van 5", "vertel een verhaal")) assertFalse(t, Commands.finished(t))
+    }
     @Test fun heatAlwaysWins() { assertEquals(Power.SAVER, p(100, charging = true, heat = 3)); assertEquals(Power.OFF, p(100, charging = true, heat = 4)); assertEquals(Power.BALANCED, p(100, heat = 2)); assertEquals(Power.OFF, p(100, heat = 4, rules = r.copy(ignore = true))); assertEquals(Power.FULL, p(3, rules = r.copy(ignore = true))) }
     @Test fun thresholdsStayOrdered() { val n = BatteryRules(full = 10, balanced = 5, saver = 40).normalized(); assertTrue(n.saver <= n.balanced && n.balanced <= n.full); assertEquals(Power.OFF, p(39, rules = BatteryRules(10, 5, 40))) }
     @Test fun limitsShrinkWithPower() { val l = Power.entries.map { BatteryPolicy.limits(it, 8, 8000) }; assertTrue(l[0].maxModelMb > l[1].maxModelMb && l[1].maxModelMb > l[2].maxModelMb); assertEquals(0, l[3].threads); assertTrue(l[0].threads <= 6) }
@@ -115,8 +134,8 @@ class LogicTest {
         val fan = Hush(); repeat(400) { fan.push(900.0) }; assertFalse("ventilator", fan.push(900.0)); assertTrue("praten bij een ventilator", fan.push(2500.0)) }
     private fun gate(vararg parts: Pair<Int, Double>): Pair<SpeechGate.Step, Int> { val g = SpeechGate(); var n = 0; for ((k, v) in parts) repeat(k) { n++; val s = g.push(v); if (s != SpeechGate.Step.GO) return s to n }; return SpeechGate.Step.GO to n }
     @Test fun recordingStopsAfterSpeech() {
-        assertEquals(SpeechGate.Step.END to 36, gate(5 to 60.0, 20 to 3000.0, 30 to 60.0)); assertEquals(SpeechGate.Step.NOTHING, gate(100 to 60.0).first)
-        assertEquals("ventilator", SpeechGate.Step.NOTHING, gate(100 to 1000.0).first); assertEquals("praten bij een ventilator", SpeechGate.Step.END to 36, gate(5 to 1000.0, 20 to 5000.0, 30 to 1000.0)); assertEquals("meteen praten", SpeechGate.Step.END, gate(15 to 4000.0, 30 to 100.0).first)
+        assertEquals(SpeechGate.Step.END to 33, gate(5 to 60.0, 20 to 3000.0, 30 to 60.0)); assertEquals(SpeechGate.Step.NOTHING, gate(100 to 60.0).first)
+        assertEquals("ventilator", SpeechGate.Step.NOTHING, gate(100 to 1000.0).first); assertEquals("praten bij een ventilator", SpeechGate.Step.END to 33, gate(5 to 1000.0, 20 to 5000.0, 30 to 1000.0)); assertEquals("meteen praten", SpeechGate.Step.END, gate(15 to 4000.0, 30 to 100.0).first)
     }
     @Test fun voiceKeepsTheLanguage() {
         assertTrue(Tongue.english("Timer set.", false)); assertTrue(Tongue.english("Volume 30%.", true)); assertFalse(Tongue.english("Volume 30%.", false)); assertFalse(Tongue.english("De timer staat aan.", true)); assertTrue(Tongue.english("The lights are on.", false))
@@ -139,7 +158,7 @@ class LogicTest {
             assertEquals(t, w, f(t))
         for ((t, w) in listOf("zet de saklamb aan" to "phone_flashlighttrue", "hoeveel dadderei nog" to null, "hoeveel badderij nog" to "phone_battery", "zet de foluume op 30" to "phone_volume30", "zet tiemer op 5 minuten" to "phone_timer300", "ik heb dyslexie" to "setting_changejarvis_easy_readingaan", "ik ben dislectisch" to "setting_changejarvis_easy_readingaan", "zet makkelijk lezen uit" to "setting_changejarvis_easy_readinguit")) assertEquals(t, w, f(t))
         for (t in listOf("Hoe laat is it?", "Who laat is it?", "hoe laat is het", "Wat is de tijd?", "Jarvis, wat is de tijd?", "What is the tijd?", "wat is de teit", "weet je hoe laat het is")) assertTrue(t, (Commands.find(t) as? PhoneCommand.Say)?.text?.startsWith("Het is ") == true)
-        for (t in listOf("vertel een verhaal over een timmerman", "ik ben wakker", "schrijf een brief aan mijn oma", "wat is een goede film", "zet de lamp in de kamer aan", "harder werken helpt niet", "maak een app met een rekenmachine")) assertNull(t, Commands.find(t))
+        for (t in listOf("vertel een verhaal over een timmerman", "ik ben wakker", "schrijf een brief aan mijn oma", "wat is een goede film", "harder werken helpt niet", "maak een app met een rekenmachine")) assertNull(t, Commands.find(t))
         val apps = listOf("YouTube", "YouTube Music", "Spotify", "WhatsApp", "Instellingen", "Netflix", "Maps")
         assertEquals("YouTube", Mend.best("jouw tube", apps)?.let { apps[it] }); assertEquals("YouTube", Mend.best("joe tube", apps)?.let { apps[it] }); assertEquals("YouTube", Mend.best("jouw tupe", apps)?.let { apps[it] }); assertEquals("Spotify", Mend.best("spotifai", apps)?.let { apps[it] }); assertEquals("Netflix", Mend.best("net flikx", apps)?.let { apps[it] }); assertNull(Mend.best("rekenmachine", apps))
     }

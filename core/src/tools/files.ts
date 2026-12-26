@@ -6,9 +6,9 @@ import type { SettingsStore } from '../config.ts';
 import { HttpError } from '../lib/http.ts';
 import { cmpVersion, fmtBytes, id } from '../lib/util.ts';
 
-const WIN = process.platform === 'win32';
-const SENSITIVE = [/[\\/]\.ssh([\\/]|$)/i, /[\\/]\.gnupg([\\/]|$)/i, /[\\/]\.aws[\\/]credentials/i, /[\\/]\.(netrc|pgpass|git-credentials)$/i, /[\\/]\.kube[\\/]config$/i, /[\\/]\.docker[\\/]config\.json$/i, /[\\/](Login Data|Cookies|key4\.db|logins\.json|Web Data)$/i, /^\/etc\/(shadow|gshadow|sudoers)/, /^\/(proc|sys|dev)([\\/]|$)/, /[\\/]System32[\\/]config([\\/]|$)/i, /[\\/]Microsoft[\\/](Credentials|Protect|Vault)([\\/]|$)/i, /[\\/](id_rsa|id_ed25519|id_ecdsa)$/i, /\.(kdbx|pfx|p12|keystore|jks)$/i];
-const SYSTEM_WRITE = WIN ? [/^[a-z]:[\\/]windows([\\/]|$)/i, /^[a-z]:[\\/]program files/i, /^[a-z]:[\\/]?$/i] : [/^\/(bin|boot|lib|lib64|sbin|usr|etc|run|var\/lib)([\\/]|$)/, /^\/$/];
+const WIN = process.platform === 'win32', MAC = process.platform === 'darwin';
+const SENSITIVE = [/[\\/]\.ssh([\\/]|$)/i, /[\\/]\.gnupg([\\/]|$)/i, /[\\/]\.aws[\\/]credentials/i, /[\\/]\.(netrc|pgpass|git-credentials)$/i, /[\\/]\.kube[\\/]config$/i, /[\\/]\.docker[\\/]config\.json$/i, /[\\/](Login Data|Cookies|key4\.db|logins\.json|Web Data)$/i, /* macOS keeps /etc under /private and does not care about capitals */ /^(\/private)?\/etc\/(shadow|gshadow|sudoers|master\.passwd)/i, /[\\/]Library[\\/]Keychains([\\/]|$)/i, /^\/private\/var\/db\/dslocal([\\/]|$)/i, /^\/(proc|sys|dev)([\\/]|$)/, /[\\/]System32[\\/]config([\\/]|$)/i, /[\\/]Microsoft[\\/](Credentials|Protect|Vault)([\\/]|$)/i, /[\\/](id_rsa|id_ed25519|id_ecdsa)$/i, /\.(kdbx|pfx|p12|keystore|jks)$/i];
+const SYSTEM_WRITE = WIN ? [/^[a-z]:[\\/]windows([\\/]|$)/i, /^[a-z]:[\\/]program files/i, /^[a-z]:[\\/]?$/i] : MAC ? [/^(\/private)?\/(bin|sbin|usr|etc|var\/(db|lib|root)|System|Library)([\\/]|$)/i, /^\/$/] : [/^\/(bin|boot|lib|lib64|sbin|usr|etc|run|var\/lib)([\\/]|$)/, /^\/$/];
 const SKIP = new Set(['node_modules', '.git', '.cache', 'AppData', '$Recycle.Bin', 'System Volume Information', '__pycache__', '.venv', '.gradle', '.npm']);
 export const TYPES: Record<string, string[]> = {
   Afbeeldingen: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg', 'heic', 'tif', 'tiff', 'raw', 'ico'], Documenten: ['pdf', 'doc', 'docx', 'odt', 'txt', 'md', 'rtf', 'epub'], Spreadsheets: ['xls', 'xlsx', 'ods', 'csv'], Presentaties: ['ppt', 'pptx', 'odp', 'key'],

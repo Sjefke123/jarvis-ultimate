@@ -8,7 +8,7 @@ class SpeechGate {
         n++; if (n <= 3) { low = minOf(low, rms); if (n == 3) floor = low.coerceIn(40.0, 1500.0) }
         if (rms > floor * 2.2 + 150) { voiced++; sum += rms; quiet = 0 } else quiet++
         if (n > 3) floor = if (rms < floor) floor * 0.7 + rms * 0.3 else floor * 1.015
-        return if (voiced >= 3 && quiet >= (if (patient) 55 else 11) || n >= 300) Step.END else if (voiced < 3 && n > 70) Step.NOTHING else Step.GO
+        return if (voiced >= 3 && quiet >= (if (patient) 55 else 8) || n >= 300) Step.END else if (voiced < 3 && n > 70) Step.NOTHING else Step.GO
     }
 }
 

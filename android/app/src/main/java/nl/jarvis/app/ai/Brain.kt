@@ -55,7 +55,7 @@ class Brain(private val app: App) {
             if (images.isEmpty() && !seeing && Selfmade.no(text)) app.factory.undo()?.let { return finish(chat, text, at, it, true, obj("quick" to "skill", "ms" to System.currentTimeMillis() - at), t) }
             // An email goes out exactly as said, without repaired words.
             if (images.isEmpty() && !seeing) (Browse.letter(text)?.let { PhoneCommand.Tool("email_send", mapOf("to" to it.to, "subject" to it.subject, "text" to it.text)) } ?: Commands.find(meant))?.let { c ->
-                val r = when (c) { is PhoneCommand.Say -> c.text; is PhoneCommand.Tool -> try { app.tools.say(app.tools.run(c.name, JSONObject(c.args))) } catch (e: ApiError) { if (e.code == "unknown_app" && choose(PhoneBot.MAIN).isNotEmpty()) null else e.message!! } }
+                val r = when (c) { is PhoneCommand.Say -> c.text; is PhoneCommand.Tool -> try { app.tools.say(app.tools.run(c.name, JSONObject(c.args))) } catch (e: ApiError) { if (e.code in setOf("unknown_app", "no_home") && choose(PhoneBot.MAIN).isNotEmpty()) null else e.message!! } }
                 if (r != null) { app.store.addMessage(chat, "user", text, at = at); val m = obj("quick" to "telefoon", "ms" to System.currentTimeMillis() - at); app.store.addMessage(chat, "assistant", r, m); return t.done(r, true, m, chat) }
             }
             if (images.isEmpty() && !seeing) app.skills.match(meant)?.let { h ->

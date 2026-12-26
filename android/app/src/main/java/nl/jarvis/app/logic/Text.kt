@@ -60,6 +60,11 @@ sealed class PhoneCommand {
 }
 object Commands {
     fun strip(t: String) = t.trim().lowercase().replace(Regex("^(hey|hé|hee|hi|oké|ok)?[ ,]*jarvis[ ,!]*"), "").replace(Regex("^(kun|kan|wil|zou) (je|jij|u) "), "").replace(Regex("[ ,]*(alsjeblieft|graag|please|aub)\\b"), "").trim(' ', '.', '!', '?')
+    /** True when more words can't change what [text] asks, so it may be done at once. */
+    fun finished(text: String): Boolean {
+        val c = find(text) ?: return false; val end = Regex("\\b(aan|uit|on|off)$").containsMatchIn(strip(text))
+        return c is PhoneCommand.Say && !strip(text).endsWith("laat") || c is PhoneCommand.Tool && end && c.name in setOf("phone_flashlight", "home_control")
+    }
     /** As said, or else with misspelled and misheard words repaired. */
     fun find(text: String): PhoneCommand? = match(text) ?: Mend.text(text).let { if (it == text.lowercase()) null else match(it) }
     private fun now(p: String, l: String) = java.text.SimpleDateFormat(p, java.util.Locale(l)).format(java.util.Date())
@@ -87,6 +92,8 @@ object Commands {
         if (Regex("\\b(zaklamp|flashlight|torch)\\b").containsMatchIn(t)) { if (Regex("\\b(uit|off)\\b").containsMatchIn(t)) return PhoneCommand.Tool("phone_flashlight", mapOf("on" to false)); if (Regex("\\b(aan|on|zaklamp)\\b").containsMatchIn(t)) return PhoneCommand.Tool("phone_flashlight", mapOf("on" to true)) }
         if (Regex("^(hoe ?veel|wat is|hoe vol is|how much|what is|what's)?.*\\b(batterij|accu|battery)\\b.*").matches(t) && t.split(' ').size <= 9 && !Regex("tip|bespa|langer|save").containsMatchIn(t)) return PhoneCommand.Tool("phone_battery", emptyMap())
         Times.timer(t)?.let { return PhoneCommand.Tool("phone_timer", mapOf("seconds" to it)) }; Times.alarm(t)?.let { (h, m) -> return PhoneCommand.Tool("phone_alarm", mapOf("hour" to h, "minute" to m)) }
+        Home.container(t)?.let { (act, name) -> return if (act.isEmpty()) PhoneCommand.Tool("server_containers", emptyMap()) else PhoneCommand.Tool("server_container", mapOf("name" to name, "action" to act)) }
+        Home.command(t)?.let { (act, what, value) -> return PhoneCommand.Tool("home_control", mapOf("name" to what, "action" to act, "value" to value)) }
         if (!Regex("\\b(pc|computer|laptop|tv|server)\\b").containsMatchIn(t)) {
             Regex("^(?:zet |stel |set |turn )?(?:het |de |the )?(?:media ?)?(?:volume|geluid)(?: van (?:mijn |de )?telefoon)? (?:in )?(?:op|naar|to|at) (\\d{1,3}) ?(?:%|procent|percent)?$").find(t)?.let { return PhoneCommand.Tool("phone_volume", mapOf("percent" to it.groupValues[1].toInt().coerceAtMost(100))) }
             Regex("^(?:zet |maak |doe |turn )?(?:het |de |the |it )?(?:media ?)?(?:volume|geluid|muziek|music)?(?: (?:een )?(?:beetje|wat|a bit|a little))* ?(zachter|harder|omhoog|omlaag|louder|quieter|up|down)$").find(t)?.let { if (t.contains(' ') || t in setOf("zachter", "harder", "louder", "quieter")) return PhoneCommand.Tool("phone_volume", mapOf("step" to if (it.groupValues[1] in setOf("harder", "omhoog", "louder", "up")) 20 else -20)) }
