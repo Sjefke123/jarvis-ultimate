@@ -3,6 +3,7 @@ package nl.jarvis.app.ai
 import nl.jarvis.app.App
 import nl.jarvis.app.data.newId
 import nl.jarvis.app.device.By
+import nl.jarvis.app.device.Progress
 import nl.jarvis.app.logic.*
 import nl.jarvis.app.device.Asks
 import nl.jarvis.app.service.Eyes
@@ -42,7 +43,7 @@ class Brain(private val app: App) {
 
     /** Runs on a background thread and always ends with [Turn.done]. */
     fun send(text: String, chat0: String, images: List<String>, voice: Boolean, t: Turn) {
-        stopped = false; active = true; pcChat = ""; val chat = chat0.ifEmpty { newId("cnv") }; app.servers.access.begin(chat); val at = System.currentTimeMillis()
+        Progress.add(app, "chat"); stopped = false; active = true; pcChat = ""; val chat = chat0.ifEmpty { newId("cnv") }; app.servers.access.begin(chat); val at = System.currentTimeMillis()
         // Someone who talks Dutch gets a Dutch app, also on a phone that is set to English.
         val turned = !app.prefs.langSet && Tongue.sure(text)?.let { it != app.prefs.lang && (it == "nl" || app.phoneLang == "en") } == true; if (turned) app.prefs.lang = Tongue.sure(text)!!
         try {
@@ -60,7 +61,7 @@ class Brain(private val app: App) {
             }
             if (images.isEmpty() && !seeing) app.skills.match(meant)?.let { h ->
                 t.route((if (nl) "Skill · " else "Skill · ") + (app.skills[h.skill]?.let { app.skills.man(it).s("name") } ?: h.skill), true); var ok = true
-                val r = try { app.skills.say(app.skills.run(h.skill, h.action, JSONObject(h.args))) } catch (e: Exception) { ok = false; e.message ?: "Mislukt" }; val m = obj("skill" to h.skill, "quick" to "skill", "ms" to System.currentTimeMillis() - at); if (!ok) m.put("error", true); app.store.addMessage(chat, "user", text, at = at); app.store.addMessage(chat, "assistant", r, m); return t.done(r, ok, m, chat)
+                val r = try { app.skills.say(app.skills.run(h.skill, h.action, JSONObject(h.args))).also { Progress.add(app, "skillrun") } } catch (e: Exception) { ok = false; e.message ?: "Mislukt" }; val m = obj("skill" to h.skill, "quick" to "skill", "ms" to System.currentTimeMillis() - at); if (!ok) m.put("error", true); app.store.addMessage(chat, "user", text, at = at); app.store.addMessage(chat, "assistant", r, m); return t.done(r, ok, m, chat)
             }
             val bot = PhoneBot.pick(text); val order = choose(bot).let { o -> /* what changes every day a model on the phone cannot know */ if (seeing) o.filter { it != "pc" && (shot.isEmpty() || it == "online") } else if (o.firstOrNull() == "phone" && Honest.live(meant)) o.sortedBy { it == "phone" } else o }; if (order.isEmpty() && view.isNotEmpty()) return finish(chat, text, at, (if (nl) "Er is nog geen AI die het kan uitleggen. Dit staat er:\n" else "There is no AI yet that can explain it. This is what it says:\n") + view.substringAfter('\n').take(900), true, JSONObject(), t); if (order.isEmpty()) return finish(chat, text, at, nothing(bot), false, obj("error" to true), t)
             var last: ApiError? = null

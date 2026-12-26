@@ -1,5 +1,6 @@
 package nl.jarvis.app.ui
 
+import nl.jarvis.app.device.Progress
 import nl.jarvis.app.voice.Ears
 import nl.jarvis.app.voice.OwnVoice
 import nl.jarvis.app.service.Notes
@@ -37,6 +38,7 @@ object Sheets {
 class MoreScreen(m: MainActivity) : Screen(m) {
     override val title get() = t("Meer", "More")
     override fun build(): View { val p = app.prefs; val r = app.local.power(); return ui.page(
+        ui.group(ui.item(R.drawable.ic_zap, t("Arena en quests", "Arena and quests"), Progress.view(app).let { t("Niveau ${Arena.level(it.xp)} · train je model en vecht", "Level ${Arena.level(it.xp)} · train your model and fight") }, ui.arrow()) { m.open(ArenaScreen(m)) }),
         ui.group(ui.item(R.drawable.ic_monitor, if (p.paired) app.pc.host else t("Computer koppelen", "Link computer"), if (p.paired) (if (app.pc.online) t("Verbonden", "Connected") else t("Niet bereikbaar", "Not reachable")) else t("Voor alle agents, skills en bediening op afstand", "For all agents, skills and remote control"), ui.arrow()) { m.open(PairScreen(m)) },
             ui.item(R.drawable.ic_globe, t("AI kiezen", "Choose AI"), t("API of je telefoon. Wisselt vanzelf met wifi", "API or your phone. Switches by itself with wifi"), ui.arrow()) { m.open(SourcesScreen(m)) },
             ui.item(R.drawable.ic_cpu, t("AI op je telefoon", "AI on your phone"), t("Modellen ophalen en per bot kiezen · ", "Fetch models and choose per bot · ") + (if (nl) r.nl else r.en), ui.arrow()) { m.open(ModelsScreen(m)) }, ui.item(R.drawable.ic_zap, t("Snelheid en offline", "Speed and offline"), if (app.offline) t("Alles op deze telefoon", "Everything on this phone") else t("Sneller maken, GPU of CPU, zonder internet", "Make it faster, GPU or CPU, without internet"), ui.arrow()) { m.open(SpeedScreen(m)) }),

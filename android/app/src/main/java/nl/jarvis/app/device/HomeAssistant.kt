@@ -61,6 +61,7 @@ class HomeAssistant(private val app: App) {
             val body = obj("entity_id" to e.id); if (action == "set_temperature") body.put("temperature", value.toDoubleOrNull()?.takeIf { it in 5.0..30.0 } ?: throw ApiError(400, t("Kies een temperatuur van 5 tot 30.", "Choose a temperature from 5 to 30.")))
             call(url, app.secrets["homeassistant"]!!, "/api/services/$domain/$action", body)
         }
+        Progress.add(app, "home")
         val did = when (action) { "turn_on" -> t("aan", "on"); "turn_off" -> t("uit", "off"); "open_cover" -> t("gaat open", "is opening"); "close_cover" -> t("gaat dicht", "is closing"); "set_temperature" -> t("op $value graden", "set to $value degrees"); else -> t("gedaan", "done") }
         return "$names $did."
     }

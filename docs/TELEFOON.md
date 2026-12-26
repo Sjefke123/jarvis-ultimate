@@ -24,6 +24,14 @@ Docker-containers op je servers (**Meer → Servers**):
 - “Welke containers draaien er?”
 - “Herstart container nginx.” JARVIS vraagt eerst of het mag.
 
+## Arena en quests
+
+**Meer → Arena en quests**
+
+- **Niveaus en quests:** je krijgt punten (XP) voor wat je echt doet: praten met JARVIS, goede antwoorden in de training, gevechten winnen, skills maken.
+- **Trainen:** een model op deze telefoon beantwoordt vragen. Kies onderwerpen, moeilijkheid (1–5), aantal, en eventueel **Auto** (blijft doorgaan). Je kunt eigen vragen toevoegen. Het modelbestand verandert niet: fouten worden voorbeelden die het model de volgende keer meekrijgt.
+- **Vechten:** tegen de Leerling, Meester of Kampioen, je eigen modellen tegen elkaar, of tegen een vriend met een **vechtkaart**. Die stuur je zelf; JARVIS maakt geen verbinding met anderen. Een kaart is een spelletje, geen bewijs: wie wil kan vals spelen.
+
 ## App bijwerken
 
 **Meer → App bijwerken** kijkt of er een nieuwe versie is.
