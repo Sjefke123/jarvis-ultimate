@@ -2,6 +2,7 @@ package nl.jarvis.app.device
 
 import nl.jarvis.app.App
 import nl.jarvis.app.logic.Arena
+import nl.jarvis.app.logic.MyAI
 import org.json.JSONObject
 
 /** Points, quests and lessons, stored only on this phone. */
@@ -17,9 +18,18 @@ object Progress {
     /** Counts something that really happened and pays out the quests it completes. */
     @Synchronized fun add(app: App, metric: String, n: Int = 1, xp: Int = 0) {
         val o = load(app); for (k in listOf("total", "today")) { val m = o.getJSONObject(k); m.put(metric, m.optInt(metric) + n) }
-        var points = o.optInt("xp") + xp; val done = o.getJSONObject("done")
+        var points = o.optInt("xp") + xp + Arena.reward(metric, o.getJSONObject("today").optInt(metric)); val done = o.getJSONObject("done")
         for (q in Arena.QUESTS) if (q.metric == metric && !done.has(q.id) && count(o, q) >= q.goal) { done.put(q.id, true); points += q.xp; app.toast((if (app.nl) "Quest gehaald: " else "Quest done: ") + (if (app.nl) q.nl else q.en) + " +${q.xp} XP") }
-        val up = Arena.level(points) > Arena.level(o.optInt("xp")); o.put("xp", points); save(app, o); if (up) app.toast(if (app.nl) "Niveau ${Arena.level(points)}!" else "Level ${Arena.level(points)}!")
+        val up = Arena.level(points) > Arena.level(o.optInt("xp")); o.put("xp", points); save(app, o); if (up) app.toast(if (app.nl) "Niveau ${Arena.level(points)}!" else "Level ${Arena.level(points)}!"); if (up) app.io { gifts(app) }
+    }
+    /** Puts the present skills of the reached levels in, once; a skill the user removed stays away. */
+    @Synchronized fun gifts(app: App) {
+        val level = Arena.level(load(app).optInt("xp")); val had = app.prefs.state("arena.gifts").split(',').filter { it.isNotEmpty() }.toMutableSet()
+        for ((from, id) in Arena.GIFTS) {
+            if (level < from || id in had || app.skills[id] != null) continue
+            val bundle = app.skills.market().firstOrNull { it.getJSONObject("manifest").getString("id") == id } ?: continue
+            try { app.skills.install(JSONObject(bundle.toString()), "beloning"); had += id; app.prefs.state("arena.gifts", had.joinToString(",")); app.toast((if (app.nl) "Cadeau: skill " else "Present: skill ") + bundle.getJSONObject("manifest").getString("name")) } catch (e: Exception) { android.util.Log.w("JARVIS", "Cadeau-skill $id", e) }
+        }
     }
     private fun count(o: JSONObject, q: Arena.Quest) = o.getJSONObject(if (q.daily) "today" else "total").optInt(q.metric)
     class View(val xp: Int, val wins: Int, val quests: List<Triple<Arena.Quest, Int, Boolean>>)
@@ -31,4 +41,26 @@ object Progress {
     @Synchronized fun learn(app: App, q: Arena.Question) { keep(app, "arena.lessons", lessons(app).filter { it.q != q.q } + q) }
     @Synchronized fun addOwn(app: App, q: String, a: String) { keep(app, "arena.own", own(app).filter { it.q != q } + Arena.Question("eigen", q, a, "")); add(app, "own") }
     fun forget(app: App) { app.prefs.state("arena.lessons", "[]") }
+}
+
+/** The AI the user teaches: its name, facts and tricks. Stored on this phone only. */
+object Mine {
+    private fun load(app: App): org.json.JSONObject = try { org.json.JSONObject(app.prefs.state("myai").ifEmpty { "{}" }) } catch (e: Exception) { org.json.JSONObject() }
+    private fun save(app: App, o: org.json.JSONObject) { app.prefs.state("myai", o.toString()); app.changed("arena") }
+    fun on(app: App) = load(app).optBoolean("on")
+    fun setOn(app: App, v: Boolean) = save(app, load(app).put("on", v))
+    fun name(app: App): String = load(app).optString("name").ifEmpty { if (app.nl) "Mijn AI" else "My AI" }
+    fun rename(app: App, v: String) = save(app, load(app).put("name", v.trim().take(30)))
+    fun facts(app: App): List<MyAI.Fact> { val a = load(app).optJSONArray("facts") ?: return emptyList(); return (0 until a.length()).map { a.getJSONObject(it).let { f -> MyAI.Fact(f.getString("q"), f.getString("a")) } } }
+    private fun keep(app: App, l: List<MyAI.Fact>) = save(app, load(app).put("facts", org.json.JSONArray(l.takeLast(500).map { org.json.JSONObject().put("q", it.q).put("a", it.a) })))
+    @Synchronized fun teach(app: App, q: String, a: String) = keep(app, facts(app).filter { !it.q.equals(q, true) } + MyAI.Fact(q, a))
+    fun taught(app: App): Map<String, Int> { val t = load(app).optJSONObject("tricks") ?: return emptyMap(); return MyAI.TRICKS.associate { it.id to t.optInt(it.id) } }
+    @Synchronized fun example(app: App, trick: String) { val o = load(app); val t = o.optJSONObject("tricks") ?: org.json.JSONObject(); t.put(trick, t.optInt(trick) + 1); save(app, o.put("tricks", t)) }
+    fun game(app: App): nl.jarvis.app.logic.Tic {
+        val t = nl.jarvis.app.logic.Tic(); try { val o = org.json.JSONObject(app.prefs.state("myai.tic").ifEmpty { "{}" }); t.games = o.optInt("games"); val m = o.optJSONObject("m"); if (m != null) for (k in m.keys()) { val a = m.getJSONArray(k); t.memory[k] = IntArray(9) { a.getInt(it) } } } catch (e: Exception) { }
+        return t
+    }
+    fun keep(app: App, t: nl.jarvis.app.logic.Tic) { val m = org.json.JSONObject(); for ((k, v) in t.memory) m.put(k, org.json.JSONArray(v.toList())); app.prefs.state("myai.tic", org.json.JSONObject().put("games", t.games).put("m", m).toString()) }
+    fun answer(app: App, q: String): String? = MyAI.answer(q, facts(app), taught(app))
+    fun reset(app: App) { app.prefs.state("myai.tic", ""); val on = on(app); save(app, org.json.JSONObject().put("on", on).put("name", load(app).optString("name"))) }
 }

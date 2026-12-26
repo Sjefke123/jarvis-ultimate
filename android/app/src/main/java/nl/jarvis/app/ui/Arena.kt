@@ -4,13 +4,16 @@ import android.content.Intent
 import android.view.View
 import android.widget.LinearLayout
 import nl.jarvis.app.R
+import nl.jarvis.app.device.Mine
 import nl.jarvis.app.device.Progress
 import nl.jarvis.app.device.Trainer
 import nl.jarvis.app.logic.Arena
+import nl.jarvis.app.logic.MyAI
+import nl.jarvis.app.logic.Tic
 import nl.jarvis.app.logic.PhoneModel
 
-/** Levels and quests, training the model on this phone, and fights. */
-class ArenaScreen(m: MainActivity) : Screen(m) {
+/** Levels and quests, the AI the user teaches, training and fights. */
+class ArenaScreen(m: MainActivity, start: String = "niveaus") : Screen(m) {
     override val title get() = t("Arena en quests", "Arena and quests"); private lateinit var head: LinearLayout; private lateinit var body: LinearLayout
     private val trainer = Trainer(app); @Volatile private var busy = false
     private fun set(k: String, d: String) = app.prefs.state("arena.set.$k").ifEmpty { d }
@@ -20,98 +23,220 @@ class ArenaScreen(m: MainActivity) : Screen(m) {
     private var auto get() = set("auto", "0") == "1"; set(v) = keep("auto", if (v) "1" else "0")
     private var cats get() = set("cats", Arena.CATS.joinToString(",")).split(',').filter { it.isNotEmpty() }; set(v) = keep("cats", v.joinToString(","))
     private var chosen get() = set("model", ""); set(v) = keep("model", v)
-    private fun model(): PhoneModel? = trainer.models().let { l -> l.firstOrNull { it.id == chosen } ?: trainer.default() }
+    private fun model(): PhoneModel? = trainer.models().let { l -> l.firstOrNull { it.id == chosen } ?: l.maxByOrNull { it.quality } }
 
-    override fun build(): View { head = ui.col(gap = 10); body = ui.col(gap = 10); top(); menu(); return ui.page(head, body).first }
-    override fun hidden() { trainer.stop = true }
+    private var page = start
+    override fun build(): View { head = ui.col(gap = 10); body = ui.col(gap = 10); top(); menu(); app.io { Progress.gifts(app) }; return ui.page(head, body).first }
+    override fun hidden() { trainer.stop = true; round++ }
+    /** Grows when a screen changes, so a running auto-trainer of the old screen stops. */
+    private var round = 0
+    private fun floor(l: Int) = if (l <= 1) 0 else Arena.need(l - 1)
+    private fun level() = Arena.level(Progress.view(app).xp)
+    private fun seed() = (System.nanoTime() % 1_000_000_000).toInt()
+    private fun bar(pct: Int): View = android.widget.ProgressBar(m, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100; progress = pct.coerceIn(0, 100); progressTintList = android.content.res.ColorStateList.valueOf(C.ACCENT) }
     private fun top() {
         val v = Progress.view(app); val l = Arena.level(v.xp)
-        head.swap(ui.card(ui.text(t("Niveau $l · ${Arena.rank(v.wins, true)}", "Level $l · ${Arena.rank(v.wins, false)}"), 20, C.BRIGHT, true), ui.note(t("${v.xp} XP · nog ${Arena.need(l) - v.xp} tot niveau ${l + 1} · ${v.wins} gewonnen", "${v.xp} XP · ${Arena.need(l) - v.xp} to level ${l + 1} · ${v.wins} won")), gap = 4))
+        head.swap(ui.card(ui.text(t("Niveau $l · ${Arena.rank(v.wins, true, l)}", "Level $l · ${Arena.rank(v.wins, false, l)}"), 20, C.BRIGHT, true), bar((v.xp - floor(l)) * 100 / (Arena.need(l) - floor(l))),
+            ui.note(t("${v.xp} XP · nog ${Arena.need(l) - v.xp} tot niveau ${l + 1}", "${v.xp} XP · ${Arena.need(l) - v.xp} to level ${l + 1}")), gap = 6))
     }
-    private fun quests(daily: Boolean): View = ui.group(*Progress.view(app).quests.filter { it.first.daily == daily }.map { (q, n, done) -> ui.item(if (done) R.drawable.ic_check else R.drawable.ic_zap, t(q.nl, q.en), if (done) t("Gehaald", "Done") else "$n / ${q.goal} · +${q.xp} XP") }.toTypedArray())
-
+    private fun tabs(): View {
+        val all = listOf("niveaus" to t("Niveaus", "Levels"), "ai" to t("Mijn AI", "My AI"), "spelen" to t("Spelen", "Play"), "vechten" to t("Vechten", "Fight"))
+        return ui.col(*all.chunked(2).map { pair -> ui.row(*pair.map { (id, name) -> ui.grow(ui.chip(name, page == id) { page = id; menu() }) }.toTypedArray(), gap = 8) }.toTypedArray(), gap = 8)
+    }
     private fun menu() {
-        busy = false; top(); val m = model()
-        val v = ArrayList<View>()
-        v += ui.section(t("Quests van vandaag", "Today's quests")); v += quests(true); v += ui.section(t("Missies", "Missions")); v += quests(false)
-        v += ui.section(t("Jouw model", "Your model"))
-        if (m == null) { v += ui.note(t("Trainen en vechten gebeurt met een model op deze telefoon. Haal er eerst een op.", "Training and fighting use a model on this phone. Fetch one first.")); v += ui.button(t("Model ophalen", "Fetch a model")) { this.m.open(ModelsScreen(this.m)) } }
-        else {
-            val all = trainer.models()
-            v += ui.group(ui.item(R.drawable.ic_cpu, m.name, if (all.size > 1) t("Tik om een ander te kiezen", "Tap to choose another") else t("Op deze telefoon", "On this phone")) { if (all.size > 1) ui.choose(t("Jouw model", "Your model"), all.map { Triple(it.name, "${it.mb} MB", it.id == m.id) }) { i -> chosen = all[i].id; menu() } })
-        }
-        v += ui.section(t("Instellingen van de vragen", "Question settings"))
-        v += ui.col(*(Arena.CATS.map { c -> ui.switchItem(0, when (c) { "rekenen" -> t("Rekenen", "Maths"); "logica" -> t("Logica", "Logic"); else -> t("Woorden", "Words") }, "", c in cats) { on -> cats = if (on) cats + c else (cats - c).ifEmpty { listOf(c) } } }.toTypedArray()))
-        v += ui.slider(t("Hoe moeilijk", "How hard"), 1, 5, level, { n -> t("Niveau $n van 5", "Level $n of 5") }) { level = it }
-        v += ui.slider(t("Aantal vragen", "Number of questions"), 5, 50, count, { "$it" }) { count = it }
-        if (m != null) {
-            v += ui.group(ui.switchItem(R.drawable.ic_refresh, t("Auto: blijf trainen", "Auto: keep training"), t("Tot je op Stoppen tikt of de batterij laag is", "Until you tap Stop or the battery is low"), auto) { auto = it })
-            v += ui.button(t("Trainen", "Train"), icon = R.drawable.ic_zap) { train(m) }
-            v += ui.section(t("Vechten", "Fight"))
-            v += ui.button(t("Tegen de Leerling (4 van 10)", "Against the Student (4 of 10)"), false) { boss(m, t("Leerling", "Student"), 4) }
-            v += ui.button(t("Tegen de Meester (7 van 10)", "Against the Master (7 of 10)"), false) { boss(m, t("Meester", "Master"), 7) }
-            v += ui.button(t("Tegen de Kampioen (9 van 10)", "Against the Champion (9 of 10)"), false) { boss(m, t("Kampioen", "Champion"), 9) }
-            if (trainer.models().size > 1) v += ui.button(t("Mijn modellen tegen elkaar", "My models against each other"), false) { duel(m) }
-            v += ui.button(t("Maak mijn vechtkaart", "Make my fight card"), false, icon = R.drawable.ic_link) { share(m) }
-            val paste = ui.field(t("Plak hier de kaart van een vriend", "Paste a friend's card here"), multi = true)
-            v += paste; v += ui.button(t("Vecht tegen deze kaart", "Fight this card"), false) { val c = Arena.read(paste.text.toString()); if (c == null) app.toast(t("Dit is geen hele vechtkaart.", "This is not a whole fight card.")) else friend(m, c) }
-        }
-        v += ui.section(t("Eigen vragen en lessen", "Your questions and lessons"))
-        val q = ui.field(t("Jouw vraag", "Your question")); val a = ui.field(t("Het goede antwoord (kort)", "The right answer (short)"))
-        v += q; v += a; v += ui.button(t("Vraag toevoegen", "Add question"), false) { if (q.text.isBlank() || a.text.isBlank()) app.toast(t("Vul de vraag en het antwoord in.", "Enter the question and the answer.")) else { Progress.addOwn(app, q.text.toString().trim(), a.text.toString().trim()); q.setText(""); a.setText(""); app.toast(t("Toegevoegd. Hij zit in de training.", "Added. It is part of the training.")); menu() } }
-        v += ui.note(t("${Progress.own(app).size} eigen vragen · ${Progress.lessons(app).size} lessen. Trainen verandert het modelbestand niet: fouten worden voorbeelden die het model de volgende keer meekrijgt. Alles blijft op deze telefoon.", "${Progress.own(app).size} own questions · ${Progress.lessons(app).size} lessons. Training does not change the model file: mistakes become examples the model gets next time. Everything stays on this phone."))
-        if (Progress.lessons(app).isNotEmpty()) v += ui.button(t("Lessen wissen", "Clear lessons"), false, danger = true) { ui.confirm(t("Lessen wissen?", "Clear lessons?"), t("Het model begint weer zonder voorbeelden.", "The model starts without examples again."), t("Wissen", "Clear"), true) { Progress.forget(app); menu() } }
+        busy = false; round++; top()
+        val v = ArrayList<View>(); v += tabs()
+        when (page) { "ai" -> myAi(v); "spelen" -> games(v); "vechten" -> fights(v); else -> levels(v) }
         body.swap(*v.toTypedArray())
     }
 
-    private fun questions(seed: Int, mine: Boolean): List<Arena.Question> {
-        val made = Arena.set(seed, level, count, cats); return if (!mine) made else (Progress.own(app).shuffled().take(count / 2) + made).take(count)
+    // ---- levels and quests -------------------------------------------------------------------------------------------------
+    private fun quests(daily: Boolean): View = ui.group(*Progress.view(app).quests.filter { it.first.daily == daily }.map { (q, n, done) -> ui.item(if (done) R.drawable.ic_check else R.drawable.ic_zap, t(q.nl, q.en), if (done) t("Gehaald", "Done") else "$n / ${q.goal} · +${q.xp} XP") }.toTypedArray())
+    private fun levels(v: ArrayList<View>) {
+        val l = level()
+        v += ui.section(t("Quests van vandaag", "Today's quests")); v += quests(true)
+        v += ui.section(t("Missies", "Missions")); v += quests(false)
+        v += ui.section(t("Wat je per niveau krijgt", "What each level gives"))
+        v += ui.group(*Arena.STEPS.map { s -> ui.item(if (l >= s.level) R.drawable.ic_check else R.drawable.ic_lock, t("Niveau ${s.level}", "Level ${s.level}"), t(s.nl, s.en), tint = if (l >= s.level) C.ACCENT else C.MUTED) }.toTypedArray())
     }
+
+    // ---- my own AI ----------------------------------------------------------------------------------------------------------
+    private fun myAi(v: ArrayList<View>) {
+        val name = Mine.name(app); val taught = Mine.taught(app); val known = taught.values.count { it >= MyAI.NEEDED }; val facts = Mine.facts(app)
+        v += ui.card(ui.text(name, 18, C.TEXT, true), ui.note(if (known == 0 && facts.isEmpty()) t("Hij weet nog niets. Jij gaat hem alles leren.", "It knows nothing yet. You are going to teach it everything.") else t("Kan $known van ${MyAI.TRICKS.size} trucs en kent ${facts.size} weetjes.", "Knows $known of ${MyAI.TRICKS.size} tricks and ${facts.size} facts.")), gap = 4)
+        v += ui.note(t("Zo werkt het: 1. Kies een truc. 2. Tik het goede antwoord. 3. Na ${MyAI.NEEDED} keer goed kan hij het zelf. Het is een spel om te snappen hoe leren werkt, geen grote AI.", "How it works: 1. Pick a trick. 2. Tap the right answer. 3. After ${MyAI.NEEDED} right ones it can do it itself. It is a game to see how learning works, not a big AI."))
+        v += ui.button(t("Praat met $name (met je stem)", "Talk to $name (with your voice)"), icon = R.drawable.ic_mic) { Mine.setOn(app, true); m.talk(true) }
+        v += ui.button(t("Speel en train: boter, kaas en eieren", "Play and train: noughts and crosses"), false, icon = R.drawable.ic_zap) { tic() }
+        v += ui.button(t("Maak een skill voor je AI", "Make a skill for your AI"), false, icon = R.drawable.ic_puzzle) { m.open(SkillsScreen(m)) }
+        v += ui.button(t("Laat JARVIS een eigen spel maken", "Have JARVIS make a game"), false, icon = R.drawable.ic_app) { m.open(MakeScreen(m)) }
+        teacher(v)
+        v += ui.group(ui.switchItem(R.drawable.ic_chat, t("Praat met $name", "Talk to $name"), t("Aan: antwoorden komen van jouw AI. Uit: gewone JARVIS", "On: answers come from your AI. Off: normal JARVIS"), Mine.on(app)) { Mine.setOn(app, it) })
+        v += ui.section(t("Trucs leren", "Teach tricks"))
+        v += ui.group(*MyAI.TRICKS.map { tr -> val n = taught[tr.id] ?: 0; ui.item(if (n >= MyAI.NEEDED) R.drawable.ic_check else R.drawable.ic_zap, t(tr.nl, tr.en), if (n >= MyAI.NEEDED) t("Kan hij", "It can do this") else "$n / ${MyAI.NEEDED}", ui.arrow()) { teach(tr) } }.toTypedArray())
+        v += ui.section(t("Weetje leren", "Teach a fact"))
+        val q = ui.field(t("Vraag, bijvoorbeeld: hoe heet mijn hond", "Question, for example: what is my dog called")); val a = ui.field(t("Antwoord", "Answer"))
+        v += q; v += a; v += ui.button(t("Leer dit", "Teach this")) { if (q.text.isBlank() || a.text.isBlank()) app.toast(t("Vul allebei in.", "Fill in both.")) else { Mine.teach(app, q.text.toString().trim(), a.text.toString().trim()); Progress.add(app, "own"); menu() } }
+        val ask = ui.field(t("Test hem: stel een vraag", "Test it: ask a question")); val said = ui.text("", 16, C.BRIGHT, true)
+        v += ask; v += ui.button(t("Vraag", "Ask"), false) { said.text = Mine.answer(app, ask.text.toString()) ?: t("Dat weet ik nog niet.", "I don't know that yet.") }; v += said
+        v += ui.button(t("Naam veranderen", "Change name"), false) { val f = ui.field(t("Naam", "Name"), name); var d: android.app.Dialog? = null; d = ui.sheet(t("Hoe heet je AI?", "What is your AI called?"), f, ui.button(t("Opslaan", "Save")) { Mine.rename(app, f.text.toString()); d?.dismiss(); menu() }) }
+        v += ui.button(t("Opnieuw beginnen", "Start over"), false, danger = true) { ui.confirm(t("Alles vergeten?", "Forget everything?"), t("Je AI vergeet alle trucs en weetjes.", "Your AI forgets all tricks and facts."), t("Vergeten", "Forget"), true) { Mine.reset(app); tic = null; menu() } }
+    }
+    /** A smarter AI thinks of questions; the user decides what is right before anything is learned. */
+    private fun teacher(v: ArrayList<View>) {
+        v += ui.section(t("Leraar", "Teacher")); v += ui.note(t("Een slimmere AI (online of op je telefoon) bedenkt vragen over een onderwerp. Jij keurt elke vraag goed of verbetert hem.", "A smarter AI (online or on your phone) thinks of questions about a subject. You approve or correct each one."))
+        val topic = ui.field(t("Onderwerp, bijvoorbeeld: dieren", "Subject, for example: animals")); v += topic
+        v += ui.button(t("Maak 5 vragen", "Make 5 questions"), false, icon = R.drawable.ic_brain) {
+            val about = topic.text.toString().trim(); if (about.isEmpty()) return@button app.toast(t("Vul een onderwerp in.", "Enter a subject.")); if (!app.brain.ready()) return@button app.toast(t("Er is nog geen AI ingesteld. Kies er een bij Meer, AI kiezen.", "No AI is set up. Choose one under More, Choose AI."))
+            val me = ++round; body.swap(ui.text(t("De leraar denkt na…", "The teacher is thinking…"), 18, C.BRIGHT, true), ui.button(t("Stoppen", "Stop"), false) { menu() })
+            load({ val o = app.brain.json("Je bent een leraar. Maak 5 korte vragen met een kort, zeker juist antwoord over het onderwerp. Schema: {\"vragen\":[{\"v\":\"vraag\",\"a\":\"antwoord\"}]}", "Onderwerp: $about. Taal: ${if (nl) "Nederlands" else "English"}.", 900) { j -> if ((j.optJSONArray("vragen")?.length() ?: 0) == 0) "\"vragen\" ontbreekt." else null }
+                val a = o.getJSONArray("vragen"); (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { it.optString("v").trim() to it.optString("a").trim() }.filter { it.first.isNotEmpty() && it.second.isNotEmpty() } },
+                { app.toast(it); menu() }) { list -> if (me == round) review(list, 0, 0) }
+        }
+    }
+    private fun review(list: List<Pair<String, String>>, i: Int, learned: Int) {
+        if (i >= list.size) return result(t("${Mine.name(app)} leerde $learned dingen", "${Mine.name(app)} learned $learned things"), t("Vraag het hem maar.", "Go ahead and ask it.")) { menu() }
+        val (q, a) = list[i]; val fix = ui.field(t("Antwoord", "Answer"), a)
+        body.swap(ui.note(t("Vraag ${i + 1} van ${list.size} van de leraar", "Question ${i + 1} of ${list.size} from the teacher")), ui.text(q, 20, C.TEXT, true), ui.note(t("Klopt het antwoord? Zo niet, verbeter het.", "Is the answer right? If not, correct it.")), fix,
+            ui.button(t("Klopt, leer dit", "Right, learn this")) { val x = fix.text.toString().trim(); if (x.isNotEmpty()) { Mine.teach(app, q, x); Progress.add(app, "self") }; review(list, i + 1, learned + if (x.isNotEmpty()) 1 else 0) },
+            ui.button(t("Overslaan", "Skip"), false) { review(list, i + 1, learned) }, ui.button(t("Stoppen", "Stop"), false) { menu() })
+    }
+
+    // ---- a game the AI learns by playing --------------------------------------------------------------------------------
+    private var tic: Tic? = null
+    private fun tic(board: String = Tic.EMPTY, note: String = "") {
+        round++; val g = tic ?: Mine.game(app).also { tic = it }; top(); val name = Mine.name(app); val over = Tic.winner(board)
+        val grid = ui.col(*(0 until 3).map { y -> ui.row(*(0 until 3).map { x -> val i = y * 3 + x; val c = board[i]
+            ui.grow(ui.button(if (c == '.') " " else if (c == 'X') "✕" else "◯", c == 'X') { if (over == null && c == '.') turn(board, i) }) }.toTypedArray(), gap = 8) }.toTypedArray(), gap = 8)
+        body.swap(ui.text(t("Jij bent ◯, $name is ✕", "You are ◯, $name is ✕"), 16, C.TEXT, true), ui.note(t("Zo leert hij: na elk potje worden zijn goede zetten sterker en zijn foute zwakker. ${g.games} potjes gespeeld.", "How it learns: after each game its good moves get stronger and bad ones weaker. ${g.games} games played.")), grid,
+            ui.text(note.ifEmpty { if (over == null) t("Jouw beurt.", "Your turn.") else "" }, 18, C.BRIGHT, true), ui.button(t("Nieuw potje", "New game")) { start() },
+            ui.button(t("Auto-trainer: 500 potjes", "Auto trainer: 500 games"), false, icon = R.drawable.ic_refresh) { autoTic() }, ui.button(t("Klaar", "Done"), false) { menu() })
+    }
+    private fun start() { val g = tic ?: return; g.forget(); val r = kotlin.random.Random(System.nanoTime()); tic(if (r.nextBoolean()) Tic.put(Tic.EMPTY, g.move(Tic.EMPTY, r), 'X') else Tic.EMPTY) }
+    private fun turn(board: String, i: Int) {
+        val g = tic ?: return; val r = kotlin.random.Random(System.nanoTime()); var b = Tic.put(board, i, 'O')
+        if (Tic.winner(b) == null) b = Tic.put(b, g.move(b, r), 'X')
+        val w = Tic.winner(b) ?: return tic(b)
+        g.learn(when (w) { 'X' -> 1; 'O' -> -1; else -> 0 }); Mine.keep(app, g); if (w == 'O') Progress.add(app, "self")
+        tic(b, when (w) { 'O' -> t("Jij wint! ${Mine.name(app)} leert ervan.", "You win! ${Mine.name(app)} learns from it."); 'X' -> t("${Mine.name(app)} wint!", "${Mine.name(app)} wins!"); else -> t("Gelijk.", "A draw.") })
+    }
+    private fun autoTic() {
+        val g = tic ?: return; round++; body.swap(ui.text(t("${Mine.name(app)} speelt 500 potjes…", "${Mine.name(app)} plays 500 games…"), 18, C.BRIGHT, true))
+        val me = round
+        load({ synchronized(g) { g.forget(); val r = kotlin.random.Random(System.nanoTime()); var won = 0; var lost = 0; for (n in 0 until 500) { val x = g.train(r, n % 2 == 0); if (n >= 400) { if (x == 1) won++; if (x == -1) lost++ } }; Mine.keep(app, g); won to lost } }) { (won, lost) -> if (me == round) tic(Tic.EMPTY, t("Laatste 100 potjes: $won gewonnen, $lost verloren.", "Last 100 games: $won won, $lost lost.")) }
+    }
+
+    /** One question, four buttons: the user is the teacher. */
+    private fun teach(tr: MyAI.Trick, note: String = "") {
+        round++; top(); val r = kotlin.random.Random(System.nanoTime()); val q = MyAI.example(tr, r); val n = Mine.taught(app)[tr.id] ?: 0
+        val guess = Mine.answer(app, q.q) ?: t("Geen idee…", "No idea…")
+        val v = ArrayList<View>()
+        v += ui.note(t("${tr.nl}: $n / ${MyAI.NEEDED}", "${tr.en}: $n / ${MyAI.NEEDED}")); v += bar(n * 100 / MyAI.NEEDED)
+        if (note.isNotEmpty()) v += ui.note(note, C.WARN)
+        v += ui.text(q.q, 20, C.TEXT, true); v += ui.note(t("${Mine.name(app)} zegt: $guess", "${Mine.name(app)} says: $guess")); v += ui.note(t("Tik het goede antwoord aan:", "Tap the right answer:"))
+        for (c in MyAI.choices(q, r)) v += ui.button(c, false) {
+            if (c == q.a) { Mine.example(app, tr.id); Progress.add(app, "self"); if (n + 1 == MyAI.NEEDED) app.toast(t("${Mine.name(app)} kan nu: ${tr.nl}!", "${Mine.name(app)} can now do: ${tr.en}!")); teach(tr) }
+            else teach(tr, t("Niet goed, zo leert hij het niet. ${q.how}", "Not right, it won't learn that. ${q.how}"))
+        }
+        if (n >= 2 && n < MyAI.NEEDED) v += ui.button(t("Auto-trainer: doe de rest", "Auto trainer: do the rest"), icon = R.drawable.ic_refresh) { auto(tr) }
+        v += ui.button(t("Klaar", "Done"), false) { menu() }
+        body.swap(*v.toTypedArray())
+    }
+    /** Shows one example after another until the trick sticks; no points, because the phone does the work. */
+    private fun auto(tr: MyAI.Trick) {
+        val me = ++round; val log = ui.col(gap = 8)
+        body.swap(ui.text(t("Auto-trainer: ${tr.nl}", "Auto trainer: ${tr.en}"), 18, C.BRIGHT, true), log, ui.button(t("Stoppen", "Stop"), false) { menu() })
+        fun step() {
+            if (me != round) return
+            if ((Mine.taught(app)[tr.id] ?: 0) >= MyAI.NEEDED) { log.addView(ui.text(t("${Mine.name(app)} kan het nu!", "${Mine.name(app)} can do it now!"), 16, C.BRIGHT, true), 0); return }
+            val q = MyAI.example(tr, kotlin.random.Random(System.nanoTime())); Mine.example(app, tr.id); log.addView(ui.card(ui.note(q.q), ui.text(q.a, 16, C.TEXT, true), ui.note(q.how), gap = 2), 0); app.main.postDelayed(::step, 900)
+        }
+        step()
+    }
+
+    // ---- playing and training -------------------------------------------------------------------------------------------------
+    private fun games(v: ArrayList<View>) {
+        val top = Arena.hardest(level())
+        v += ui.button(t("Speel zelf: 10 vragen", "Play yourself: 10 questions"), icon = R.drawable.ic_zap) { self(0, 0, Arena.set(seed(), minOf(this.level, top), 10, cats)) }
+        v += ui.section(t("Instellingen van de vragen", "Question settings"))
+        v += ui.col(*(Arena.CATS.map { c -> ui.switchItem(0, when (c) { "rekenen" -> t("Rekenen", "Maths"); "logica" -> t("Logica", "Logic"); else -> t("Woorden", "Words") }, "", c in cats) { on -> cats = if (on) cats + c else (cats - c).ifEmpty { listOf(c) } } }.toTypedArray()))
+        v += ui.slider(t("Hoe moeilijk", "How hard"), 1, top, minOf(this.level, top), { n -> t("Moeilijkheid $n van 5", "Difficulty $n of 5") }) { this.level = it }
+        v += ui.slider(t("Aantal vragen", "Number of questions"), 5, 50, count, { "$it" }) { count = it }
+        v += ui.section(t("Echt model op je telefoon trainen", "Train a real model on your phone"))
+        val m = model()
+        if (m == null) { v += ui.note(t("Haal eerst een model op. Dan krijgt het van zijn fouten voorbeelden, en scoort het beter.", "Fetch a model first. It then gets examples of its mistakes and scores better.")); v += ui.button(t("Model ophalen", "Fetch a model"), false) { this.m.open(ModelsScreen(this.m)) } }
+        else {
+            v += ui.group(ui.item(R.drawable.ic_cpu, m.name, t("Tik om een ander te kiezen", "Tap to choose another")) { val all = trainer.models(); ui.choose(t("Welk model?", "Which model?"), all.map { Triple(it.name, "${it.mb} MB", it.id == m.id) }) { i -> chosen = all[i].id; menu() } }, ui.switchItem(R.drawable.ic_refresh, t("Auto: blijf trainen", "Auto: keep training"), t("Tot je stopt of de batterij laag is", "Until you stop or the battery is low"), auto) { auto = it })
+            v += ui.button(t("Model trainen", "Train the model")) { train(Trainer.Fighter(m.name, m)) }
+            v += ui.note(t("${Progress.lessons(app).size} lessen. Het modelbestand verandert niet; fouten worden voorbeelden.", "${Progress.lessons(app).size} lessons. The model file does not change; mistakes become examples."))
+            if (Progress.lessons(app).isNotEmpty()) v += ui.button(t("Lessen wissen", "Clear lessons"), false, danger = true) { Progress.forget(app); menu() }
+        }
+    }
+    /** The user answers the questions: points without any model. */
+    private fun self(i: Int, right: Int, qs: List<Arena.Question>) {
+        round++; top(); if (i >= qs.size) return result(t("$right van ${qs.size} goed", "$right of ${qs.size} right"), t("Elk goed antwoord geeft XP.", "Every right answer gives XP.")) { self(0, 0, Arena.set(seed(), minOf(this.level, Arena.hardest(level())), 10, cats)) }
+        val q = qs[i]; val a = ui.field(t("Jouw antwoord", "Your answer"))
+        body.swap(ui.note(t("Vraag ${i + 1} van ${qs.size}", "Question ${i + 1} of ${qs.size}")), ui.text(q.q, 20, C.TEXT, true), a,
+            ui.button(t("Controleren", "Check")) {
+                if (a.text.isBlank()) app.toast(t("Vul eerst een antwoord in.", "Enter an answer first.")) else {
+                    val ok = Arena.correct(q.a, a.text.toString()); if (ok) Progress.add(app, "self"); top()
+                    body.swap(ui.card(ui.text(if (ok) t("✓ Goed!", "✓ Right!") else t("✗ Het is ${q.a}", "✗ It is ${q.a}"), 20, if (ok) C.BRIGHT else C.WARN, true), ui.note(q.how), gap = 6), ui.button(t("Volgende", "Next")) { self(i + 1, right + if (ok) 1 else 0, qs) }, ui.button(t("Stoppen", "Stop"), false) { menu() })
+                }
+            }, ui.button(t("Stoppen", "Stop"), false) { menu() })
+    }
+
+    // ---- rounds and fights -------------------------------------------------------------------------------------------------
     /** Runs a round while the screen shows each question; [after] gets the score. */
-    private fun play(m: PhoneModel, qs: List<Arena.Question>, learn: Boolean, title: String, after: (Trainer.Score) -> Unit) {
-        if (busy) return; busy = true; trainer.stop = false
-        val line = ui.text(t("Het model wordt gestart…", "Starting the model…"), 16, C.TEXT, true); val log = ui.col(gap = 8)
-        body.swap(ui.text(title, 18, C.BRIGHT, true), line, ui.button(t("Stoppen", "Stop"), false) { trainer.stop = true; app.toast(t("Stopt na deze vraag.", "Stops after this question.")) }, log)
-        load({ trainer.run(m, qs, learn) { i, q, got, ok -> app.main.post { line.text = t("Vraag ${i + 1} van ${qs.size}", "Question ${i + 1} of ${qs.size}"); log.addView(ui.card(ui.note(q.q), ui.text((if (ok) "✓ " else "✗ ") + got.take(80) + if (ok) "" else t("  (goed: ${q.a})", "  (right: ${q.a})"), 15, if (ok) C.BRIGHT else C.WARN), gap = 2), 0) } } },
-            { busy = false; app.toast(it); menu() }) { s -> busy = false; after(s) }
+    private fun play(f: Trainer.Fighter, qs: List<Arena.Question>, learn: Boolean, title: String, after: (Trainer.Score) -> Unit) {
+        if (busy) return; busy = true; trainer.stop = false; val me = ++round
+        val line = ui.text(t("Even wachten…", "One moment…"), 16, C.TEXT, true); val log = ui.col(gap = 8)
+        body.swap(ui.text(title, 18, C.BRIGHT, true), line, ui.button(t("Stoppen", "Stop"), false) { trainer.stop = true }, log)
+        load({ trainer.run(f, qs, learn) { i, q, got, ok -> app.main.post { line.text = t("Vraag ${i + 1} van ${qs.size}", "Question ${i + 1} of ${qs.size}"); log.addView(ui.card(ui.note(q.q), ui.text((if (ok) "✓ " else "✗ ") + got.take(80) + if (ok) "" else t("  (goed: ${q.a})", "  (right: ${q.a})"), 15, if (ok) C.BRIGHT else C.WARN), gap = 2), 0) } } },
+            { busy = false; app.toast(it); menu() }) { s -> busy = false; if (me == round) after(s) }
     }
     private fun result(text: String, sub: String, again: () -> Unit) { top(); body.swap(ui.card(ui.text(text, 20, C.BRIGHT, true), ui.note(sub), gap = 6), ui.button(t("Nog een keer", "Again")) { again() }, ui.button(t("Terug", "Back"), false) { menu() }) }
-    private fun train(m: PhoneModel, rounds: Int = 1, right: Int = 0, total: Int = 0) {
-        play(m, questions((System.nanoTime() % 1_000_000_000).toInt(), true), true, t("Training, ronde $rounds", "Training, round $rounds")) { s ->
+    private fun train(f: Trainer.Fighter, rounds: Int = 1, right: Int = 0, total: Int = 0) {
+        val made = Arena.set(seed(), minOf(level, Arena.hardest(level())), count, cats); val qs = (Progress.own(app).shuffled().take(count / 2) + made).take(count)
+        play(f, qs, true, t("Training, ronde $rounds", "Training, round $rounds")) { s ->
             val r = right + s.right; val n = total + s.total
-            if (auto && !trainer.stop && app.battery().let { it.charging || it.level > 30 }) train(m, rounds + 1, r, n)
-            else result(t("$r van $n goed", "$r of $n right"), t("${Progress.lessons(app).size} lessen onthouden voor de volgende keer.", "${Progress.lessons(app).size} lessons remembered for next time.")) { train(m) }
+            if (auto && !trainer.stop && app.battery().let { it.charging || it.level > 30 }) train(f, rounds + 1, r, n)
+            else result(t("$r van $n goed", "$r of $n right"), t("${Progress.lessons(app).size} lessen onthouden.", "${Progress.lessons(app).size} lessons remembered.")) { train(f) }
         }
     }
     private fun finish(outcome: Int, text: String, again: () -> Unit) {
         Progress.add(app, "battles"); if (outcome > 0) Progress.add(app, "wins", xp = 50)
         result(when { outcome > 0 -> t("Gewonnen!", "You win!"); outcome < 0 -> t("Verloren", "You lose"); else -> t("Gelijk", "A draw") }, text, again)
     }
-    private fun boss(m: PhoneModel, name: String, of10: Int) {
-        val n = 10; val want = of10; play(m, Arena.set((System.nanoTime() % 1_000_000_000).toInt(), level, n, cats), false, t("Gevecht tegen de $name", "Fight against the $name")) { s ->
-            if (s.total < n) return@play menu(); finish(Arena.winner(s.right, 1, want, 1), t("Jij ${s.right}, $name $want. Te weinig? Train eerst.", "You ${s.right}, $name $want. Not enough? Train first.")) { boss(m, name, of10) }
+    private fun fighter(): Trainer.Fighter = trainer.fighters().let { all -> all.firstOrNull { (it.model?.id ?: "ai") == set("fighter", "ai") } ?: all[0] }
+    private fun fights(v: ArrayList<View>) {
+        val f = fighter(); val now = level()
+        v += ui.group(ui.item(R.drawable.ic_brain, t("Vechter: ${f.name}", "Fighter: ${f.name}"), t("Tik om te kiezen", "Tap to choose")) { val all = trainer.fighters(); ui.choose(t("Wie vecht?", "Who fights?"), all.map { Triple(it.name, it.model?.let { x -> "${x.mb} MB" } ?: t("Jouw eigen AI", "Your own AI"), it.name == f.name) }) { i -> keep("fighter", all[i].model?.id ?: "ai"); menu() } })
+        v += ui.section(t("Tegen een baas", "Against a boss"))
+        for (b in Arena.BOSSES) v += if (now >= b.from) ui.button(t("${b.nl} (${b.right} van 10)", "${b.en} (${b.right} of 10)"), false) { boss(f, b) } else ui.note(t("🔒 ${b.nl}: vanaf niveau ${b.from}", "🔒 ${b.en}: from level ${b.from}"))
+        v += ui.section(t("Tegen een vriend", "Against a friend"))
+        v += ui.button(t("Maak mijn vechtkaart", "Make my fight card"), false, icon = R.drawable.ic_link) { share(f) }
+        val paste = ui.field(t("Plak hier de kaart van een vriend", "Paste a friend's card here"), multi = true)
+        v += paste; v += ui.button(t("Vecht tegen deze kaart", "Fight this card"), false) { val c = Arena.read(paste.text.toString()); if (c == null) app.toast(t("Dit is geen hele vechtkaart.", "This is not a whole fight card.")) else friend(f, c) }
+        v += ui.note(t("Jij stuurt de kaart zelf. JARVIS maakt geen verbinding met anderen.", "You send the card yourself. JARVIS connects to nobody."))
+    }
+    private fun boss(f: Trainer.Fighter, b: Arena.Boss) {
+        val name = t(b.nl, b.en)
+        play(f, Arena.set(seed(), minOf(level, Arena.hardest(level())), 10, cats), false, t("Gevecht tegen de $name", "Fight against the $name")) { s ->
+            if (s.total < 10) return@play menu(); finish(Arena.winner(s.right, 1, b.right, 1), t("${f.name} ${s.right}, $name ${b.right}. Te weinig? Leer hem meer.", "${f.name} ${s.right}, $name ${b.right}. Not enough? Teach it more.")) { boss(f, b) }
         }
     }
-    private fun duel(m: PhoneModel) {
-        val others = trainer.models().filter { it.id != m.id }
-        ui.choose(t("Tegen welk model?", "Against which model?"), others.map { Triple(it.name, "${it.mb} MB", false) }) { i ->
-            val o = others[i]; val qs = Arena.set((System.nanoTime() % 1_000_000_000).toInt(), level, count, cats)
-            play(m, qs, false, m.name) { a -> if (a.total < qs.size) return@play menu(); play(o, qs, false, o.name) { b -> if (b.total < qs.size) menu() else finish(Arena.winner(a.right, a.seconds, b.right, b.seconds), "${m.name}: ${a.right} (${a.seconds} s)\n${o.name}: ${b.right} (${b.seconds} s)") { duel(m) } } }
-        }
-    }
-    private fun share(m: PhoneModel) {
-        val seed = (System.nanoTime() % 1_000_000_000).toInt(); val qs = Arena.set(seed, level, count, cats)
-        play(m, qs, false, t("Je vechtkaart wordt gemaakt", "Making your fight card")) { s ->
+    private fun share(f: Trainer.Fighter) {
+        val s0 = seed(); val lv = minOf(level, Arena.hardest(level())); val n = count; val c = cats; val qs = Arena.set(s0, lv, n, c)
+        play(f, qs, false, t("Je vechtkaart wordt gemaakt", "Making your fight card")) { s ->
             if (s.total < qs.size) return@play menu()
-            val card = Arena.write(Arena.Card(seed, level, count, cats, s.right, s.seconds, app.prefs.userName.ifEmpty { m.name }))
-            body.swap(ui.card(ui.text(t("${s.right} van ${s.total} goed", "${s.right} of ${s.total} right"), 20, C.BRIGHT, true), ui.note(t("Stuur deze kaart zelf naar een vriend. Daarin staan alleen de score, de tijd, de instellingen en je naam.", "Send this card to a friend yourself. It only holds the score, the time, the settings and your name.")), gap = 6),
-                ui.button(t("Kaart delen", "Share card"), icon = R.drawable.ic_send) { this.m.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, card), t("Delen", "Share"))) }, ui.button(t("Terug", "Back"), false) { menu() })
+            val card = Arena.write(Arena.Card(s0, lv, n, c, s.right, s.seconds, f.name))
+            body.swap(ui.card(ui.text(t("${s.right} van ${s.total} goed", "${s.right} of ${s.total} right"), 20, C.BRIGHT, true), ui.note(t("Op de kaart staan alleen de score, de tijd, de instellingen en de naam van je vechter.", "The card only holds the score, the time, the settings and your fighter's name.")), gap = 6),
+                ui.button(t("Kaart delen", "Share card"), icon = R.drawable.ic_send) { m.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, card), t("Delen", "Share"))) }, ui.button(t("Terug", "Back"), false) { menu() })
         }
     }
-    private fun friend(m: PhoneModel, c: Arena.Card) {
+    private fun friend(f: Trainer.Fighter, c: Arena.Card) {
         val qs = Arena.set(c.seed, c.level, c.count, c.cats)
-        play(m, qs, false, t("Gevecht tegen ${c.name}", "Fight against ${c.name}")) { s ->
-            if (s.total < qs.size) return@play menu(); finish(Arena.winner(s.right, s.seconds, c.score, c.seconds), t("Jij: ${s.right} (${s.seconds} s)\n${c.name}: ${c.score} (${c.seconds} s)", "You: ${s.right} (${s.seconds} s)\n${c.name}: ${c.score} (${c.seconds} s)")) { friend(m, c) }
+        play(f, qs, false, t("Gevecht tegen ${c.name}", "Fight against ${c.name}")) { s ->
+            if (s.total < qs.size) return@play menu(); finish(Arena.winner(s.right, s.seconds, c.score, c.seconds), "${f.name}: ${s.right} (${s.seconds} s)\n${c.name}: ${c.score} (${c.seconds} s)") { friend(f, c) }
         }
     }
 }

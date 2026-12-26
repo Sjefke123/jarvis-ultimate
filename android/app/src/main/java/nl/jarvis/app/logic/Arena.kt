@@ -52,7 +52,19 @@ object Arena {
     fun level(xp: Int): Int { var l = 1; while (xp >= need(l)) l++; return l }
     /** Total points needed to leave level [l]. */
     fun need(l: Int) = 50 * l * (l + 1)
-    fun rank(wins: Int, nl: Boolean) = when { wins >= 50 -> if (nl) "Kampioen" else "Champion"; wins >= 25 -> if (nl) "Leider" else "Leader"; wins >= 10 -> if (nl) "Meester" else "Master"; wins >= 3 -> if (nl) "Vechter" else "Fighter"; else -> if (nl) "Beginner" else "Rookie" }
+    fun rank(wins: Int, nl: Boolean, level: Int = 1) = when { level >= 10 -> "JARVIS Ultimate"; wins >= 50 -> if (nl) "Kampioen" else "Champion"; wins >= 25 -> if (nl) "Leider" else "Leader"; wins >= 10 -> if (nl) "Meester" else "Master"; wins >= 3 -> if (nl) "Vechter" else "Fighter"; else -> if (nl) "Beginner" else "Rookie" }
+    /** Points for one real thing; [today] is how often it already happened today, so repeating the same trick stops paying. */
+    fun reward(metric: String, today: Int): Int = when (metric) { "chat" -> if (today <= 20) 5 else 0; "skillrun", "home" -> if (today <= 10) 8 else 0; "own" -> if (today <= 10) 10 else 0; "skill" -> if (today <= 3) 40 else 0; "self" -> if (today <= 50) 4 else 0; else -> 0 }
+
+    /** What each level opens. */
+    class Step(val level: Int, val nl: String, val en: String)
+    val STEPS = listOf(Step(1, "Vragen tot niveau 2, de Leerling", "Questions up to level 2, the Student"), Step(2, "Moeilijkheid 3 en de skill Cryptokoers", "Difficulty 3 and the skill Crypto price"), Step(3, "De Meester en de skill Postcode zoeken", "The Master and the skill Postcode search"), Step(4, "Moeilijkheid 4", "Difficulty 4"), Step(5, "De Kampioen en de skill GitHub-releases", "The Champion and the skill GitHub releases"), Step(6, "Moeilijkheid 5", "Difficulty 5"), Step(7, "De skill Minecraft-server", "The skill Minecraft server"), Step(8, "De Eindbaas: 10 van 10", "The Final Boss: 10 of 10"), Step(10, "De titel JARVIS Ultimate", "The title JARVIS Ultimate"))
+    /** Special skills that come as a present at a level. */
+    val GIFTS = mapOf(2 to "crypto-koers", 3 to "postcode", 5 to "github-release", 7 to "minecraft-status")
+    fun hardest(level: Int) = when { level >= 6 -> 5; level >= 4 -> 4; level >= 2 -> 3; else -> 2 }
+    class Boss(val nl: String, val en: String, val right: Int, val from: Int)
+    val BOSSES = listOf(Boss("Leerling", "Student", 4, 1), Boss("Meester", "Master", 7, 3), Boss("Kampioen", "Champion", 9, 5), Boss("Eindbaas", "Final Boss", 10, 8))
+
     class Quest(val id: String, val nl: String, val en: String, val metric: String, val goal: Int, val xp: Int, val daily: Boolean)
     val QUESTS = listOf(
         Quest("d_chat", "Praat 3 keer met JARVIS", "Talk to JARVIS 3 times", "chat", 3, 30, true),

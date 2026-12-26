@@ -24,13 +24,23 @@ Docker-containers op je servers (**Meer → Servers**):
 - “Welke containers draaien er?”
 - “Herstart container nginx.” JARVIS vraagt eerst of het mag.
 
+## Mijn AI (onderin de balk)
+
+Je eigen AI begint leeg. Jij leert hem:
+
+- **Trucs** (optellen, keersommen, alfabet, …): kies er een, tik het goede antwoord. Na 5 keer goed kan hij het zelf. Na 2 keer mag de **auto-trainer** de rest doen. Het is een spel om te snappen hoe leren werkt, geen groot taalmodel.
+- **Weetjes:** typ een vraag en het antwoord.
+- **Leraar:** een slimmere AI (online of op je telefoon) maakt 5 vragen over een onderwerp; jij keurt ze goed of verbetert ze.
+- **Boter, kaas en eieren:** hier leert hij echt van elk potje. De auto-trainer speelt 500 potjes.
+- **Praten:** zet “Praat met …” aan, of zeg “gebruik mijn AI”. “Gewone JARVIS” zet hem weer uit.
+
 ## Arena en quests
 
-**Meer → Arena en quests**
+**Meer → Arena en quests** (of de andere tabbladen bovenin Mijn AI)
 
-- **Niveaus en quests:** je krijgt punten (XP) voor wat je echt doet: praten met JARVIS, goede antwoorden in de training, gevechten winnen, skills maken.
-- **Trainen:** een model op deze telefoon beantwoordt vragen. Kies onderwerpen, moeilijkheid (1–5), aantal, en eventueel **Auto** (blijft doorgaan). Je kunt eigen vragen toevoegen. Het modelbestand verandert niet: fouten worden voorbeelden die het model de volgende keer meekrijgt.
-- **Vechten:** tegen de Leerling, Meester of Kampioen, je eigen modellen tegen elkaar, of tegen een vriend met een **vechtkaart**. Die stuur je zelf; JARVIS maakt geen verbinding met anderen. Een kaart is een spelletje, geen bewijs: wie wil kan vals spelen.
+- **Niveaus:** XP voor wat je echt doet. Een hoger niveau opent moeilijkere vragen, sterkere bazen en cadeau-skills.
+- **Spelen:** beantwoord zelf vragen, of train een echt model op je telefoon (fouten worden voorbeelden; het modelbestand verandert niet).
+- **Vechten:** met je eigen AI of een model, tegen bazen of tegen een vriend met een **vechtkaart** die je zelf stuurt. Een kaart is een spelletje, geen bewijs.
 
 ## App bijwerken
 

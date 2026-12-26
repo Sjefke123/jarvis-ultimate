@@ -77,6 +77,22 @@ class LogicTest {
         assertEquals(1, Arena.winner(8, 100, 7, 50)); assertEquals(-1, Arena.winner(5, 100, 5, 50)); assertEquals(0, Arena.winner(5, 50, 5, 50))
         assertEquals(1, Arena.level(0)); assertEquals(2, Arena.level(100)); assertEquals(3, Arena.level(300)); assertEquals("Leider", Arena.rank(25, true)); assertEquals(Arena.QUESTS.size, Arena.QUESTS.map { it.id }.toSet().size)
     }
+    @Test fun levelsOpenThingsAndRepeatingStopsPaying() {
+        assertEquals(5, Arena.reward("chat", 1)); assertEquals(0, Arena.reward("chat", 21)); assertEquals(40, Arena.reward("skill", 1)); assertEquals(0, Arena.reward("correct", 1))
+        assertEquals(listOf(2, 3, 3, 4, 4, 5), (1..6).map { Arena.hardest(it) }); assertEquals(1, Arena.BOSSES.count { it.from <= 1 }); assertEquals(3, Arena.BOSSES.count { it.from <= 5 }); assertTrue(Arena.BOSSES.all { b -> Arena.STEPS.any { it.level == b.from } }); assertEquals("JARVIS Ultimate", Arena.rank(0, true, 10))
+    }
+    @Test fun ownAiStartsDumbAndLearns() {
+        val r = kotlin.random.Random(7)
+        for (tr in MyAI.TRICKS) repeat(60) { val q = MyAI.example(tr, r); assertEquals(tr.id, MyAI.trickOf(q.q)?.id); assertNull(q.q, MyAI.answer(q.q, emptyList(), emptyMap())); assertNull(MyAI.answer(q.q, emptyList(), mapOf(tr.id to 4))); assertEquals(q.q, q.a, MyAI.answer(q.q, emptyList(), mapOf(tr.id to 5))); val c = MyAI.choices(q, r); assertEquals(q.q, 4, c.size); assertEquals(1, c.count { it == q.a }) }
+        val f = listOf(MyAI.Fact("Hoe heet mijn hond", "Bobbie"), MyAI.Fact("Hoeveel is 2 + 2", "4")); assertEquals("Bobbie", MyAI.answer("hoe heet mijn hond?", f, emptyMap())); assertNull(MyAI.answer("hoe heet mijn kat", f, emptyMap())); assertNull("andere getallen", MyAI.answer("Hoeveel is 2 + 3", f, emptyMap()))
+        assertTrue(Arena.GIFTS.keys.all { l -> Arena.STEPS.any { it.level == l } })
+    }
+    @Test fun theGameIsReallyLearned() {
+        fun losses(t: Tic, r: kotlin.random.Random): Int { var lost = 0; for (n in 0 until 400) { val copy = Tic(HashMap(t.memory.mapValues { it.value.copyOf() })); if (copy.train(r, n % 2 == 0) == -1) lost++ }; return lost }
+        val t = Tic(); val before = losses(t, kotlin.random.Random(1)); val r = kotlin.random.Random(2); for (n in 0 until 6000) t.train(r, n % 2 == 0); val after = losses(t, kotlin.random.Random(1))
+        println("nadeel voor $before, na $after van 400"); assertTrue("voor $before, na $after", after * 2 < before); assertEquals(6000, t.games)
+        assertEquals('X', Tic.winner("XXX......")); assertEquals('=', Tic.winner("XOXXOOOXX")); assertNull(Tic.winner(Tic.EMPTY))
+    }
     @Test fun heatAlwaysWins() { assertEquals(Power.SAVER, p(100, charging = true, heat = 3)); assertEquals(Power.OFF, p(100, charging = true, heat = 4)); assertEquals(Power.BALANCED, p(100, heat = 2)); assertEquals(Power.OFF, p(100, heat = 4, rules = r.copy(ignore = true))); assertEquals(Power.FULL, p(3, rules = r.copy(ignore = true))) }
     @Test fun thresholdsStayOrdered() { val n = BatteryRules(full = 10, balanced = 5, saver = 40).normalized(); assertTrue(n.saver <= n.balanced && n.balanced <= n.full); assertEquals(Power.OFF, p(39, rules = BatteryRules(10, 5, 40))) }
     @Test fun limitsShrinkWithPower() { val l = Power.entries.map { BatteryPolicy.limits(it, 8, 8000) }; assertTrue(l[0].maxModelMb > l[1].maxModelMb && l[1].maxModelMb > l[2].maxModelMb); assertEquals(0, l[3].threads); assertTrue(l[0].threads <= 6) }

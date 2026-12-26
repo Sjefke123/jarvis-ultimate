@@ -4,6 +4,7 @@ import nl.jarvis.app.App
 import nl.jarvis.app.data.newId
 import nl.jarvis.app.device.By
 import nl.jarvis.app.device.Progress
+import nl.jarvis.app.device.Mine
 import nl.jarvis.app.logic.*
 import nl.jarvis.app.device.Asks
 import nl.jarvis.app.service.Eyes
@@ -62,6 +63,11 @@ class Brain(private val app: App) {
             if (images.isEmpty() && !seeing) app.skills.match(meant)?.let { h ->
                 t.route((if (nl) "Skill · " else "Skill · ") + (app.skills[h.skill]?.let { app.skills.man(it).s("name") } ?: h.skill), true); var ok = true
                 val r = try { app.skills.say(app.skills.run(h.skill, h.action, JSONObject(h.args))).also { Progress.add(app, "skillrun") } } catch (e: Exception) { ok = false; e.message ?: "Mislukt" }; val m = obj("skill" to h.skill, "quick" to "skill", "ms" to System.currentTimeMillis() - at); if (!ok) m.put("error", true); app.store.addMessage(chat, "user", text, at = at); app.store.addMessage(chat, "assistant", r, m); return t.done(r, ok, m, chat)
+            }
+            // With “my own AI” switched on, only what the user taught it is answered; commands and skills above still work.
+            if (images.isEmpty() && !seeing) {
+                Regex("^(?:jarvis[ ,]+)?(?:gebruik|use) (mijn ai|my ai|(?:de )?gewone jarvis|normal jarvis)[.!]?$", RegexOption.IGNORE_CASE).find(text.trim())?.let { m -> val own = m.groupValues[1].lowercase().startsWith("m"); Mine.setOn(app, own); return finish(chat, text, at, if (own) (if (nl) "Nu praat je met ${Mine.name(app)}." else "You are now talking to ${Mine.name(app)}.") else (if (nl) "Ik ben weer de gewone JARVIS." else "I am the normal JARVIS again."), true, obj("quick" to "telefoon", "ms" to System.currentTimeMillis() - at), t) }
+                if (Mine.on(app)) { val r = Mine.answer(app, meant) ?: if (nl) "Dat weet ik nog niet. Leer het me bij Meer, Arena, Mijn AI." else "I don't know that yet. Teach me under More, Arena, My AI."; t.route(Mine.name(app), true); return finish(chat, text, at, r, true, obj("quick" to "mijn ai", "ms" to System.currentTimeMillis() - at), t) }
             }
             val bot = PhoneBot.pick(text); val order = choose(bot).let { o -> /* what changes every day a model on the phone cannot know */ if (seeing) o.filter { it != "pc" && (shot.isEmpty() || it == "online") } else if (o.firstOrNull() == "phone" && Honest.live(meant)) o.sortedBy { it == "phone" } else o }; if (order.isEmpty() && view.isNotEmpty()) return finish(chat, text, at, (if (nl) "Er is nog geen AI die het kan uitleggen. Dit staat er:\n" else "There is no AI yet that can explain it. This is what it says:\n") + view.substringAfter('\n').take(900), true, JSONObject(), t); if (order.isEmpty()) return finish(chat, text, at, nothing(bot), false, obj("error" to true), t)
             var last: ApiError? = null
