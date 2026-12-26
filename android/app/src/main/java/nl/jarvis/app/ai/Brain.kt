@@ -4,7 +4,6 @@ import nl.jarvis.app.App
 import nl.jarvis.app.data.newId
 import nl.jarvis.app.device.By
 import nl.jarvis.app.device.Progress
-import nl.jarvis.app.device.Mine
 import nl.jarvis.app.logic.*
 import nl.jarvis.app.device.Asks
 import nl.jarvis.app.service.Eyes
@@ -64,11 +63,6 @@ class Brain(private val app: App) {
                 t.route((if (nl) "Skill · " else "Skill · ") + (app.skills[h.skill]?.let { app.skills.man(it).s("name") } ?: h.skill), true); var ok = true
                 val r = try { app.skills.say(app.skills.run(h.skill, h.action, JSONObject(h.args))).also { Progress.add(app, "skillrun") } } catch (e: Exception) { ok = false; e.message ?: "Mislukt" }; val m = obj("skill" to h.skill, "quick" to "skill", "ms" to System.currentTimeMillis() - at); if (!ok) m.put("error", true); app.store.addMessage(chat, "user", text, at = at); app.store.addMessage(chat, "assistant", r, m); return t.done(r, ok, m, chat)
             }
-            // With “my own AI” switched on, only what the user taught it is answered; commands and skills above still work.
-            if (images.isEmpty() && !seeing) {
-                Regex("^(?:jarvis[ ,]+)?(?:gebruik|use) (mijn ai|my ai|(?:de )?gewone jarvis|normal jarvis)[.!]?$", RegexOption.IGNORE_CASE).find(text.trim())?.let { m -> val own = m.groupValues[1].lowercase().startsWith("m"); Mine.setOn(app, own); return finish(chat, text, at, if (own) (if (nl) "Nu praat je met ${Mine.name(app)}." else "You are now talking to ${Mine.name(app)}.") else (if (nl) "Ik ben weer de gewone JARVIS." else "I am the normal JARVIS again."), true, obj("quick" to "telefoon", "ms" to System.currentTimeMillis() - at), t) }
-                if (Mine.on(app)) { val r = Mine.answer(app, meant) ?: if (nl) "Dat weet ik nog niet. Leer het me bij Meer, Arena, Mijn AI." else "I don't know that yet. Teach me under More, Arena, My AI."; t.route(Mine.name(app), true); return finish(chat, text, at, r, true, obj("quick" to "mijn ai", "ms" to System.currentTimeMillis() - at), t) }
-            }
             val bot = PhoneBot.pick(text); val order = choose(bot).let { o -> /* what changes every day a model on the phone cannot know */ if (seeing) o.filter { it != "pc" && (shot.isEmpty() || it == "online") } else if (o.firstOrNull() == "phone" && Honest.live(meant)) o.sortedBy { it == "phone" } else o }; if (order.isEmpty() && view.isNotEmpty()) return finish(chat, text, at, (if (nl) "Er is nog geen AI die het kan uitleggen. Dit staat er:\n" else "There is no AI yet that can explain it. This is what it says:\n") + view.substringAfter('\n').take(900), true, JSONObject(), t); if (order.isEmpty()) return finish(chat, text, at, nothing(bot), false, obj("error" to true), t)
             var last: ApiError? = null
             val all = order.flatMap { o -> if (o == "online") sources().map { o to it } else listOf(o to null) }
@@ -81,16 +75,17 @@ class Brain(private val app: App) {
 
     fun ready() = choose(PhoneBot.CODING).any { it != "pc" }
     /** One question without a conversation, for skills and the makers. Goes to the online provider first, then to the model on this phone. */
-    fun ask(system: String, user: String, maxTokens: Int = 1500, code: Boolean = false): String {
+    /** @param only "phone" or "online" to choose who answers; empty for the usual order */
+    fun ask(system: String, user: String, maxTokens: Int = 1500, code: Boolean = false, only: String = ""): String {
         val bot = if (code) PhoneBot.CODING else PhoneBot.MAIN; val msgs = JSONArray(); if (system.isNotEmpty()) msgs.put(obj("role" to "system", "content" to system)); msgs.put(obj("role" to "user", "content" to user)); var last: ApiError? = null
-        for ((o, src) in choose(bot).filter { it != "pc" }.flatMap { o -> if (o == "online") sources().map { o to it } else listOf(o to null) }.ifEmpty { throw ApiError(0, nothing(bot)) }) for (n in 0..1) try {
+        for ((o, src) in (if (only.isEmpty()) choose(bot) else listOf(only).filter { o -> if (o == "online") sources().isNotEmpty() else app.local.pick(bot) != null }).filter { it != "pc" }.flatMap { o -> if (o == "online") sources().map { o to it } else listOf(o to null) }.ifEmpty { throw ApiError(0, nothing(bot)) }) for (n in 0..1) try {
             if (o == "phone") { val l = app.local.limits(); val m = app.local.pick(bot) ?: break; return app.local.use { app.local.provider(m, l).chat(m.id, msgs, null, minOf(maxTokens, l.ctx / 2), 0.2, Local.NO_THINK) {} }.text }
             return provider(src!!).chat(if (src.free && maxTokens > 1000) "auto:smart" else src.model.ifEmpty { "auto" }, msgs, null, maxTokens, 0.2) {}.text.also { worked(src) }
         } catch (e: ApiError) { last = e; src?.let { failed(it, e) }; if (e.status in setOf(400, 401, 403, 404)) break; Thread.sleep(if (e.status == 429) 6000 else 1200) }
         throw last ?: ApiError(0, "Geen antwoord van de AI.")
     }
     /** Asks for JSON and lets the model repair its own mistakes. [check] returns what is wrong, or null. */
-    fun json(system: String, user: String, maxTokens: Int = 1500, check: (JSONObject) -> String?): JSONObject { var extra = ""; var why = ""; for (i in 0..3) { val r = ask("$system\nAntwoord met alleen geldige JSON.", user + extra, maxTokens, maxTokens > 1000); val o = try { JSONObject(Json.cut(r)) } catch (e: Exception) { why = "Het antwoord was geen geldige JSON."; extra = "\n\n$why Geef alleen de JSON."; null } ?: continue; why = check(o) ?: return o; extra = "\n\nJe vorige antwoord was:\n${o.toString().take(6000)}\nDit klopt niet: $why\nGeef de volledige verbeterde JSON." }; throw ApiError(0, "De AI gaf geen bruikbaar antwoord: $why") }
+    fun json(system: String, user: String, maxTokens: Int = 1500, only: String = "", check: (JSONObject) -> String?): JSONObject { var extra = ""; var why = ""; for (i in 0..3) { val r = ask("$system\nAntwoord met alleen geldige JSON.", user + extra, maxTokens, maxTokens > 1000, only); val o = try { JSONObject(Json.cut(r)) } catch (e: Exception) { why = "Het antwoord was geen geldige JSON."; extra = "\n\n$why Geef alleen de JSON."; null } ?: continue; why = check(o) ?: return o; extra = "\n\nJe vorige antwoord was:\n${o.toString().take(6000)}\nDit klopt niet: $why\nGeef de volledige verbeterde JSON." }; throw ApiError(0, "De AI gaf geen bruikbaar antwoord: $why") }
 
     private class Glance(val no: String, val text: String = "", val shot: List<String> = emptyList())
     /** One look at the screen, only because the user asked about it just now. Nothing of it is stored. */

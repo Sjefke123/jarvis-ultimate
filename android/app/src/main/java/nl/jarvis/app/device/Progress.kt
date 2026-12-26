@@ -47,8 +47,6 @@ object Progress {
 object Mine {
     private fun load(app: App): org.json.JSONObject = try { org.json.JSONObject(app.prefs.state("myai").ifEmpty { "{}" }) } catch (e: Exception) { org.json.JSONObject() }
     private fun save(app: App, o: org.json.JSONObject) { app.prefs.state("myai", o.toString()); app.changed("arena") }
-    fun on(app: App) = load(app).optBoolean("on")
-    fun setOn(app: App, v: Boolean) = save(app, load(app).put("on", v))
     fun name(app: App): String = load(app).optString("name").ifEmpty { if (app.nl) "Mijn AI" else "My AI" }
     fun rename(app: App, v: String) = save(app, load(app).put("name", v.trim().take(30)))
     fun facts(app: App): List<MyAI.Fact> { val a = load(app).optJSONArray("facts") ?: return emptyList(); return (0 until a.length()).map { a.getJSONObject(it).let { f -> MyAI.Fact(f.getString("q"), f.getString("a")) } } }
@@ -62,5 +60,16 @@ object Mine {
     }
     fun keep(app: App, t: nl.jarvis.app.logic.Tic) { val m = org.json.JSONObject(); for ((k, v) in t.memory) m.put(k, org.json.JSONArray(v.toList())); app.prefs.state("myai.tic", org.json.JSONObject().put("games", t.games).put("m", m).toString()) }
     fun answer(app: App, q: String): String? = MyAI.answer(q, facts(app), taught(app))
-    fun reset(app: App) { app.prefs.state("myai.tic", ""); val on = on(app); save(app, org.json.JSONObject().put("on", on).put("name", load(app).optString("name"))) }
+    /** The own conversation, apart from JARVIS: (true when the user said it, what was said). */
+    val talk = ArrayList<Pair<Boolean, String>>()
+    fun say(app: App, q: String): String {
+        val a = answer(app, q) ?: if (app.nl) "Hmm… dat weet ik nog niet. Leer je het me?" else "Hmm… I don't know that yet. Will you teach me?"
+        synchronized(talk) { talk.add(true to q); talk.add(false to a); while (talk.size > 40) talk.removeAt(0) }; app.changed("arena"); return a
+    }
+    fun auto(app: App) = load(app).optBoolean("auto")
+    fun setAuto(app: App, v: Boolean) = save(app, load(app).put("auto", v))
+    /** What it did on its own last time. */
+    fun log(app: App): String = load(app).optString("log")
+    @Synchronized fun setLog(app: App, v: String) = save(app, load(app).put("log", v))
+    fun reset(app: App) { app.prefs.state("myai.tic", ""); save(app, org.json.JSONObject().put("name", load(app).optString("name"))) }
 }

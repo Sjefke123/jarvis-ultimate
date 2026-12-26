@@ -20,6 +20,12 @@ object MyAI {
         Trick("rij", "Getallenrijen", "Number rows", "logica", 1, Regex("^Welk getal komt hierna: ([\\d, ]+)\\?$")),
         Trick("leeftijd", "Wie is ouder", "Who is older", "logica", 1, Regex("^(\\p{L}+) is ouder dan (\\p{L}+)\\. (\\p{L}+) is ouder dan (\\p{L}+)\\. Wie is het (oudst|jongst)\\?$")))
 
+    /** How far the AI has grown: every good example and every fact counts. */
+    fun points(taught: Map<String, Int>, facts: Int) = TRICKS.sumOf { minOf(taught[it.id] ?: 0, NEEDED) } + minOf(facts, 100)
+    class Stage(val from: Int, val nl: String, val en: String, val face: String)
+    val STAGES = listOf(Stage(0, "Ei", "Egg", "( - . - )"), Stage(3, "Baby", "Baby", "( o . o )"), Stage(10, "Peuter", "Toddler", "( ^ . ^ )"), Stage(22, "Kind", "Child", "( ◕ ‿ ◕ )"), Stage(36, "Slimmerik", "Smart one", "( ⌐■_■ )"), Stage(55, "Genie", "Genius", "✦ ( ◉ ‿ ◉ ) ✦"))
+    fun stage(points: Int) = STAGES.last { points >= it.from }
+
     fun trickOf(q: String): Trick? = TRICKS.firstOrNull { it.shape.matches(q) }
     /** A practice question for one trick. */
     fun example(t: Trick, r: Random): Arena.Question { repeat(200) { val q = Arena.make(t.cat, t.level, r); if (t.shape.matches(q.q)) return q }; return Arena.make(t.cat, t.level, r) }

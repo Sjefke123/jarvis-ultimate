@@ -32,7 +32,8 @@ Je eigen AI begint leeg. Jij leert hem:
 - **Weetjes:** typ een vraag en het antwoord.
 - **Leraar:** een slimmere AI (online of op je telefoon) maakt 5 vragen over een onderwerp; jij keurt ze goed of verbetert ze.
 - **Boter, kaas en eieren:** hier leert hij echt van elk potje. De auto-trainer speelt 500 potjes.
-- **Praten:** zet “Praat met …” aan, of zeg “gebruik mijn AI”. “Gewone JARVIS” zet hem weer uit.
+- **Praten:** “Praat met …” opent zijn eigen gesprek, ook met je stem. Het staat helemaal los van de gewone JARVIS.
+- **Snelle les:** tien vragen achter elkaar. Je AI groeit van ei naar genie, en een reeks goede antwoorden geeft extra XP.
 
 ## Arena en quests
 

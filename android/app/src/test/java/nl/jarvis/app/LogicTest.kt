@@ -93,6 +93,9 @@ class LogicTest {
         println("nadeel voor $before, na $after van 400"); assertTrue("voor $before, na $after", after * 2 < before); assertEquals(6000, t.games)
         assertEquals('X', Tic.winner("XXX......")); assertEquals('=', Tic.winner("XOXXOOOXX")); assertNull(Tic.winner(Tic.EMPTY))
     }
+    @Test fun ownAiGrows() {
+        assertEquals("Ei", MyAI.stage(0).nl); assertEquals("Baby", MyAI.stage(MyAI.points(mapOf("plus" to 3), 0)).nl); assertEquals("Genie", MyAI.stage(MyAI.points(MyAI.TRICKS.associate { it.id to 99 }, 20)).nl); assertEquals(5, MyAI.points(mapOf("plus" to 50), 0))
+    }
     @Test fun heatAlwaysWins() { assertEquals(Power.SAVER, p(100, charging = true, heat = 3)); assertEquals(Power.OFF, p(100, charging = true, heat = 4)); assertEquals(Power.BALANCED, p(100, heat = 2)); assertEquals(Power.OFF, p(100, heat = 4, rules = r.copy(ignore = true))); assertEquals(Power.FULL, p(3, rules = r.copy(ignore = true))) }
     @Test fun thresholdsStayOrdered() { val n = BatteryRules(full = 10, balanced = 5, saver = 40).normalized(); assertTrue(n.saver <= n.balanced && n.balanced <= n.full); assertEquals(Power.OFF, p(39, rules = BatteryRules(10, 5, 40))) }
     @Test fun limitsShrinkWithPower() { val l = Power.entries.map { BatteryPolicy.limits(it, 8, 8000) }; assertTrue(l[0].maxModelMb > l[1].maxModelMb && l[1].maxModelMb > l[2].maxModelMb); assertEquals(0, l[3].threads); assertTrue(l[0].threads <= 6) }

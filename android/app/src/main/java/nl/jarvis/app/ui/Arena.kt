@@ -10,6 +10,8 @@ import nl.jarvis.app.device.Trainer
 import nl.jarvis.app.logic.Arena
 import nl.jarvis.app.logic.MyAI
 import nl.jarvis.app.logic.Tic
+import nl.jarvis.app.voice.Talk
+import nl.jarvis.app.service.TrainJob
 import nl.jarvis.app.logic.PhoneModel
 
 /** Levels and quests, the AI the user teaches, training and fights. */
@@ -44,7 +46,7 @@ class ArenaScreen(m: MainActivity, start: String = "niveaus") : Screen(m) {
         return ui.col(*all.chunked(2).map { pair -> ui.row(*pair.map { (id, name) -> ui.grow(ui.chip(name, page == id) { page = id; menu() }) }.toTypedArray(), gap = 8) }.toTypedArray(), gap = 8)
     }
     private fun menu() {
-        busy = false; round++; top()
+        busy = false; talking = false; round++; top()
         val v = ArrayList<View>(); v += tabs()
         when (page) { "ai" -> myAi(v); "spelen" -> games(v); "vechten" -> fights(v); else -> levels(v) }
         body.swap(*v.toTypedArray())
@@ -61,34 +63,75 @@ class ArenaScreen(m: MainActivity, start: String = "niveaus") : Screen(m) {
     }
 
     // ---- my own AI ----------------------------------------------------------------------------------------------------------
+    private var streak = 0
+    private fun face(text: String, big: Int = 40): View = ui.text(text, big, C.BRIGHT, true).apply { gravity = android.view.Gravity.CENTER; textAlignment = View.TEXT_ALIGNMENT_CENTER }
+    /** A little hop, so the AI feels alive. */
+    private fun hop(v: View) { v.translationY = 0f; v.animate().translationY(-ui.dp(14).toFloat()).scaleX(1.12f).scaleY(1.12f).setDuration(140).withEndAction { v.animate().translationY(0f).scaleX(1f).scaleY(1f).setDuration(220).start() }.start() }
     private fun myAi(v: ArrayList<View>) {
-        val name = Mine.name(app); val taught = Mine.taught(app); val known = taught.values.count { it >= MyAI.NEEDED }; val facts = Mine.facts(app)
-        v += ui.card(ui.text(name, 18, C.TEXT, true), ui.note(if (known == 0 && facts.isEmpty()) t("Hij weet nog niets. Jij gaat hem alles leren.", "It knows nothing yet. You are going to teach it everything.") else t("Kan $known van ${MyAI.TRICKS.size} trucs en kent ${facts.size} weetjes.", "Knows $known of ${MyAI.TRICKS.size} tricks and ${facts.size} facts.")), gap = 4)
-        v += ui.note(t("Zo werkt het: 1. Kies een truc. 2. Tik het goede antwoord. 3. Na ${MyAI.NEEDED} keer goed kan hij het zelf. Het is een spel om te snappen hoe leren werkt, geen grote AI.", "How it works: 1. Pick a trick. 2. Tap the right answer. 3. After ${MyAI.NEEDED} right ones it can do it itself. It is a game to see how learning works, not a big AI."))
-        v += ui.button(t("Praat met $name (met je stem)", "Talk to $name (with your voice)"), icon = R.drawable.ic_mic) { Mine.setOn(app, true); m.talk(true) }
-        v += ui.button(t("Speel en train: boter, kaas en eieren", "Play and train: noughts and crosses"), false, icon = R.drawable.ic_zap) { tic() }
-        v += ui.button(t("Maak een skill voor je AI", "Make a skill for your AI"), false, icon = R.drawable.ic_puzzle) { m.open(SkillsScreen(m)) }
-        v += ui.button(t("Laat JARVIS een eigen spel maken", "Have JARVIS make a game"), false, icon = R.drawable.ic_app) { m.open(MakeScreen(m)) }
+        val name = Mine.name(app); val taught = Mine.taught(app); val facts = Mine.facts(app); val p = MyAI.points(taught, facts.size); val st = MyAI.stage(p); val next = MyAI.STAGES.firstOrNull { it.from > p }
+        v += ui.section(t("Wie train je?", "Who are you training?"))
+        v += ui.row(ui.grow(ui.chip(t("Mijn AI", "My AI"), target == "ai") { target = "ai"; menu() }), ui.grow(ui.chip(t("Model op telefoon", "Model on phone"), target == "model") { target = "model"; menu() }), gap = 8)
+        if (target == "model") return modelTraining(v)
+        val pet = face(st.face); pet.setOnClickListener { hop(pet) }
+        v += ui.card(pet, face("$name · ${t(st.nl, st.en)}", 18), bar(if (next == null) 100 else (p - st.from) * 100 / (next.from - st.from)),
+            ui.note(if (next == null) t("Helemaal volgroeid!", "Fully grown!") else t("Nog ${next.from - p} lessen tot ${next.nl}", "${next.from - p} more lessons to ${next.en}")), gap = 8)
+        v += ui.note(t("Dit is jouw eigen AI. Hij staat los van de gewone JARVIS en weet alleen wat jij hem leert.", "This is your own AI. It is separate from the normal JARVIS and only knows what you teach it."))
+        v += ui.button(t("⚡ Snelle les", "⚡ Quick lesson"), icon = R.drawable.ic_zap) { streak = 0; quick() }
+        v += ui.button(t("Praat met $name", "Talk with $name"), false, icon = R.drawable.ic_chat) { chatWith() }
+        v += ui.button(t("Speel boter, kaas en eieren", "Play noughts and crosses"), false, icon = R.drawable.ic_app) { tic() }
+        v += ui.group(ui.switchItem(R.drawable.ic_refresh, t("Zelf trainen op de achtergrond", "Train by itself in the background"), t("Ongeveer elk kwartier één lesje en 200 potjes, ook als de app dicht is. Niet bij lage batterij. Geen XP.", "About every quarter hour one lesson and 200 games, also with the app closed. Not on low battery. No XP."), Mine.auto(app)) { on -> Mine.setAuto(app, on); TrainJob.plan(app); if (on) app.io { TrainJob.once(app); app.changed("arena") } })
+        Mine.log(app).takeIf { it.isNotEmpty() }?.let { v += ui.note(it) }
+        v += ui.section(t("Trucs", "Tricks"))
+        v += ui.group(*MyAI.TRICKS.map { tr -> val n = taught[tr.id] ?: 0; val stars = "★".repeat(minOf(n, MyAI.NEEDED)) + "☆".repeat((MyAI.NEEDED - n).coerceAtLeast(0)); ui.item(if (n >= MyAI.NEEDED) R.drawable.ic_check else R.drawable.ic_zap, t(tr.nl, tr.en), if (n >= MyAI.NEEDED) t("$stars Kan hij", "$stars It can do this") else stars, ui.arrow()) { streak = 0; teach(tr) } }.toTypedArray())
         teacher(v)
-        v += ui.group(ui.switchItem(R.drawable.ic_chat, t("Praat met $name", "Talk to $name"), t("Aan: antwoorden komen van jouw AI. Uit: gewone JARVIS", "On: answers come from your AI. Off: normal JARVIS"), Mine.on(app)) { Mine.setOn(app, it) })
-        v += ui.section(t("Trucs leren", "Teach tricks"))
-        v += ui.group(*MyAI.TRICKS.map { tr -> val n = taught[tr.id] ?: 0; ui.item(if (n >= MyAI.NEEDED) R.drawable.ic_check else R.drawable.ic_zap, t(tr.nl, tr.en), if (n >= MyAI.NEEDED) t("Kan hij", "It can do this") else "$n / ${MyAI.NEEDED}", ui.arrow()) { teach(tr) } }.toTypedArray())
         v += ui.section(t("Weetje leren", "Teach a fact"))
         val q = ui.field(t("Vraag, bijvoorbeeld: hoe heet mijn hond", "Question, for example: what is my dog called")); val a = ui.field(t("Antwoord", "Answer"))
-        v += q; v += a; v += ui.button(t("Leer dit", "Teach this")) { if (q.text.isBlank() || a.text.isBlank()) app.toast(t("Vul allebei in.", "Fill in both.")) else { Mine.teach(app, q.text.toString().trim(), a.text.toString().trim()); Progress.add(app, "own"); menu() } }
-        val ask = ui.field(t("Test hem: stel een vraag", "Test it: ask a question")); val said = ui.text("", 16, C.BRIGHT, true)
-        v += ask; v += ui.button(t("Vraag", "Ask"), false) { said.text = Mine.answer(app, ask.text.toString()) ?: t("Dat weet ik nog niet.", "I don't know that yet.") }; v += said
+        v += q; v += a; v += ui.button(t("Leer dit", "Teach this")) { if (q.text.isBlank() || a.text.isBlank()) app.toast(t("Vul allebei in.", "Fill in both.")) else { Mine.teach(app, q.text.toString().trim(), a.text.toString().trim()); Progress.add(app, "own"); app.toast(t("$name: ooh, dat onthoud ik!", "$name: ooh, I'll remember that!")); menu() } }
         v += ui.button(t("Naam veranderen", "Change name"), false) { val f = ui.field(t("Naam", "Name"), name); var d: android.app.Dialog? = null; d = ui.sheet(t("Hoe heet je AI?", "What is your AI called?"), f, ui.button(t("Opslaan", "Save")) { Mine.rename(app, f.text.toString()); d?.dismiss(); menu() }) }
-        v += ui.button(t("Opnieuw beginnen", "Start over"), false, danger = true) { ui.confirm(t("Alles vergeten?", "Forget everything?"), t("Je AI vergeet alle trucs en weetjes.", "Your AI forgets all tricks and facts."), t("Vergeten", "Forget"), true) { Mine.reset(app); tic = null; menu() } }
+        v += ui.button(t("Opnieuw beginnen", "Start over"), false, danger = true) { ui.confirm(t("Alles vergeten?", "Forget everything?"), t("Je AI vergeet alle trucs en weetjes.", "Your AI forgets all tricks and facts."), t("Vergeten", "Forget"), true) { Mine.reset(app); tic = null; synchronized(Mine.talk) { Mine.talk.clear() }; menu() } }
+    }
+    private var target get() = set("target", "ai"); set(v) = keep("target", v)
+    private var teacherFrom get() = set("teacher", ""); set(v) = keep("teacher", v)
+    /** Training a real model that runs on the phone; the same controls as under Play. */
+    private fun modelTraining(v: ArrayList<View>) {
+        val m = model()
+        if (m == null) { v += ui.note(t("Haal eerst een model op. Online modellen kun je niet trainen; ze kunnen wel je leraar zijn.", "Fetch a model first. Online models can't be trained; they can be your teacher.")); v += ui.button(t("Model ophalen", "Fetch a model")) { this.m.open(ModelsScreen(this.m)) } }
+        else {
+            v += ui.group(ui.item(R.drawable.ic_cpu, m.name, t("Tik om een ander te kiezen", "Tap to choose another")) { val all = trainer.models(); ui.choose(t("Welk model?", "Which model?"), all.map { Triple(it.name, "${it.mb} MB", it.id == m.id) }) { i -> chosen = all[i].id; menu() } }, ui.switchItem(R.drawable.ic_refresh, t("Auto: blijf trainen", "Auto: keep training"), t("Tot je stopt of de batterij laag is", "Until you stop or the battery is low"), auto) { auto = it })
+            v += ui.button(t("⚡ Model trainen", "⚡ Train the model"), icon = R.drawable.ic_zap) { train(Trainer.Fighter(m.name, m)) }
+            v += ui.note(t("${Progress.lessons(app).size} lessen. Fouten worden voorbeelden; het modelbestand verandert niet.", "${Progress.lessons(app).size} lessons. Mistakes become examples; the model file does not change."))
+        }
+    }
+    /** Its own conversation: nothing here goes to the normal JARVIS. */
+    private fun chatWith() {
+        round++; top(); val name = Mine.name(app); val st = MyAI.stage(MyAI.points(Mine.taught(app), Mine.facts(app).size))
+        val field = ui.field(t("Zeg iets tegen $name", "Say something to $name"))
+        fun send() { val q = field.text.toString().trim(); if (q.isEmpty()) return; Mine.say(app, q); chatWith() }
+        val lines = synchronized(Mine.talk) { Mine.talk.takeLast(12) }
+        val v = ArrayList<View>(); v += face(st.face, 30); v += face(name, 16)
+        for ((me, text) in lines) v += if (me) ui.card(ui.note(t("Jij", "You")), ui.text(text, 16), gap = 2) else ui.card(ui.note(name), ui.text(text, 16, C.BRIGHT, true), gap = 2)
+        v += field; v += ui.button(t("Verstuur", "Send")) { send() }
+        v += ui.button(t("Praat met je stem", "Talk with your voice"), false, icon = R.drawable.ic_mic) { m.ask(android.Manifest.permission.RECORD_AUDIO) { ok -> if (ok) app.voice.listenOwn() } }
+        v += ui.button(t("Terug", "Back"), false) { menu() }
+        body.swap(*v.toTypedArray()); talking = true
+    }
+    private var talking = false
+    override fun event(what: String) { if (what == "arena" && talking && app.voice.state != Talk.IDLE) chatWith() }
+    /** Ten taps in a row, all tricks mixed; a row of right answers is celebrated. */
+    private fun quick(i: Int = 0) {
+        if (i >= 10) return result(t("Les klaar!", "Lesson done!"), t("Jouw AI is gegroeid.", "Your AI has grown.")) { streak = 0; quick() }
+        val taught = Mine.taught(app); val open = MyAI.TRICKS.filter { (taught[it.id] ?: 0) < MyAI.NEEDED }.ifEmpty { MyAI.TRICKS }
+        teach(open.take(3).random(), "", i)
     }
     /** A smarter AI thinks of questions; the user decides what is right before anything is learned. */
     private fun teacher(v: ArrayList<View>) {
         v += ui.section(t("Leraar", "Teacher")); v += ui.note(t("Een slimmere AI (online of op je telefoon) bedenkt vragen over een onderwerp. Jij keurt elke vraag goed of verbetert hem.", "A smarter AI (online or on your phone) thinks of questions about a subject. You approve or correct each one."))
+        v += ui.row(*listOf("" to t("Automatisch", "Automatic"), "phone" to t("Telefoon", "Phone"), "online" to "Online").map { (id, name) -> ui.grow(ui.chip(name, teacherFrom == id) { teacherFrom = id; menu() }) }.toTypedArray(), gap = 8)
         val topic = ui.field(t("Onderwerp, bijvoorbeeld: dieren", "Subject, for example: animals")); v += topic
         v += ui.button(t("Maak 5 vragen", "Make 5 questions"), false, icon = R.drawable.ic_brain) {
             val about = topic.text.toString().trim(); if (about.isEmpty()) return@button app.toast(t("Vul een onderwerp in.", "Enter a subject.")); if (!app.brain.ready()) return@button app.toast(t("Er is nog geen AI ingesteld. Kies er een bij Meer, AI kiezen.", "No AI is set up. Choose one under More, Choose AI."))
             val me = ++round; body.swap(ui.text(t("De leraar denkt na…", "The teacher is thinking…"), 18, C.BRIGHT, true), ui.button(t("Stoppen", "Stop"), false) { menu() })
-            load({ val o = app.brain.json("Je bent een leraar. Maak 5 korte vragen met een kort, zeker juist antwoord over het onderwerp. Schema: {\"vragen\":[{\"v\":\"vraag\",\"a\":\"antwoord\"}]}", "Onderwerp: $about. Taal: ${if (nl) "Nederlands" else "English"}.", 900) { j -> if ((j.optJSONArray("vragen")?.length() ?: 0) == 0) "\"vragen\" ontbreekt." else null }
+            load({ val o = app.brain.json("Je bent een leraar. Maak 5 korte vragen met een kort, zeker juist antwoord over het onderwerp. Schema: {\"vragen\":[{\"v\":\"vraag\",\"a\":\"antwoord\"}]}", "Onderwerp: $about. Taal: ${if (nl) "Nederlands" else "English"}.", 900, teacherFrom) { j -> if ((j.optJSONArray("vragen")?.length() ?: 0) == 0) "\"vragen\" ontbreekt." else null }
                 val a = o.getJSONArray("vragen"); (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { it.optString("v").trim() to it.optString("a").trim() }.filter { it.first.isNotEmpty() && it.second.isNotEmpty() } },
                 { app.toast(it); menu() }) { list -> if (me == round) review(list, 0, 0) }
         }
@@ -125,21 +168,39 @@ class ArenaScreen(m: MainActivity, start: String = "niveaus") : Screen(m) {
         load({ synchronized(g) { g.forget(); val r = kotlin.random.Random(System.nanoTime()); var won = 0; var lost = 0; for (n in 0 until 500) { val x = g.train(r, n % 2 == 0); if (n >= 400) { if (x == 1) won++; if (x == -1) lost++ } }; Mine.keep(app, g); won to lost } }) { (won, lost) -> if (me == round) tic(Tic.EMPTY, t("Laatste 100 potjes: $won gewonnen, $lost verloren.", "Last 100 games: $won won, $lost lost.")) }
     }
 
-    /** One question, four buttons: the user is the teacher. */
-    private fun teach(tr: MyAI.Trick, note: String = "") {
+    /** One question, four buttons: the user is the teacher. [lesson] is set during a quick lesson of ten. */
+    private fun teach(tr: MyAI.Trick, note: String = "", lesson: Int = -1) {
         round++; top(); val r = kotlin.random.Random(System.nanoTime()); val q = MyAI.example(tr, r); val n = Mine.taught(app)[tr.id] ?: 0
-        val guess = Mine.answer(app, q.q) ?: t("Geen idee…", "No idea…")
-        val v = ArrayList<View>()
-        v += ui.note(t("${tr.nl}: $n / ${MyAI.NEEDED}", "${tr.en}: $n / ${MyAI.NEEDED}")); v += bar(n * 100 / MyAI.NEEDED)
-        if (note.isNotEmpty()) v += ui.note(note, C.WARN)
-        v += ui.text(q.q, 20, C.TEXT, true); v += ui.note(t("${Mine.name(app)} zegt: $guess", "${Mine.name(app)} says: $guess")); v += ui.note(t("Tik het goede antwoord aan:", "Tap the right answer:"))
+        val st = MyAI.stage(MyAI.points(Mine.taught(app), Mine.facts(app).size)); val knows = Mine.answer(app, q.q)
+        val pet = face(st.face, 34); val v = ArrayList<View>()
+        v += pet
+        v += face(note.ifEmpty { if (knows != null) t("Die weet ik! $knows, toch?", "I know this! $knows, right?") else listOf(t("Hmm… geen idee.", "Hmm… no idea."), t("Leg eens uit?", "Can you show me?"), t("Ik ben benieuwd!", "I'm curious!")).random() }, 15)
+        v += ui.note((if (lesson >= 0) t("Les ${lesson + 1}/10 · ", "Lesson ${lesson + 1}/10 · ") else "") + t("${tr.nl} ", "${tr.en} ") + "★".repeat(minOf(n, MyAI.NEEDED)) + "☆".repeat((MyAI.NEEDED - n).coerceAtLeast(0)) + if (streak >= 2) t("  🔥 $streak op rij", "  🔥 $streak in a row") else "")
+        v += ui.text(q.q, 20, C.TEXT, true)
         for (c in MyAI.choices(q, r)) v += ui.button(c, false) {
-            if (c == q.a) { Mine.example(app, tr.id); Progress.add(app, "self"); if (n + 1 == MyAI.NEEDED) app.toast(t("${Mine.name(app)} kan nu: ${tr.nl}!", "${Mine.name(app)} can now do: ${tr.en}!")); teach(tr) }
-            else teach(tr, t("Niet goed, zo leert hij het niet. ${q.how}", "Not right, it won't learn that. ${q.how}"))
+            val right = c == q.a
+            if (right) {
+                streak++; Mine.example(app, tr.id); Progress.add(app, "self", xp = if (streak % 5 == 0) 10 else 0)
+                if (streak % 5 == 0) app.toast(t("🔥 $streak op rij! +10 XP", "🔥 $streak in a row! +10 XP"))
+                if (n + 1 == MyAI.NEEDED) return@button learned(tr, lesson)
+            } else streak = 0
+            val say = if (right) listOf(t("Ooh, nu snap ik het!", "Ooh, now I get it!"), t("Jaaa!", "Yesss!"), t("Onthouden!", "Got it!")).random() else t("Huh? Dat klopt niet. ${q.how}", "Huh? That's not right. ${q.how}")
+            if (lesson >= 0) { if (right) quickNext(say, lesson + 1) else teach(tr, say, lesson) } else teach(tr, say)
         }
-        if (n >= 2 && n < MyAI.NEEDED) v += ui.button(t("Auto-trainer: doe de rest", "Auto trainer: do the rest"), icon = R.drawable.ic_refresh) { auto(tr) }
+        if (lesson < 0 && n >= 2 && n < MyAI.NEEDED) v += ui.button(t("Auto-trainer: doe de rest", "Auto trainer: do the rest"), false, icon = R.drawable.ic_refresh) { auto(tr) }
         v += ui.button(t("Klaar", "Done"), false) { menu() }
-        body.swap(*v.toTypedArray())
+        body.swap(*v.toTypedArray()); hop(pet)
+    }
+    private fun quickNext(say: String, i: Int) {
+        if (i >= 10) return quick(10)
+        val taught = Mine.taught(app); val open = MyAI.TRICKS.filter { (taught[it.id] ?: 0) < MyAI.NEEDED }.ifEmpty { MyAI.TRICKS }; teach(open.take(3).random(), say, i)
+    }
+    /** The party when a trick sticks. */
+    private fun learned(tr: MyAI.Trick, lesson: Int) {
+        round++; top(); val pet = face("\\( ★ ‿ ★ )/", 40)
+        body.swap(pet, face(t("NIEUWE TRUC!", "NEW TRICK!"), 26), face(t("${Mine.name(app)} kan nu: ${tr.nl}", "${Mine.name(app)} can now do: ${tr.en}"), 17),
+            ui.button(t("Verder", "Go on")) { if (lesson >= 0) quickNext("", lesson + 1) else menu() })
+        pet.rotation = -12f; pet.animate().rotation(12f).setDuration(180).withEndAction { pet.animate().rotation(0f).setDuration(180).start(); hop(pet) }.start()
     }
     /** Shows one example after another until the trick sticks; no points, because the phone does the work. */
     private fun auto(tr: MyAI.Trick) {
