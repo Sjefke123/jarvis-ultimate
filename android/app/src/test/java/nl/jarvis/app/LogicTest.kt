@@ -88,6 +88,10 @@ class LogicTest {
         for (t in listOf("hoi kun je een verhaal vertellen", "dag van de week in Japan uitleggen", "wat is de hoofdstad van Frankrijk")) assertNull(t, Quick.answer(Commands.strip(t)))
         assertTrue(Route.light("wat is de hoofdstad van Frankrijk")); assertFalse(Route.light("zoek in mijn bestanden")); assertFalse(Route.light("herstart de server"))
     }
+    @Test fun textFilesGoAlongAsData() {
+        assertEquals("a,b\n1,2", Attach.text("a,b\n1,2".toByteArray())); assertNull(Attach.text(byteArrayOf(80, 75, 3, 4, 0, 0))); assertNull(Attach.text(ByteArray(0))); assertTrue(Attach.text("x".repeat(20_000).toByteArray())!!.length < 12_100)
+        assertEquals("hoi", Attach.compose("hoi", emptyList())); val t = Attach.compose("", listOf("lijst.txt" to "melk")); assertTrue(t.startsWith("Wat staat er")); assertTrue(Attach.MARK + "lijst.txt" in t); assertNull(Commands.find(t))
+    }
     @Test fun heatAlwaysWins() { assertEquals(Power.SAVER, p(100, charging = true, heat = 3)); assertEquals(Power.OFF, p(100, charging = true, heat = 4)); assertEquals(Power.BALANCED, p(100, heat = 2)); assertEquals(Power.OFF, p(100, heat = 4, rules = r.copy(ignore = true))); assertEquals(Power.FULL, p(3, rules = r.copy(ignore = true))) }
     @Test fun thresholdsStayOrdered() { val n = BatteryRules(full = 10, balanced = 5, saver = 40).normalized(); assertTrue(n.saver <= n.balanced && n.balanced <= n.full); assertEquals(Power.OFF, p(39, rules = BatteryRules(10, 5, 40))) }
     @Test fun limitsShrinkWithPower() { val l = Power.entries.map { BatteryPolicy.limits(it, 8, 8000) }; assertTrue(l[0].maxModelMb > l[1].maxModelMb && l[1].maxModelMb > l[2].maxModelMb); assertEquals(0, l[3].threads); assertTrue(l[0].threads <= 6) }
