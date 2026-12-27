@@ -53,6 +53,13 @@ object Home {
     /** True when [found] may all be switched at once for [q]. */
     fun many(q: String) = Regex("\\b(alle|all|overal)\\b|lampen|lichten|lights").containsMatchIn(q.lowercase())
 
+    /** Makes a complete address of what was typed: "homeassistant.local", "192.168.1.5" or the address copied from the browser. */
+    fun address(typed: String): String {
+        val s = typed.trim(); val m = Regex("^(?:(https?)://)?([A-Za-z0-9._-]+)(?::(\\d{1,5}))?(?:[/?#].*)?$", RegexOption.IGNORE_CASE).find(s) ?: return s
+        val (scheme, host, port) = m.destructured; val outside = host.endsWith(".ui.nabu.casa", true) || host.endsWith(".duckdns.org", true)
+        val sc = scheme.lowercase().ifEmpty { if (outside || !safeAddress("http://$host")) "https" else "http" }
+        return "$sc://${host.lowercase()}" + if (port.isNotEmpty()) ":$port" else if (sc == "http") ":8123" else ""
+    }
     /** A key that opens the house may only travel unencrypted inside the own network. */
     fun safeAddress(url: String): Boolean {
         val m = Regex("^(https?)://([A-Za-z0-9._-]+)(?::\\d{1,5})?(/.*)?$").find(url) ?: return false

@@ -16,7 +16,7 @@ class HomeAssistant(private val app: App) {
     val linked get() = url.isNotEmpty() && app.secrets.has("homeassistant")
 
     fun link(address: String, key: String): Int {
-        val a = address.trim().trimEnd('/').let { if (it.contains("://")) it else "http://$it" }
+        val a = Home.address(address)
         if (!Home.safeAddress(a)) throw ApiError(400, t("Gebruik een https-adres, of het adres binnen je eigen netwerk (bijvoorbeeld http://192.168.1.5:8123).", "Use an https address, or the address inside your own network (for example http://192.168.1.5:8123)."))
         val n = states(a, key.trim()).size
         app.prefs.haUrl = a; app.secrets["homeassistant"] = key.trim(); return n

@@ -50,7 +50,7 @@ class Pc(private val app: App) {
         var last: Exception = ApiError(0, "Geen adres in de koppelcode.")
         for (u in i.urls) {
             try {
-                guard(u); val c = Http.pinned(if (u.startsWith("https")) i.fp else "")
+                guard(u); val c = Http.pinned(if (u.startsWith("https")) i.fp else "").newBuilder().connectTimeout(4, TimeUnit.SECONDS).build()
                 val r = read(c.newCall(Request.Builder().url("$u/api/pair/finish").post(Http.body(obj("code" to i.code, "device" to deviceName(), "platform" to "android"))).build()).execute()) as JSONObject
                 val name = try { hello(u, if (u.startsWith("https")) i.fp else "").s("host") } catch (e: Exception) { "" }
                 disconnect(); app.store.wipeRemote(); app.secrets["token"] = r.getString("token"); p.pcUrl = u; p.pcUrls = i.urls.joinToString(","); p.pcFp = i.fp; p.deviceId = r.s("deviceId"); p.pcName = name.ifEmpty { r.s("name").ifEmpty { "Computer" } }; p.syncAt = 0

@@ -63,9 +63,9 @@ class SourceScreen(m: MainActivity, private var src: Source?, private val known:
         if (k0 != null && k0.keyUrl.isNotEmpty()) v += ui.button(if (home) t("Uitleg openen", "Open instructions") else t("Sleutel ophalen", "Get a key"), false, icon = R.drawable.ic_globe) { try { m.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(k0.keyUrl))) } catch (_: Exception) { app.toast(k0.keyUrl) } }
         v += ui.note(t("De sleutel staat versleuteld op je telefoon. Hij gaat alleen naar deze AI.", "The key is stored encrypted on your phone. It only goes to this AI."))
         v += ui.button(t("Testen en aanzetten", "Test and turn on"), icon = R.drawable.ic_check) {
-            val u = url.text.toString().trim().trimEnd('/'); val old = src; val k = key.text.toString().trim().ifEmpty { if (old != null && old.host == Source("", "", u, "").host) app.secrets[old.secret] ?: "" else "" }
+            val u = Route.address(url.text.toString()); val old = src; val k = key.text.toString().trim().ifEmpty { if (old != null && old.host == Source("", "", u, "").host) app.secrets[old.secret] ?: "" else "" }
             val n = (k0?.name ?: name.text.toString().trim()).ifEmpty { Uri.parse(u).host ?: "Online" }; out.swap(ui.note(t("Verbinden…", "Connecting…")))
-            load({ if (!Regex("^https?://[^\\s/]+.*").matches(u)) throw ApiError(0, t("Dit adres klopt niet.", "This address is not right.")); Provider(n, u, k).models() }, { out.swap(ui.card(ui.row(ui.icon(R.drawable.ic_x, C.BAD), ui.grow(ui.text(it, 15))))) }) { l ->
+            load({ if (!Regex("^https?://[^\\s/]+.*").matches(u)) throw ApiError(0, t("Dit adres klopt niet.", "This address is not right.")); val ai = Provider(n, u, k); val l = ai.models(); ai.check(old?.model?.takeIf { it in l } ?: Route.suggest(l)); l }, { out.swap(ui.card(ui.row(ui.icon(R.drawable.ic_x, C.BAD), ui.grow(ui.text(it, 15))))) }) { l ->
                 val s = Source(old?.id ?: newId("ai"), n, u, old?.model?.takeIf { it in l } ?: Route.suggest(l), true); app.secrets[s.secret] = k
                 app.prefs.sources = if (old == null) app.prefs.sources + s else app.prefs.sources.map { if (it.id == s.id) s else it }; src = s; app.brain.worked(s); app.changed("models"); pick(out, l) } }
         v += out

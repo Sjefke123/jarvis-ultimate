@@ -27,6 +27,8 @@ const PUBLIC = new Set(['settings.changed', 'approval.request', 'approval.done',
 const ok = { ok: true };
 
 export function addresses(): string[] { return Object.values(os.networkInterfaces()).flat().filter((a) => a && !a.internal && a.family === 'IPv4').map((a) => a!.address).sort((a, b) => Number(isTailnet(b)) - Number(isTailnet(a))); }
+/** Addresses a phone can really use: bridges of Docker and virtual machines never lead anywhere from outside. */
+export function reachable(nets: NodeJS.Dict<os.NetworkInterfaceInfo[]> = os.networkInterfaces()): string[] { return Object.entries(nets).filter(([n]) => !/^(docker|br-|veth|virbr|vmnet|vboxnet|lxc|lxd|podman|cni|flannel)|vEthernet|VirtualBox|VMware|Hyper-V|WSL/i.test(n)).flatMap(([, l]) => l ?? []).filter((a) => !a.internal && a.family === 'IPv4' && !a.address.startsWith('169.254.')).map((a) => a.address).sort((a, b) => Number(isTailnet(a)) - Number(isTailnet(b))).slice(0, 5); }
 export function certificate(k: Core): { key: string; cert: string; fp: string } {
   const c = join(k.dataDir, 'tls-cert.pem'); if (!k.vault.has('tls:key') || !existsSync(c)) { const s: any = selfSigned('JARVIS', ['localhost', '127.0.0.1', os.hostname(), ...addresses()]); k.vault.set('tls:key', s.key, 'Privésleutel van het eigen certificaat'); writeFileSync(c, s.cert); }
   const cert = readFileSync(c, 'utf8'); return { key: k.vault.get('tls:key')!, cert, fp: fingerprint(cert) };
@@ -53,7 +55,7 @@ export async function serve(k: Core, o: { port?: number; host?: string; staticDi
   r('DELETE /api/sessions/:id', (c) => { k.auth.revoke(c.params.id); k.devices.dropSession(c.params.id); dropSockets(c.params.id); return ok; });
   r('POST /api/password', async (c) => { const b = await J(c); k.auth.changePassword(b.old, b.next, c.session!.id); dropSockets(null, c.session!.id); return ok; });
   r('POST /api/pair/start', (c) => {
-    const p = k.auth.startPairing(c.session!.device_name), lan = !['127.0.0.1', 'localhost', '::1'].includes(o.host ?? net.host), urls = (lan ? addresses() : []).map((a) => `https://${a}:${http.port}`), q = new URLSearchParams({ url: urls[0] ?? `https://127.0.0.1:${http.port}`, code: p.code, fp: tls.fp }), link = `jarvis://pair?${q}`, qr = qrcode(0, 'M'); qr.addData(link); qr.make();
+    const p = k.auth.startPairing(c.session!.device_name), lan = !['127.0.0.1', 'localhost', '::1'].includes(o.host ?? net.host), urls = (lan ? reachable() : []).map((a) => `https://${a}:${http.port}`), q = new URLSearchParams([...(urls.length ? urls : [`https://127.0.0.1:${http.port}`]).map((u) => ['url', u]), ['code', p.code], ['fp', tls.fp]]), link = `jarvis://pair?${q}`, qr = qrcode(0, 'M'); qr.addData(link); qr.make();
     return { ...p, urls, fingerprint: tls.fp, link, qr: qr.createSvgTag({ cellSize: 4, margin: 8, scalable: true }), reachable: lan, ...(lan ? {} : { hint: 'JARVIS is nu alleen op deze computer bereikbaar. Zet bij Instellingen → Netwerk “Bereikbaar voor je telefoon” aan en start opnieuw.' }) };
   });
   let sys: { at: number; v: Promise<any> } | null = null;

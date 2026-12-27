@@ -43,6 +43,13 @@ object Route {
     /** A short general question needs nothing that only the computer has, so it may take the shortest way. */
     fun light(t: String) = t.length <= 120 && !OWN.containsMatchIn(t)
 
+    /** Completes the address of a service like OpenAI: "192.168.1.10:11434" becomes "http://192.168.1.10:11434/v1". */
+    fun address(typed: String): String {
+        var s = typed.trim().trimEnd('/').removeSuffix("/chat/completions").removeSuffix("/models"); if (s.isEmpty() || s.any(Char::isWhitespace)) return s
+        if ("://" !in s) s = (if (Pairing.privateHost(s.substringBefore('/').substringBefore(':'))) "http://" else "https://") + s
+        return if ('/' in s.substringAfter("://")) s else "$s/v1"
+    }
+
     /** A sensible first model out of what a provider offers; the user can always choose another one. */
     fun suggest(l: List<String>): String {
         val talk = l.filter { !Regex("image|live|audio|guard|vision|preview|exp|embed|realtime|transcri|search|robot|instruct-v0", RegexOption.IGNORE_CASE).containsMatchIn(it) }.ifEmpty { l }
