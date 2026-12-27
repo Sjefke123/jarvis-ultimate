@@ -32,6 +32,12 @@ object Models {
         PhoneModel("gemma3-4b", "Gemma 3 4B", 2490, 4.0, 54, "Goed Nederlands en prettig in gesprekken", "Good Dutch, pleasant in conversations", hub = "ai/gemma3:4b-q4_K_M"),
         PhoneModel("granite-4-h-tiny", "Granite 4.0 H Tiny 7B (1B actief)", 4231, 1.2, 55, "Snel door slim ontwerp, voor 8 GB of meer", "Fast through clever design, for 8 GB or more", hub = "ai/granite-4.0-h-tiny:7B-Q4_K_M", code = true),
         PhoneModel("lfm2.5-8b-a1b", "LFM2.5 8B (1B actief)", 5156, 1.5, 58, "Veel kennis en toch snel, voor telefoons met 12 GB", "Lots of knowledge yet fast, for phones with 12 GB", hub = "ai/lfm2.5:8b-a1b-q4_K_M"),
+        PhoneModel("fietje-2b", "Fietje 2 (Nederlands)", 1654, 2.7, 45, "Gemaakt voor Nederlands, klein genoeg voor de meeste telefoons", "Made for Dutch, small enough for most phones", hf = "BramVanroy/fietje-2-chat-gguf"),
+        PhoneModel("geitje-7b", "GEITje 7B (Nederlands)", 4166, 7.3, 56, "Groot Nederlands model, voor 12 GB of meer. Niet voor verkoop gebruiken", "Large Dutch model, for 12 GB or more. Non-commercial", hf = "BramVanroy/GEITje-7B-ultra-GGUF"),
+        PhoneModel("gemma3-270m", "Gemma 3 270M", 241, 0.27, 20, "Piepklein, alleen om te proberen", "Tiny, just to try", hf = "unsloth/gemma-3-270m-it-GGUF"),
+        PhoneModel("llama3.2-1b", "Llama 3.2 1B", 770, 1.2, 40, "Klein model van Meta", "Small model by Meta", hf = "unsloth/Llama-3.2-1B-Instruct-GGUF"),
+        PhoneModel("phi4-mini", "Phi-4 Mini 3.8B", 2376, 3.8, 48, "Sterk in rekenen en programmeren, zwakker in Nederlands", "Strong at maths and code, weaker in Dutch", hf = "unsloth/Phi-4-mini-instruct-GGUF", code = true),
+        PhoneModel("qwen3.5-9b", "Qwen3.5 9B", 5417, 9.0, 66, "Alleen voor de sterkste telefoons, 12 GB of meer", "Only for the strongest phones, 12 GB or more", hf = "unsloth/Qwen3.5-9B-GGUF", code = true),
     )
 
     /** How freely a model may choose its words, as its maker advises. The rest keeps the careful settings of JARVIS. */
