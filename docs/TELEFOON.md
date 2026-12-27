@@ -157,7 +157,6 @@ Lezen gaat direct. Wijzigen vraagt toestemming, tenzij je “Computers en server
 
 **Meer → Apps** zoekt via SSH wat er op je servers draait (Docker, diensten, websites) en zet het op één plek. Een adres komt er pas in als het echt antwoord gaf. Is een app alleen op de server zelf bereikbaar, dan opent JARVIS hem via een beveiligde SSH-tunnel. Starten, stoppen en herstarten vraagt toestemming.
 
-Heb je **ServerDeck**, dan neem je je servers en apps over met een export of QR-code.
 
 ## Claude Code en OpenCode
 

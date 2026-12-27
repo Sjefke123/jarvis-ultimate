@@ -14,7 +14,7 @@ import java.net.UnknownHostException
 import java.security.cert.CertPathValidatorException
 import java.security.cert.CertificateException
 
-/** Finds out whether an address really is a website, with the same rules as ServerDeck. Every step has a hard time limit and certificate checks always stay on. */
+/** Finds out whether an address really is a website. Every step has a hard time limit and certificate checks always stay on. */
 object Web {
     /** [login] when the page asks for a password. */
     class Hit(val url: String, val title: String, val login: Boolean)

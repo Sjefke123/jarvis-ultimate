@@ -73,7 +73,7 @@ Uitgevoerd met de ondertekende APK 1.0.2 in een virtuele Android 9 (x86_64). De 
 | Meekijken: vraag over het scherm boven de klok-app | geslaagd: precies de tekst van dat scherm, en de AI kreeg geen gereedschap |
 | Meekijken: gewone vraag boven dezelfde app | er werd niet gekeken; Android meldt nul geabonneerde schermgebeurtenissen |
 | Batterij: accu op 12% zonder lader | microfoon gaat uit, melding zegt dat JARVIS rust; boven de grens gaat hij weer aan |
-| De schermen Apps, ServerDeck, Claude Code, Apparaten, Wachtwoorden, Beveiliging en JARVIS controleren | openen zonder fouten |
+| De schermen Apps, Claude Code, Apparaten, Wachtwoorden, Beveiliging en JARVIS controleren | openen zonder fouten |
 | Apps zoeken, tunnel naar een website en een codeeropdracht via een echte SSH-server | geslaagd; het codeerprogramma zelf was een vervanger |
 | Spraakherkenning met alleen Nederlandse en Engelse letters, 311 opnames met computerstemmen | Russisch 1 → 0; geen lege uitkomsten |
 | Gesprek met echt geluid: ingesproken zin → verstaan (Whisper) → antwoord → uitgesproken door de ingebouwde stem, opgenomen en teruggehoord | geslaagd, alle zinnen |
@@ -101,7 +101,7 @@ De website, de mail en `pass-cli` waren hier nagemaakt voor de test; de verbindi
 - Rekenen op de GPU: daarvoor is een telefoon met een Snapdragon-chip nodig.
 - Hoeveel uur batterij het zuiniger luisteren scheelt op een echte telefoon.
 - Meekijken met een plaatje (Android 11 of nieuwer).
-- Een echte Claude Code, OpenCode, Tailscale, Proton Pass en ServerDeck.
+- Een echte Claude Code, OpenCode, Tailscale, Proton Pass.
 
 - Een echte menselijke stem, echte microfoon en rumoer. Whisper base maakt in het Nederlands af en toe fouten (“12 K7” in plaats van “twaalf keer zeven”).
 - Gratis online modellen achter FreeLLMAPI; daarvoor zijn eigen sleutels nodig.

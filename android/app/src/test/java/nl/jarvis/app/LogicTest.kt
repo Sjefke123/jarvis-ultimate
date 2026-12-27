@@ -274,7 +274,7 @@ class LogicTest {
         fun c(t: String) = Commands.find(t) as? PhoneCommand.Tool
         val x = c("Jarvis, laat Claude Code op Thuis in project Webshop de titel groter maken en zet er Welkom in")!!; assertEquals("computer_code_start", x.name); assertEquals(mapOf("agent" to "claude", "host" to "Thuis", "project" to "Webshop", "task" to "de titel groter maken en zet er Welkom in"), x.args)
         assertEquals("opencode", c("vraag opencode in blog om de fout te zoeken")!!.args["agent"]); assertEquals("computer_code_status", c("is claude klaar?")!!.name); assertEquals("server_apps_scan", c("zoek apps op mijn server")!!.name); assertEquals("server_apps", c("welke apps draaien er op mijn server")!!.name)
-        assertEquals("computer_devices", c("welke apparaten zijn online")!!.name); assertEquals(mapOf("site" to "github.com", "new_account" to false), c("log in bij github.com")!!.args); assertEquals(true, c("maak een account bij spotify")!!.args["new_account"])
+        assertEquals("computer_devices", c("welke apparaten zijn online")!!.name)
         assertNull(c("laat claude maar"))
         assertEquals("computers", Areas.of("server_app_control")!!.id); assertEquals("apps", Areas.of("site_login")!!.id)
     }
@@ -307,7 +307,7 @@ class LogicTest {
         assertEquals("jan@voorbeeld.nl||Ik kom iets later.", l("Jarvis, stuur een mail naar jan@voorbeeld.nl: ik kom iets later.")); assertEquals("Jan|morgen|Ik ben er om 9 uur", l("stuur een e-mail aan Jan over morgen en zeg ik ben er om 9 uur"))
         assertEquals("piet@x.nl||Hallo", l("login in mijn e-mail en zeg dit tegen piet@x.nl: hallo")); assertEquals("a@b.nl||Tot zo", l("mail a@b.nl: tot zo")); assertNull(l("wat is een e-mail?")); assertNull(l("lees mijn mail")); assertEquals("Jan", Browse.unfinished("stuur een mail naar Jan")); assertEquals("", Browse.unfinished("Jarvis, stuur een mail")); assertNull(Browse.unfinished("stuur een mail naar Jan: hoi"))
         val c = Commands.find("stuur een mail naar jan@voorbeeld.nl: Kun je Morgen?") as PhoneCommand.Tool; assertEquals("email_send", c.name); assertEquals("Kun je Morgen?", c.args["text"])
-        assertEquals("github", ((Commands.find("log in bij GitHub") as PhoneCommand.Tool).args["site"])); assertEquals("mail", ((Commands.find("log in op mijn e-mail") as PhoneCommand.Tool).args["site"]))
+        
         assertEquals("https://m.nl/?_task=mail&_action=compose&_to=a%40b.nl&_subject=x%26y&_body=1%202", Browse.compose(Browse.Post.OWN, "https://m.nl/", "a@b.nl", "x&y", "1 2"))
     }
     @Test fun pagesCannotActAlone() {

@@ -1,23 +1,6 @@
 package nl.jarvis.app.logic
 
 import java.security.SecureRandom
-import java.util.Base64
-import javax.crypto.Cipher
-import javax.crypto.SecretKeyFactory
-import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.PBEKeySpec
-import javax.crypto.spec.SecretKeySpec
-
-/** The backup file that ServerDeck makes under More, Config: readable JSON, or the same locked with a password. */
-object DeckFile {
-    const val PREFIX = "SHUB1."
-    fun locked(s: String) = s.trim().startsWith(PREFIX)
-    fun open(s: String, password: String): String {
-        val raw = try { Base64.getMimeDecoder().decode(s.trim().removePrefix(PREFIX)) } catch (e: IllegalArgumentException) { throw IllegalArgumentException("beschadigd") }; require(raw.size > 44) { "beschadigd" }
-        val key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(PBEKeySpec(password.toCharArray(), raw.copyOfRange(0, 16), 210_000, 256)).encoded
-        return try { val c = Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, raw.copyOfRange(16, 28))); String(c.doFinal(raw, 28, raw.size - 28), Charsets.UTF_8) } catch (e: Exception) { throw IllegalArgumentException("wachtwoord") }
-    }
-}
 
 /** New passwords, made on the phone with the secure random source of the system. */
 object NewPassword {

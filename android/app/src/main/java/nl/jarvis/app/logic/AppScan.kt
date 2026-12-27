@@ -5,8 +5,6 @@ package nl.jarvis.app.logic
 enum class Kind(val nl: String, val en: String) { SERVER("Serverbeheer", "Server management"), AI("AI", "AI tools"), DEV("Ontwikkelen", "Development"), GAMING("Games", "Gaming"), MEDIA("Media", "Media"), STORAGE("Bestanden en foto's", "Storage"), AUTO("Automatisering", "Automation"), SECURITY("Beveiliging", "Security"), MONITOR("Bewaking", "Monitoring"), WEB("Websites", "Websites"), PERSONAL("Persoonlijk", "Personal");
     fun title(dutch: Boolean) = if (dutch) nl else en
     companion object { fun of(s: String) = entries.firstOrNull { it.name == s } ?: WEB
-        /** The categories of ServerDeck. */
-        fun deck(s: String) = when (s.uppercase()) { "PHOTOS", "FILES" -> STORAGE; "MEDIA" -> MEDIA; "GAMING" -> GAMING; "AI" -> AI; "AUTOMATION" -> AUTO; "DEVELOPMENT" -> DEV; "MONITORING" -> MONITOR; "SECURITY" -> SECURITY; "SERVER", "NETWORK" -> SERVER; "PRODUCTIVITY" -> PERSONAL; else -> WEB } } }
 
 /** Something on a server that may have a website. [address] is where it listens on the server itself; [local] means that only the server can reach it. */
 data class Spot(val name: String, val port: Int, val address: String, val local: Boolean, val container: String = "", val unit: String = "", val process: String = "", val project: String = "", val image: String = "", val kind: Kind = Kind.WEB, val about: String = "", val known: Boolean = false)
@@ -17,7 +15,7 @@ class Found(val name: String, val version: String, val path: String)
 class Inventory(val os: String, val host: String, val docker: String, val spots: List<Spot>, val sites: List<Site>, val tools: List<Found>, val units: List<String>, val projects: Map<String, List<String>>, val stopped: List<String>, val folders: List<String>, val packages: Int, val addresses: List<String>, val helpers: List<String>)
 
 /**
- * Looks at a server the way ServerDeck does: running containers with published ports and other programs that listen, without installing anything there.
+ * Looks at a server like this: running containers with published ports and other programs that listen, without installing anything there.
  * Reads only; a file that this user may not read is skipped and never read as root.
  */
 object AppScan {
@@ -90,7 +88,7 @@ echo @end"""
     fun short(title: String) = title.split(" | ", " - ", " – ", " · ", " — ").first().trim()
 }
 
-/** Programs that JARVIS recognises by image, process or page title. The list comes from ServerDeck, by the same maker. */
+/** Programs that JARVIS recognises by image, process or page title. By the same maker. */
 object Known {
     /** [name] is empty for general software such as nginx: use its own name. */
     class Match(val name: String, val kind: Kind, val about: String, val web: Boolean)

@@ -161,9 +161,7 @@ git|/usr/bin/git|git version 2.39.5
 @end"""
         val i = AppScan.parse(o)!!; assertEquals(setOf(5678, 3000, 8096), i.spots.map { it.port }.toSet()); assertTrue(i.spots.first { it.port == 3000 }.local); assertFalse(i.spots.first { it.port == 5678 }.local); assertEquals("n8n.voorbeeld.nl", AppScan.domain(i.sites, 5678)?.domain); assertEquals(listOf("oud"), i.stopped); assertEquals(listOf("/srv/site"), i.folders); assertEquals(512, i.packages); assertNull(AppScan.parse(o.removeSuffix("@end")))
     }
-    @Test fun vault() {
-        val r = java.security.SecureRandom(); val salt = ByteArray(16).also(r::nextBytes); val iv = ByteArray(12).also(r::nextBytes); val k = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(javax.crypto.spec.PBEKeySpec("goed".toCharArray(), salt, 210_000, 256)).encoded; val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding"); c.init(1, javax.crypto.spec.SecretKeySpec(k, "AES"), javax.crypto.spec.GCMParameterSpec(128, iv)); val f = "SHUB1." + java.util.Base64.getEncoder().encodeToString(salt + iv + c.doFinal("{\"é\":1}".toByteArray()))
-        assertEquals("{\"é\":1}", DeckFile.open(f, "goed")); try { DeckFile.open(f, "fout"); fail() } catch (e: IllegalArgumentException) { assertEquals("wachtwoord", e.message) }
+    @Test fun passwordsAndSites() {
         val l = List(300) { NewPassword.make() }; assertEquals(300, l.toSet().size); assertTrue(l.all { x -> x.length == 20 && x.any { it.isLowerCase() } && x.any { it.isUpperCase() } && x.any { it.isDigit() } && x.any { !it.isLetterOrDigit() } })
         assertEquals("https://www.youtube.com", Sites.url("joutube")); assertEquals("https://github.com/login", Sites.url("mijn github account")); assertEquals("https://voorbeeld.nl", Sites.url("voorbeeld.nl")); assertNull(Sites.url("iets heel anders")); assertEquals("youtube.com", Sites.domain("https://www.youtube.com/watch?v=1")); assertEquals(Coder.CLAUDE, Coder.of("cloud code")); assertEquals(Coder.OPENCODE, Coder.of("open code"))
     }

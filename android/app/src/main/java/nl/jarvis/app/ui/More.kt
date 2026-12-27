@@ -15,7 +15,6 @@ import android.widget.LinearLayout
 import nl.jarvis.app.R
 import nl.jarvis.app.ai.Provider
 import nl.jarvis.app.logic.*
-import nl.jarvis.app.server.Deck
 import nl.jarvis.app.net.*
 import nl.jarvis.app.voice.Wake
 import org.json.JSONArray
