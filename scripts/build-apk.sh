@@ -12,7 +12,9 @@ mkdir -p "$W" "$TOOLS"
 fetch() {
   local url="$1" file="$2" sum="$3"
   if [ -s "$TOOLS/$file" ] && echo "$sum  $TOOLS/$file" | sha256sum -c --quiet 2>/dev/null; then return; fi
-  echo "Downloaden: $file"; curl -fL --retry 3 -sS -o "$TOOLS/$file.part" "$url"
+  echo "Downloaden: $file"
+  # Maven Central sometimes refuses busy addresses; Google's official mirror has the same files, and the checksum decides.
+  curl -fL --retry 3 -sS -o "$TOOLS/$file.part" "$url" || { [ "${url#"$MVN"}" != "$url" ] && curl -fL --retry 3 -sS -o "$TOOLS/$file.part" "https://maven-central.storage-download.googleapis.com/maven2${url#"$MVN"}"; }
   echo "$sum  $TOOLS/$file.part" | sha256sum -c --quiet || { echo "Het controlegetal van $file klopt niet." >&2; exit 1; }
   mv "$TOOLS/$file.part" "$TOOLS/$file"
 }
