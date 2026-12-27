@@ -39,7 +39,7 @@ object Shop {
     private val NEVER = listOf(
         Regex("\\b(?:hack|kraak|inbreken|bespioneer|afluister|crack|spy on)", I) to ("Daar help ik niet bij." to "I don't help with that."),
         Regex("\\b(?:toekomst voorspel|lotto(?:getallen|nummers) (?:voorspel|van morgen)|gedachten lezen|teleporteer|read minds|predict the (?:future|lottery))", I) to ("Dat kan niemand." to "Nobody can do that."),
-        Regex("\\b(?:koffie zet|kook|stofzuig|afwas|ramen lap)\\w*\\b(?!.*(?:recept|timer|lijst|tijd|recipe|list))", I) to ("Daar zijn handen voor nodig. Ik kan je er wel aan herinneren." to "That takes hands. I can remind you of it, though."))
+        Regex("^(?!.*(?:recept|timer|wekker|lijst|tijd|herinner|hoe|recipe|list|remind|how)).*\\b(?:koffie ?zet|zet (?:een |wat )?(?:koffie|thee)|make (?:me )?(?:a )?coffee|stofzuig|doe de (?:af)?was\\b|afwassen|ramen (?:lappen|wassen))", I) to ("Daar zijn handen voor nodig. Ik kan je er wel aan herinneren." to "That takes hands. I can remind you of it, though."))
     /** Null, or why no program can do [request]. */
     fun impossible(request: String, nl: Boolean): String? = NEVER.firstOrNull { it.first.containsMatchIn(request) }?.second?.let { if (nl) it.first else it.second }
 
