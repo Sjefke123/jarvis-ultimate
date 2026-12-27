@@ -99,20 +99,41 @@ class Spark(c: Context, private val pts: List<Float>, private val label: String)
     override fun onDraw(c: Canvas) { if (pts.size < 2) return; val h = height - 6 * d; val path = android.graphics.Path(); pts.forEachIndexed { i, v -> val x = width * i / (pts.size - 1f); val y = 3 * d + h * (1 - v.coerceIn(0f, 100f) / 100); if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }; p.style = Paint.Style.STROKE; p.strokeWidth = 2 * d; p.color = C.ACCENT; p.strokeJoin = Paint.Join.ROUND; c.drawPath(path, p); path.lineTo(width.toFloat(), height.toFloat()); path.lineTo(0f, height.toFloat()); path.close(); p.style = Paint.Style.FILL; p.shader = android.graphics.LinearGradient(0f, 0f, 0f, height.toFloat(), 0x4410B981, 0, android.graphics.Shader.TileMode.CLAMP); c.drawPath(path, p); p.shader = null }
 }
 
-/** The JARVIS mark: a ring that breathes, follows the voice and turns while thinking. Rests when nothing happens. */
+/** JARVIS himself: a ball of glowing lines that turns in 3D and waves with the voice. */
 class Orb(c: Context) : View(c) {
-    var level = 0f; var mode = nl.jarvis.app.voice.Talk.IDLE; set(v) { field = v; run() }
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }; private var smooth = 0f; private var t = 0f; private var last = 0L; private val still = android.provider.Settings.Global.getFloat(c.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-    private fun run() { last = 0; invalidate() }
+    var level = 0f; var mode = nl.jarvis.app.voice.Talk.IDLE; set(v) { field = v; last = 0; invalidate() }
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }; private var smooth = 0f; private var t = 0f; private var turn = 0f; private var last = 0L
+    private val still = android.provider.Settings.Global.getFloat(c.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    private val front = android.graphics.Path(); private val back = android.graphics.Path(); private var glow: android.graphics.Shader? = null
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { glow = android.graphics.RadialGradient(w / 2f, h / 2f, maxOf(1f, minOf(w, h) * 0.5f), intArrayOf(0x3810B981, 0x1210B981, 0), floatArrayOf(0f, 0.6f, 1f), android.graphics.Shader.TileMode.CLAMP) }
     override fun onDraw(c: Canvas) {
-        val now = System.nanoTime(); val dt = if (last == 0L) 0f else ((now - last) / 1e9f).coerceAtMost(0.05f); last = now; val busy = mode != nl.jarvis.app.voice.Talk.IDLE; if (!still) t += dt; smooth += (level - smooth) * 0.25f
-        val cx = width / 2f; val cy = height / 2f; val r = minOf(width, height) * 0.30f; val pulse = when (mode) { nl.jarvis.app.voice.Talk.LISTENING -> smooth; nl.jarvis.app.voice.Talk.SPEAKING -> 0.35f + 0.25f * kotlin.math.sin(t * 7f); else -> 0f }
-        p.style = Paint.Style.FILL; p.shader = android.graphics.RadialGradient(cx, cy, r * (1.55f + pulse * 0.35f), intArrayOf(0x3810B981, 0x1410B981, 0), floatArrayOf(0f, 0.55f, 1f), android.graphics.Shader.TileMode.CLAMP); c.drawCircle(cx, cy, r * 1.9f, p); p.shader = null; p.style = Paint.Style.STROKE
-        p.strokeWidth = r * 0.075f; p.color = C.ACCENT; c.drawCircle(cx, cy, r * (1f + pulse * 0.12f), p); p.strokeWidth = r * 0.03f; p.color = 0x6634D399; val q = r * (1.28f + pulse * 0.3f); val a = if (mode == nl.jarvis.app.voice.Talk.THINKING) t * 220f else t * 14f - 60f
-        for (i in 0..2) c.drawArc(cx - q, cy - q, cx + q, cy + q, a + i * 120f, 70f, false, p)
-        p.strokeWidth = r * 0.09f; p.color = C.BRIGHT; for (i in -2..2) { val h = r * (0.16f + 0.10f * (2 - kotlin.math.abs(i))) * (1f + pulse * (1.1f + 0.5f * kotlin.math.sin(t * 9f + i * 1.7f))); c.drawLine(cx + i * r * 0.22f, cy - h, cx + i * r * 0.22f, cy + h, p) }
-        if (busy && isAttachedToWindow && !still) postInvalidateOnAnimation()
+        val now = System.nanoTime(); val dt = if (last == 0L) 0f else ((now - last) / 1e9f).coerceAtMost(0.1f); last = now; val busy = mode != nl.jarvis.app.voice.Talk.IDLE
+        val speed = when (mode) { nl.jarvis.app.voice.Talk.THINKING -> 2.6f; nl.jarvis.app.voice.Talk.IDLE -> 0.35f; else -> 1f }
+        if (!still) { t += dt * (if (busy) 1f else 0.4f); turn += dt * speed }
+        smooth += (level - smooth) * 0.25f
+        val wave = 0.035f + when (mode) { nl.jarvis.app.voice.Talk.LISTENING -> smooth * 0.22f; nl.jarvis.app.voice.Talk.SPEAKING -> 0.08f + 0.05f * kotlin.math.sin(t * 7f); else -> 0f }
+        val cx = width / 2f; val cy = height / 2f; val r = minOf(width, height) * 0.34f
+        p.style = Paint.Style.FILL; p.shader = glow; c.drawCircle(cx, cy, minOf(width, height) * 0.5f, p); p.shader = null; p.style = Paint.Style.STROKE
+        val tiltC = kotlin.math.cos(0.42f); val tiltS = kotlin.math.sin(0.42f)
+        for (i in 0 until RINGS) {
+            val lean = i * 3.1416f / RINGS; val lc = kotlin.math.cos(lean); val ls = kotlin.math.sin(lean); val spin = turn + i * 0.9f; val sc = kotlin.math.cos(spin); val ss = kotlin.math.sin(spin)
+            front.rewind(); back.rewind(); var px = 0f; var py = 0f; var pz = 0f
+            for (k in 0..STEPS) {
+                val a = k * 6.2832f / STEPS; val rr = 1f + wave * kotlin.math.sin(a * 3f + t * 3f + i)
+                // A circle, leaned over, then turned around the upright axis and tipped towards the viewer.
+                val x0 = kotlin.math.cos(a) * rr; val y0 = kotlin.math.sin(a) * rr * lc; val z0 = kotlin.math.sin(a) * rr * ls
+                val x1 = x0 * sc + z0 * ss; val z1 = z0 * sc - x0 * ss; val y1 = y0 * tiltC - z1 * tiltS; val z = y0 * tiltS + z1 * tiltC
+                val f = 3.2f / (3.2f - z) * r; val x = cx + x1 * f; val y = cy + y1 * f
+                if (k > 0) { val to = if (z + pz >= 0) front else back; to.moveTo(px, py); to.lineTo(x, y) }
+                px = x; py = y; pz = z
+            }
+            p.strokeWidth = r * 0.012f; p.color = 0x4034D399; c.drawPath(back, p)
+            p.strokeWidth = r * 0.024f; p.color = if (i % 2 == 0) C.ACCENT else C.BRIGHT; c.drawPath(front, p)
+        }
+        // About thirty pictures a second while waiting, to spare the battery; Android stops them when the screen is not shown.
+        if (!still && isAttachedToWindow) { if (busy) postInvalidateOnAnimation() else postInvalidateDelayed(33) }
     }
+    private companion object { const val RINGS = 7; const val STEPS = 60 }
 }
 fun View.appear() { alpha = 0f; translationY = 14f; animate().alpha(1f).translationY(0f).setDuration(180).setInterpolator(DecelerateInterpolator()).start() }
 /** The space between the parts of a column, so that it stays when the parts are replaced. */
