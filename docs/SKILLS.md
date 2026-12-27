@@ -14,6 +14,12 @@ Je kunt skills ook verbeteren, combineren, uitzetten, exporteren, importeren en 
 
 De marktplaats toont de meegeleverde skills en skills uit bronnen die je zelf toevoegt (een `index.json` op een https-adres). Voor installatie zie je permissies, hosts, scanresultaat, code en testuitslag. Klopt het controlegetal niet, dan stopt de installatie.
 
+## Skillwinkel op de telefoon
+
+**Meer → Skills → Skillwinkel.** Je ziet de skills die met de app meekomen en de skills uit `marketplace/` in deze repository. Installeren kan zonder account. Een opgehaalde skill moet precies het controlegetal hebben dat in de winkel staat, en zijn tests moeten slagen.
+
+**Zelf publiceren:** open een skill en kies *In de skillwinkel zetten*. JARVIS controleert eerst of er geen sleutels, wachtwoorden, e-mailadressen, telefoonnummers of adressen uit je eigen netwerk in staan. Daarna zie je alles wat openbaar wordt en pas na “Ja” gaat het naar `marketplace/community.json`. Dit kan alleen met een GitHub-koppeling die in deze repository mag schrijven. Anderen gebruiken **Delen**.
+
 ## Zelf schrijven
 
 ```

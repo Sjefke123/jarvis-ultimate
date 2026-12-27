@@ -65,5 +65,12 @@ class NewTest {
         assertFalse("tests" in Shop.sorry("De skill slaagt na 3 herstelrondes niet voor zijn tests", "tests", true))
         assertEquals(listOf("json" to "{}", "js" to "x=1"), Shop.blocks("```json\n{}\n```\ntekst\n```js\nx=1\n```"))
     }
+    @Test fun theStoreCheckNumberMatchesTheComputer() {
+        // The same files the computer checks; see scripts/market.mjs.
+        val root = generateSequence(java.io.File("").absoluteFile) { it.parentFile }.first { java.io.File(it, "marketplace/index.json").exists() }
+        val all = Regex("\"file\": \"([^\"]+)\",\\s*\"sha256\": \"([0-9a-f]{64})\"").findAll(java.io.File(root, "marketplace/index.json").readText()).toList(); assertTrue(all.size > 5)
+        for (m in all) { val sha = java.security.MessageDigest.getInstance("SHA-256").digest(Shop.canon(java.io.File(root, "marketplace/" + m.groupValues[1]).readText()).toByteArray()).joinToString("") { "%02x".format(it) }; assertEquals(m.groupValues[1], m.groupValues[2], sha) }
+        assertEquals("{\"manifest\":{},\"code\":\"a/b\"}", Shop.canon(Shop.file(Shop.asScript("{\"manifest\":{},\"code\":\"a\\/b\"}"), "x")))
+    }
     @Test fun makersSettings() { assertEquals(0.1, Models.sampling("lfm2.5-1.2b")["temperature"]); assertTrue(Models.sampling("qwen3.5-2b").isEmpty()) }
 }

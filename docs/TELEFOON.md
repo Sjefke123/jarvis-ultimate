@@ -207,3 +207,17 @@ Alleen onschuldige skills gaan er vanzelf in. Wil een skill bij je contacten, ge
 ## Lokale modellen
 
 **Meer → AI-modellen** toont wat op jouw telefoon past, de snelste bovenaan. Hoe snel JARVIS antwoordt kies je bij Snelheid en offline. De batterijgrenzen stel je daar in. Android-batterijbesparing laat JARVIS een kleiner model gebruiken en zet lokale AI pas uit onder je eigen ondergrens.
+
+## Zoeken, apps openen en stappen
+
+Dit werkt zonder AI:
+
+| Zeg | Wat er gebeurt |
+|---|---|
+| “Open YouTube en zoek toastgamers” | YouTube opent met de zoekopdracht |
+| “Zoek pizzeria op Maps”, “Speel Snelle op Spotify” | Hetzelfde in Maps of Spotify |
+| “Google het weer in Breda” | Google met de zoekvraag |
+| “Open WhatsApp” (of een andere app) | De app opent |
+| “Hoeveel stappen heb ik gelopen?” | Het aantal van vandaag |
+
+De stappen komen uit Health Connect of de stappenteller van de telefoon. JARVIS vraagt eerst toestemming. Zonder Health Connect telt hij vanaf het eerste moment dat hij mag kijken.

@@ -14,6 +14,15 @@ object Shop {
     /** What is private in [text]. [own] are the user's own secrets and names; they are only compared, never shown. */
     fun leaks(text: String, own: Collection<String>, nl: Boolean): List<String> = (FORMS.filter { it.first.containsMatchIn(text) }.map { if (nl) it.second else it.third } + if (own.any { it.length >= 6 && text.contains(it) }) listOf(if (nl) "een geheim van deze telefoon" else "a secret of this phone") else emptyList()).distinct()
 
+    /**
+     * The store's check number is over the skill as JavaScript writes it: {"manifest":…,"code":…,"docs":…,"tests":…}, as on the computer.
+     * A store file is that text with a format and the check number in front.
+     */
+    fun canon(file: String): String { val i = file.indexOf("\"manifest\":"); return if (i < 0) "" else "{" + file.substring(i).trimEnd() }
+    /** Android writes some characters differently than JavaScript does. */
+    fun asScript(json: String) = json.replace("\\/", "/").replace("\\u2028", "\u2028").replace("\\u2029", "\u2029")
+    fun file(canon: String, sha: String) = "{\"format\":\"jarvis-skill/1\",\"sha256\":\"$sha\"," + canon.substring(1)
+
     /** Newer than what is installed? */
     fun newer(there: String, here: String): Boolean { val a = there.split('.').map { it.toIntOrNull() ?: 0 }; val b = here.split('.').map { it.toIntOrNull() ?: 0 }; for (i in 0..2) { val d = a.getOrElse(i) { 0 } - b.getOrElse(i) { 0 }; if (d != 0) return d > 0 }; return false }
     fun matches(q: String, vararg fields: String): Boolean { val f = fields.joinToString(" ").lowercase(); return q.lowercase().split(' ').filter { it.isNotEmpty() }.all { it in f } }

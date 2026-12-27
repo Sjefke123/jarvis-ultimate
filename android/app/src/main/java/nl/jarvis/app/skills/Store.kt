@@ -33,16 +33,16 @@ class Store(private val app: App) {
     }
     /** The complete skill, exactly as the store promised it. */
     fun fetch(o: Offer): JSONObject {
-        o.bundle?.let { return it }; val b = get(o.url); if (Http.sha256(b) != o.sha) throw ApiError(409, t("Deze skill is niet hetzelfde als in de winkel staat. Ik installeer hem niet.", "This skill is not the same as in the store. I won't install it."))
-        val j = try { JSONObject(b.decodeToString()) } catch (e: org.json.JSONException) { throw ApiError(409, t("Deze skill is beschadigd.", "This skill is damaged.")) }; if (j.optJSONObject("manifest")?.s("id") != o.id) throw ApiError(409, t("Deze skill is beschadigd.", "This skill is damaged.")); return j
+        o.bundle?.let { return it }; val s = get(o.url).decodeToString(); if (Http.sha256(Shop.canon(s).toByteArray()) != o.sha) throw ApiError(409, t("Deze skill is niet hetzelfde als in de winkel staat. Ik installeer hem niet.", "This skill is not the same as in the store. I won't install it."))
+        val j = try { JSONObject(s) } catch (e: org.json.JSONException) { throw ApiError(409, t("Deze skill is beschadigd.", "This skill is damaged.")) }; if (j.optJSONObject("manifest")?.s("id") != o.id) throw ApiError(409, t("Deze skill is beschadigd.", "This skill is damaged.")); return j
     }
 
     // ---- publishing ---------------------------------------------------------------------------------------------------
     /** What would become public. Throws when something private is in it, so nothing leaves the phone by mistake. */
     fun prepare(id: String): JSONObject {
-        val b = JSONObject(app.skills.export(id)); val m = b.getJSONObject("manifest")
+        val x = JSONObject(app.skills.export(id)); val m = x.getJSONObject("manifest")
         // The question that led to this skill can be personal and is not needed by anyone else.
-        b.put("docs", "# ${m.s("name")}\n\n${m.s("description")}\n")
+        val b = obj("manifest" to m, "code" to x.s("code"), "docs" to "# ${m.s("name")}\n\n${m.s("description")}\n", "tests" to (x.optJSONArray("tests") ?: JSONArray()))
         app.skills.problems(app.skills.inspect(b)).takeIf { it.isNotEmpty() }?.let { throw ApiError(400, it) }
         val l = Shop.leaks(b.toString().replace("\\/", "/").replace("\\\"", "\""), app.secrets.values() + listOf(app.prefs.userName), app.nl)
         if (l.isNotEmpty()) throw ApiError(409, t("Ik publiceer dit niet. In de skill staat ${l.joinToString(" en ")}. Laat dat eerst weghalen met Verbeteren.", "I won't publish this. The skill contains ${l.joinToString(" and ")}. Have that removed first with Improve."), "private")
@@ -53,10 +53,10 @@ class Store(private val app: App) {
         val hub = nl.jarvis.app.make.Makes.of(app).hub() ?: throw ApiError(409, t("Koppel eerst GitHub.", "Link GitHub first."), "github"); val m = b.getJSONObject("manifest"); val id = m.s("id"); if (!ID.matches(id)) throw ApiError(400, "id")
         val repo = hub.find(REPO); if (repo?.canPush != true) throw ApiError(403, t("Met jouw GitHub-koppeling mag JARVIS niet in de skillwinkel schrijven. Kies Delen om de skill zelf te sturen.", "With your GitHub link JARVIS may not write to the skill store. Choose Share to send the skill yourself."), "rights")
         if (JSONObject(hub.file(REPO, "marketplace/index.json", repo.branch)).getJSONArray("skills").list().any { it.s("id") == id }) throw ApiError(409, t("In de winkel staat al een skill met deze naam. Laat hem met Verbeteren een andere naam geven.", "The store already has a skill with this name. Have it renamed with Improve."))
-        val head = hub.head(REPO, repo.branch) ?: throw ApiError(404, t("De skillwinkel is niet gevonden.", "The skill store was not found.")); val text = b.toString(1) + "\n"; val file = "community/$id.json"
+        val head = hub.head(REPO, repo.branch) ?: throw ApiError(404, t("De skillwinkel is niet gevonden.", "The skill store was not found.")); val canon = Shop.asScript(b.toString()); val sha = Http.sha256(canon.toByteArray()); val text = Shop.file(canon, sha); val file = "community/$id.json"
         val index = try { JSONObject(hub.file(REPO, "marketplace/community.json", head)) } catch (e: ApiError) { if (e.status != 404) throw e; obj("format" to "jarvis-marketplace/1", "name" to "Van gebruikers", "skills" to JSONArray()) }
         val old = index.getJSONArray("skills").list(); old.firstOrNull { it.s("id") == id }?.let { if (!Shop.newer(m.s("version"), it.s("version"))) throw ApiError(409, t("Versie ${it.s("version")} staat al in de winkel.", "Version ${it.s("version")} is already in the store.")) }
-        val e = obj("id" to id, "name" to m.s("name"), "description" to m.s("description"), "category" to m.s("category"), "version" to m.s("version"), "author" to nl.jarvis.app.make.Makes.of(app).login.ifEmpty { "JARVIS" }, "icon" to m.s("icon"), "permissions" to (m.optJSONArray("permissions") ?: JSONArray()), "hosts" to (m.optJSONArray("hosts") ?: JSONArray()), "builtin" to false, "file" to file, "sha256" to Http.sha256(text.toByteArray()))
+        val e = obj("id" to id, "name" to m.s("name"), "description" to m.s("description"), "category" to m.s("category"), "version" to m.s("version"), "author" to nl.jarvis.app.make.Makes.of(app).login.ifEmpty { "JARVIS" }, "icon" to m.s("icon"), "permissions" to (m.optJSONArray("permissions") ?: JSONArray()), "hosts" to (m.optJSONArray("hosts") ?: JSONArray()), "builtin" to false, "file" to file, "sha256" to sha)
         index.put("skills", JSONArray((old.filter { it.s("id") != id } + e).sortedBy { it.s("id") }))
         hub.commit(REPO, repo.branch, head, mapOf("marketplace/$file" to text, "marketplace/community.json" to index.toString(1) + "\n"), emptyList(), "Skill store: ${m.s("name")} ${m.s("version")} [skip ci]"); kept = null
         return t("${m.s("name")} staat in de skillwinkel. Na een paar minuten kan iedereen hem installeren.", "${m.s("name")} is in the skill store. Everyone can install it after a few minutes.")
