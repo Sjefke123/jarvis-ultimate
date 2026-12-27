@@ -84,5 +84,11 @@ class NewTest {
         assertEquals(listOf("{\"id\":1}", "{\"id\":2}"), Plugs.messages("text/event-stream", "event: message\r\ndata: {\"id\":1}\r\n\r\ndata:{\"id\":2}\n\n: ping\n\n"))
         assertEquals("plug_ab12_search_docs_v2", Plugs.toolName("ab12", "search.docs v2")); assertEquals(64, Plugs.toolName("ab12", "x".repeat(90)).length)
     }
+    @Test fun connectorRegistryIsSound() {
+        assertEquals(Plugs.known.size, Plugs.known.map { it.name }.toSet().size)
+        for (p in Plugs.known) { assertTrue(p.name, p.url.isEmpty() || p.url.startsWith("https://")); assertTrue(p.name, p.docs.startsWith("https://")); assertEquals(p.name, p.url.isEmpty(), p.proof == Proof.NONE) }
+        for (n in listOf("Gmail", "Google Agenda", "Google Drive", "Google Sheets", "Google Docs", "Notion", "Slack", "Canva", "Microsoft 365", "Figma", "Atlassian", "GitHub", "n8n")) assertTrue(n, Plugs.known.any { it.name == n })
+        assertEquals(listOf("Gmail"), Plugs.search("gmail").map { it.name }); assertTrue(Plugs.search("", "Google").size >= 5); assertTrue(Plugs.search("bestaat niet").isEmpty())
+    }
     @Test fun makersSettings() { assertEquals(0.1, Models.sampling("lfm2.5-1.2b")["temperature"]); assertTrue(Models.sampling("qwen3.5-2b").isEmpty()) }
 }

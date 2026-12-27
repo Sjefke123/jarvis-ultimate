@@ -1,13 +1,9 @@
 package nl.jarvis.app.ui
 
-import android.content.Intent
-import android.net.Uri
 import android.view.View
 import android.widget.LinearLayout
 import nl.jarvis.app.R
 import nl.jarvis.app.device.HomeAssistant
-import nl.jarvis.app.logic.Plug
-import nl.jarvis.app.logic.Plugs
 import nl.jarvis.app.make.Makes
 import nl.jarvis.app.net.*
 import org.json.JSONArray
@@ -53,23 +49,11 @@ class LinksScreen(m: MainActivity) : Screen(m) {
     private fun mine(): View { val pl = app.tools.plugins; val l = pl.list()
         return ui.col(*listOfNotNull<View>(if (l.isEmpty()) null else ui.group(*l.map { o -> val id = o.s("id"); val n = o.getJSONArray("tools").length()
             ui.item(R.drawable.ic_link, o.s("name"), t("$n functies", "$n functions"), ui.toggle(o.optBoolean("on"), o.s("name")) { v -> pl.enable(id, v); draw() }, if (o.optBoolean("on")) C.ACCENT else C.MUTED) { details(o) } }.toTypedArray()),
-            ui.button(t("Plugin toevoegen", "Add plugin"), false, icon = R.drawable.ic_plus) { choose() }).toTypedArray(), gap = 10) }
+            ui.button(t("Verbindingen zoeken", "Browse connectors"), false, icon = R.drawable.ic_search) { m.open(ConnectorsScreen(m)) }).toTypedArray(), gap = 10) }
     private fun details(o: JSONObject) { var d: android.app.Dialog? = null
         d = ui.sheet(o.s("name"), ui.note(o.s("url")), ui.text(o.getJSONArray("tools").list().joinToString("\n") { "• " + it.s("name") }, 14),
             ui.button(t("Testen", "Test"), icon = R.drawable.ic_check) { d?.dismiss(); load({ app.tools.plugins.test(o.s("id")) }) { n -> ui.sheet(o.s("name"), ui.text(t("Werkt: $n functies.", "Works: $n functions."), 15)) } },
             ui.button(t("Weghalen", "Remove"), false, true) { d?.dismiss(); app.tools.plugins.remove(o.s("id")); draw() }) }
-    private fun choose() { val ha = app.prefs.haUrl
-        val l = Plugs.known + listOfNotNull(if (ha.isEmpty()) null else Plug("Home Assistant", "$ha/api/mcp", true, "Je slimme huis", "Your smart home")) + Plug("", "", false, "Elk MCP-adres", "Any MCP address")
-        ui.choose(t("Welke plugin?", "Which plugin?"), l.map { Triple(it.name.ifEmpty { t("Een andere", "Another one") }, if (nl) it.nl else it.en, false) }) { add(l[it]) } }
-    private fun add(p: Plug) {
-        val name = ui.field(t("Naam", "Name"), p.name); val url = ui.field("https://…/mcp", p.url, url = true); val key = ui.field(if (p.keyNeeded) t("Sleutel", "Key") else t("Sleutel (mag leeg)", "Key (may be empty)"), secret = true); val out = ui.col(gap = 8); var d: android.app.Dialog? = null
-        val v = ArrayList<View>(); if (p.name.isEmpty()) { v += name; v += url }; v += key
-        if (p.keyUrl.isNotEmpty()) v += ui.button(t("Sleutel ophalen", "Get a key"), false, icon = R.drawable.ic_globe) { try { m.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(p.keyUrl))) } catch (e: Exception) { app.toast(p.keyUrl) } }
-        v += ui.button(t("Inloggen in de browser", "Sign in with the browser"), icon = R.drawable.ic_link) { val n = name.text.toString().trim(); val u = url.text.toString().trim(); if (n.isEmpty() || u.isEmpty()) app.toast(t("Vul een naam en een adres in.", "Enter a name and an address.")) else { out.swap(ui.note(t("Inlogpagina zoeken…", "Looking for the sign-in page…"))); load({ app.tools.plugins.signIn(n, u) }, { out.swap(ui.note(it, C.WARN)) }) { page -> d?.dismiss(); try { m.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page))) } catch (e: Exception) { app.toast(t("Er is geen browser op deze telefoon.", "There is no browser on this phone.")) } } } }
-        v += ui.note(t("De sleutel staat versleuteld op je telefoon en gaat alleen naar deze dienst. Voor iets veranderen vraagt JARVIS eerst.", "The key is stored encrypted on your phone and only goes to this service. JARVIS asks before changing anything."))
-        v += ui.button(t("Koppelen", "Connect"), icon = R.drawable.ic_check) { val n = name.text.toString().trim(); val u = url.text.toString().trim(); if (n.isEmpty() || u.isEmpty()) app.toast(t("Vul een naam en een adres in.", "Enter a name and an address.")) else { out.swap(ui.note(t("Verbinden…", "Connecting…"))); load({ app.tools.plugins.add(n, u, key.text.toString()) }, { out.swap(ui.note(it, C.WARN)) }) { c -> d?.dismiss(); app.toast(t("$n gekoppeld: $c functies", "$n connected: $c functions")); draw() } } }
-        v += out; d = ui.sheet(p.name.ifEmpty { t("Eigen plugin", "Own plugin") }, *v.toTypedArray()) }
-
     /** The plugins run on the computer; from here they can be seen, switched and tested. */
     private fun plugins() {
         if (!app.prefs.paired) return
