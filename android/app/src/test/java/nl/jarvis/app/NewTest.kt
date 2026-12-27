@@ -20,6 +20,10 @@ class NewTest {
         assertEquals("whatsapp" to "mama", search("open whatsapp en zoek mama"))
         for (t in listOf("zoek restaurants in amsterdam", "zoek de apps op mijn servers", "open camera", "google drive", "wat vind je van youtube")) assertNull(t, search(t))
     }
+    @Test fun searchingSaidShort() {
+        for (t in listOf("youtube zoek toasgamer", "YouTube zoek naar toasgamer", "open youtube zoek toasgamer", "Jarvis youtube zoek toasgamer")) assertEquals(t, "youtube" to "toasgamer", search(t))
+        assertEquals("spotify" to "snelle", search("spotify speel snelle")); assertEquals("google" to "fietsen", search("google zoek fietsen")); assertEquals("google" to "fietsen", search("google fietsen"))
+    }
     @Test fun openingAnyApp() {
         for (t in listOf("open whatsapp", "start even de rekenmachine", "ga naar instagram", "launch the camera app")) assertEquals(t, "phone_open_app", tool(t)?.name)
         for (t in listOf("open een nieuwe map op mijn computer", "open whatsapp en stuur mama hoi")) assertNull(t, tool(t))

@@ -31,9 +31,13 @@ object Finds {
     private val first = Regex("^(?:$SEEK) (?:op|in|on|bij|via) (.{2,30}?) (?:naar|for|op) (.{1,70})$"); private val last = Regex("^(?:$SEEK) (.{1,70}) (?:op|in|on|bij|via|met|with) (.{2,30})$"); private val play = Regex("^$PLAY (.{1,70}) (?:op|in|on|via|met|with) (.{2,30})$")
     private val plain = Regex("^(?:$SEEK) (?:op|in|on) (you ?tube|spotify|google|google maps|maps|netflix|wikipedia|marktplaats) (.{1,70})$"); private val google = Regex("^(?:google|googel|googelen)(?: (?:eens|even|naar|op))* (.{2,70})$")
 
+    // Short, as it is said: “YouTube zoek toastgamers”.
+    private val named = Regex("^(?:$OPEN )?(?:de |het |the )?(you ?tube music|yt music|you ?tube|yt|jou ?tube|jouw tube|google maps|maps|spotify|netflix|google|wikipedia|marktplaats|bol|play ?store)(?: app)?,? (?:en |and |dan )?(?:$SEEK|$PLAY) (.{1,70})$")
+
     /** [t] is lower case and without "Jarvis" in front. Null when nobody asks to look something up in an app. */
     fun command(t: String): Find? {
         both.find(t)?.let { m -> val (p, q) = m.destructured; return Find(place(p)?.id ?: p.trim(), clean(q, p) ?: return null) }
+        named.find(t)?.let { m -> val (p, q) = m.destructured; place(p)?.let { return Find(it.id, clean(q, p) ?: return null) } }
         first.find(t)?.let { m -> val (p, q) = m.destructured; place(p)?.let { return Find(it.id, clean(q, p) ?: return null) } }
         plain.find(t)?.let { m -> val (p, q) = m.destructured; place(p)?.let { return Find(it.id, clean(q, p) ?: return null) } }
         for (r in listOf(last, play)) r.find(t)?.let { m -> val (q, p) = m.destructured; place(p)?.let { return Find(it.id, clean(q, p) ?: return null) } }
