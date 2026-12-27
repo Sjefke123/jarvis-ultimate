@@ -31,7 +31,7 @@ export const DEFAULTS = {
   automation: { enabled: true, quietFrom: '', quietTo: '' },
   server: { pollSeconds: 60, cpu: 90, ram: 90, disk: 85, diskCritical: 95, notify: true },
   maintenance: { autoBackup: true, backupHour: 4, keepBackups: 14, updateCheck: true, healthMinutes: 30 },
-  marketplace: { sources: [`https://raw.githubusercontent.com/${REPO}/main/marketplace/index.json`] as string[] },
+  marketplace: { sources: [`https://raw.githubusercontent.com/${REPO}/main/marketplace/index.json`, `https://raw.githubusercontent.com/${REPO}/main/marketplace/community.json`] as string[] },
   ui: { accent: '#10b981', motion: 'subtle' as 'subtle' | 'off' | 'full', density: 'normal' as 'normal' | 'compact', hidden: [] as string[], order: [] as string[], widgets: ['status', 'tasks', 'server', 'suggestions', 'quick', 'level'] as string[] },
 };
 export type Settings = typeof DEFAULTS;

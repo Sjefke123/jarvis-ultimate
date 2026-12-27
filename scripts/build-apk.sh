@@ -98,7 +98,7 @@ find "$B/gen" -name '*.java' -print0 | xargs -0 javac -nowarn --release 17 -d "$
 if [ $TEST = 1 ]; then
   fetch "$MVN/junit/junit/4.13.2/junit-4.13.2.jar" junit.jar 8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3; fetch "$MVN/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar" hamcrest.jar 66fdef91e9739348df7a096aa384a5685f4e875584cce89386a7a47251c4d8e9
   SSH="$TOOLS/jsch-2.28.9.jar:$TOOLS/bcprov-1.87.jar"; "$TOOLS/kotlinc/bin/kotlinc" -nowarn -d "$B/test" -cp "$TOOLS/junit.jar:$SSH" "$APP/src/main/java/nl/jarvis/app/logic" "$APP/src/main/java/nl/jarvis/app/server/Ssh.kt" "$APP/src/main/java/nl/jarvis/app/server/Machine.kt" "$APP/src/main/java/nl/jarvis/app/server/Web.kt" "$APP/src/test/java"
-  java -cp "$B/test:$TOOLS/junit.jar:$TOOLS/hamcrest.jar:$SSH:$STD" org.junit.runner.JUnitCore nl.jarvis.app.LogicTest nl.jarvis.app.ServerTest
+  java -cp "$B/test:$TOOLS/junit.jar:$TOOLS/hamcrest.jar:$SSH:$STD" org.junit.runner.JUnitCore nl.jarvis.app.LogicTest nl.jarvis.app.ServerTest nl.jarvis.app.ArenaTest nl.jarvis.app.NewTest
 fi
 JDK="$(java -XshowSettings:properties -version 2>&1 | sed -n "s/^ *java.home = //p")"
 (cd "$B/classes" && zip -qr "$B/classes.jar" . -x 'META-INF/*')

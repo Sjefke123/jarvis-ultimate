@@ -34,6 +34,9 @@ object Models {
         PhoneModel("lfm2.5-8b-a1b", "LFM2.5 8B (1B actief)", 5156, 1.5, 58, "Veel kennis en toch snel, voor telefoons met 12 GB", "Lots of knowledge yet fast, for phones with 12 GB", hub = "ai/lfm2.5:8b-a1b-q4_K_M"),
     )
 
+    /** How freely a model may choose its words, as its maker advises. The rest keeps the careful settings of JARVIS. */
+    fun sampling(id: String): Map<String, Any> = when { id.startsWith("lfm2") -> mapOf("temperature" to 0.1, "top_k" to 50); id.startsWith("ministral") -> mapOf("temperature" to 0.1); id.startsWith("gemma") -> mapOf("top_k" to 64, "top_p" to 0.95); else -> emptyMap() }
+
     /** Rough estimate until a benchmark has been done: memory bandwidth limits speed. */
     fun estimate(m: PhoneModel, cores: Int, ramMb: Int): Double {
         val gbs = when { ramMb >= 11000 && cores >= 8 -> 34.0; ramMb >= 7000 && cores >= 8 -> 24.0; ramMb >= 5000 -> 15.0; else -> 9.0 }

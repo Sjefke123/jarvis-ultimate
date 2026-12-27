@@ -17,6 +17,7 @@ import android.os.StatFs
 import android.provider.AlarmClock
 import android.view.KeyEvent
 import nl.jarvis.app.App
+import nl.jarvis.app.logic.Finds
 import nl.jarvis.app.logic.Mend
 import nl.jarvis.app.logic.Loud
 import nl.jarvis.app.net.*
@@ -39,6 +40,8 @@ class Tools(private val app: App) {
         T("phone_timer", "Timer", "Timer", "Zet een timer op de telefoon.", p(Triple("seconds", "integer", "Aantal seconden"), Triple("label", "string", "Naam")), listOf("seconds"), "act") { a -> val s = a.getInt("seconds"); if (s !in 1..86400) throw ApiError(400, "Een timer kan van 1 seconde tot 24 uur."); launch(Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, s).putExtra(AlarmClock.EXTRA_SKIP_UI, true).putExtra(AlarmClock.EXTRA_MESSAGE, a.s("label").ifEmpty { "JARVIS" }), if (app.nl) "Timer van ${span(s)} gezet." else "Timer set for ${span(s)}.") },
         T("phone_alarm", "Wekker", "Alarm", "Zet een wekker op de telefoon.", p(Triple("hour", "integer", "Uur 0-23"), Triple("minute", "integer", "Minuut"), Triple("label", "string", "Naam")), listOf("hour"), "act") { a -> launch(Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, a.getInt("hour").coerceIn(0, 23)).putExtra(AlarmClock.EXTRA_MINUTES, a.optInt("minute").coerceIn(0, 59)).putExtra(AlarmClock.EXTRA_SKIP_UI, true).putExtra(AlarmClock.EXTRA_MESSAGE, a.s("label").ifEmpty { "JARVIS" }), (if (app.nl) "Wekker gezet om " else "Alarm set for ") + "%d:%02d.".format(a.getInt("hour"), a.optInt("minute"))) },
         T("phone_open_app", "App openen", "Open app", "Open een app op de telefoon.", p(Triple("name", "string", "Naam van de app")), listOf("name"), "act") { openApp(it.getString("name")) },
+        T("phone_search", "Zoeken in een app", "Search in an app", "Open een app met de zoekopdracht al ingevuld: youtube, google, maps, spotify, netflix, wikipedia, marktplaats, bol, play of een andere app.", p(Triple("app", "string", "Naam van de app"), Triple("query", "string", "Zoekwoorden")), listOf("app", "query"), "act") { searchIn(it.getString("app"), it.getString("query").trim()) },
+        T("phone_steps", "Stappen van vandaag", "Steps today", "Hoeveel stappen de gebruiker vandaag heeft gezet, uit de stappenteller van de telefoon.", p(), listOf(), "read", "phone.private") { steps.today() },
         T("phone_open_url", "Website openen", "Open website", "Open een webadres op de telefoon.", p(Triple("url", "string", "Webadres")), listOf("url"), "act") { a -> val u = a.getString("url").let { if (it.contains("://")) it else "https://$it" }; if (!Regex("^https?://\\S+$").matches(u)) throw ApiError(400, "Alleen webadressen kunnen worden geopend."); launch(Intent(Intent.ACTION_VIEW, Uri.parse(u)), if (app.nl) "Geopend: $u" else "Opened: $u") },
         T("phone_ring", "Telefoon laten rinkelen", "Ring phone", "Laat de telefoon 20 seconden hard rinkelen om hem te vinden, ook op stil.", p(Triple("stop", "boolean", "Stoppen met rinkelen")), listOf(), "act") { ring(it.optBoolean("stop")) },
         T("phone_volume", "Volume", "Volume", "Stel het mediavolume in, of zet het harder of zachter.", p(Triple("percent", "integer", "0 tot 100"), Triple("step", "integer", "In plaats van percent: zoveel harder, of zachter met een min")), listOf(), "act") { a -> val m = audio(); val top = m.getStreamMaxVolume(AudioManager.STREAM_MUSIC); if (!a.has("percent") && !a.has("step")) throw ApiError(400, if (app.nl) "Zeg hoe hard." else "Say how loud."); val v = (if (a.has("percent")) a.getInt("percent") else Math.round(m.getStreamVolume(AudioManager.STREAM_MUSIC) * 100f / top) + a.getInt("step")).coerceIn(0, 100); m.setStreamVolume(AudioManager.STREAM_MUSIC, Loud.step(m.getStreamMaxVolume(AudioManager.STREAM_MUSIC), v), 0); "Volume $v%." },
@@ -84,6 +87,23 @@ class Tools(private val app: App) {
     private fun flash(on: Boolean): String { val m = app.getSystemService(CameraManager::class.java)!!; val id = m.cameraIdList.firstOrNull { m.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } ?: throw ApiError(404, if (app.nl) "Dit toestel heeft geen zaklamp." else "This device has no flashlight."); try { m.setTorchMode(id, on) } catch (e: Exception) { throw ApiError(409, if (app.nl) "De zaklamp is nu in gebruik door een andere app." else "The flashlight is in use by another app.") }; return if (app.nl) "Zaklamp ${if (on) "aan" else "uit"}." else "Flashlight ${if (on) "on" else "off"}." }
     private fun fold(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase().replace(Regex("[^a-z0-9]"), "")
     fun apps(): List<Pair<String, String>> = app.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).map { it.loadLabel(app.packageManager).toString() to it.activityInfo.packageName }.distinctBy { it.second }.sortedBy { it.first.lowercase() }
+    val steps = Steps(app)
+    private fun installed(p: String) = p.isNotEmpty() && try { app.packageManager.getPackageInfo(p, 0); true } catch (e: PackageManager.NameNotFoundException) { false }
+    /** Opens an app with the search filled in. First the app itself, else its website. */
+    private fun searchIn(where: String, q: String): String {
+        if (q.isEmpty()) return openApp(where); val pl = Finds.place(where.lowercase())
+        fun ok(n: String) = if (app.nl) "Ik zoek “$q” in $n." else "Searching “$q” in $n."
+        if (pl != null) {
+            val own = Intent(Intent.ACTION_VIEW, Uri.parse(pl.app(q).ifEmpty { "x:" })).setPackage(pl.pkg)
+            if (pl.app(q).isNotEmpty() && installed(pl.pkg) && own.resolveActivity(app.packageManager) != null) return launch(own, ok(pl.name))
+            return launch(Intent(Intent.ACTION_VIEW, Uri.parse(pl.web(q))), ok(pl.name))
+        }
+        val all = apps(); val i = appFor(where, all) ?: return openApp(where); val (name, pkg) = all[i]
+        for (a in listOf(Intent.ACTION_SEARCH, "com.google.android.gms.actions.SEARCH_ACTION")) { val x = Intent(a).setPackage(pkg).putExtra(android.app.SearchManager.QUERY, q); if (x.resolveActivity(app.packageManager)?.let { r -> try { app.packageManager.getActivityInfo(r, 0).exported } catch (e: Exception) { false } } == true) return launch(x, ok(name)) }
+        openApp(where); return if (app.nl) "$name is open. Daar kan ik niet voor je in zoeken; typ zelf “$q”." else "$name is open. I can't search in it for you; type “$q” yourself."
+    }
+    /** The app that is meant by a spoken or misspelled name. */
+    private fun appFor(q: String, all: List<Pair<String, String>>): Int? { val n = fold(q); return all.indexOfFirst { fold(it.first) == n }.takeIf { it >= 0 } ?: all.withIndex().filter { fold(it.value.first).startsWith(n) }.minByOrNull { it.value.first.length }?.index ?: (if (n.length >= 4) all.indexOfFirst { fold(it.first).contains(n) }.takeIf { it >= 0 } else null) ?: Mend.best(q, all.map { it.first }) }
     private fun openApp(q: String): String {
         val n = fold(q); val all = apps(); val special = when (n) { "camera" -> Intent("android.media.action.STILL_IMAGE_CAMERA"); "instellingen", "settings" -> Intent(android.provider.Settings.ACTION_SETTINGS); "telefoon", "phone" -> Intent(Intent.ACTION_DIAL); else -> null }
         val hit = all.firstOrNull { fold(it.first) == n } ?: all.filter { fold(it.first).startsWith(n) }.minByOrNull { it.first.length } ?: (if (n.length >= 4) all.firstOrNull { fold(it.first).contains(n) } else null) ?: (if (special == null) Mend.best(q, all.map { it.first })?.let { all[it] } else null)

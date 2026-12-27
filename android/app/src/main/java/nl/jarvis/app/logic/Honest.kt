@@ -20,16 +20,20 @@ object Honest {
  * @param foreign other alphabets are fine here  @param acted something was really done
  */
 class Guard(private val foreign: Boolean, private val nl: Boolean, private val sentences: Boolean, private val acted: () -> Boolean, private val out: (String) -> Unit) {
+    /** Another alphabet, or words that form no sentence. */
     class Wrong : RuntimeException("alphabet")
-    private val buf = StringBuilder(); private val all = StringBuilder(); private val said = HashSet<String>(); var changed = false; private set
+    private val buf = StringBuilder(); private val all = StringBuilder(); private val said = HashSet<String>(); var changed = false; private set; private var checked = 0
     val text get() = all.toString().trim()
     fun push(d: String) {
         if (!foreign && Script.foreign(d)) throw Wrong()
         if (!sentences) return emit(d)
-        buf.append(d); while (true) { val m = END.find(buf) ?: break; take(buf.substring(0, m.range.last + 1)); buf.delete(0, m.range.last + 1) }
+        buf.append(d); while (true) { val m = END.find(buf) ?: break; checked = 0; take(buf.substring(0, m.range.last + 1)); buf.delete(0, m.range.last + 1) }
+        // Nonsense often never ends a sentence; do not wait for that.
+        if (buf.length >= checked + 160) { checked = buf.length; if (Sane.garbage(all.toString() + buf, false)) throw Wrong() }
     }
     fun end() { if (buf.isNotEmpty()) { take(buf.toString()); buf.setLength(0) } }
     private fun take(s: String) {
+        if (Sane.garbage(s) || Sane.garbage(all.toString() + s, false)) throw Wrong()
         val key = s.lowercase().filter { it.isLetterOrDigit() }
         // A small model that gets stuck says the same sentence over and over.
         if (key.length > 12 && !said.add(key)) return

@@ -54,7 +54,7 @@ object Arena {
     fun need(l: Int) = 50 * l * (l + 1)
     fun rank(wins: Int, nl: Boolean, level: Int = 1) = when { level >= 10 -> "JARVIS Ultimate"; wins >= 50 -> if (nl) "Kampioen" else "Champion"; wins >= 25 -> if (nl) "Leider" else "Leader"; wins >= 10 -> if (nl) "Meester" else "Master"; wins >= 3 -> if (nl) "Vechter" else "Fighter"; else -> if (nl) "Beginner" else "Rookie" }
     /** Points for one real thing; [today] is how often it already happened today, so repeating the same trick stops paying. */
-    fun reward(metric: String, today: Int): Int = when (metric) { "chat" -> if (today <= 20) 5 else 0; "skillrun", "home" -> if (today <= 10) 8 else 0; "skill" -> if (today <= 3) 40 else 0; "self" -> if (today <= 50) 4 else 0; else -> 0 }
+    fun reward(metric: String, today: Int): Int = when (metric) { "chat" -> if (today <= 20) 5 else 0; "skillrun", "home" -> if (today <= 10) 8 else 0; "skill" -> if (today <= 3) 40 else 0; "self" -> if (today <= 50) 4 else 0; "train" -> if (today <= 100) 2 else 0; "wins" -> if (today <= 5) 50 else 0; else -> 0 }
 
     /** What each level opens. */
     class Step(val level: Int, val nl: String, val en: String)
@@ -64,18 +64,54 @@ object Arena {
     fun hardest(level: Int) = when { level >= 6 -> 5; level >= 4 -> 4; level >= 2 -> 3; else -> 2 }
     class Boss(val nl: String, val en: String, val right: Int, val from: Int)
     val BOSSES = listOf(Boss("Leerling", "Student", 4, 1), Boss("Meester", "Master", 7, 3), Boss("Kampioen", "Champion", 9, 5), Boss("Eindbaas", "Final Boss", 10, 8))
+    /** The boss asks for a number of right answers; reaching it is enough, or the Final Boss (10 of 10) could never be beaten. */
+    fun beats(b: Boss, right: Int) = right >= b.right
 
     class Quest(val id: String, val nl: String, val en: String, val metric: String, val goal: Int, val xp: Int, val daily: Boolean)
     val QUESTS = listOf(
         Quest("d_chat", "Praat 3 keer met JARVIS", "Talk to JARVIS 3 times", "chat", 3, 30, true),
-        Quest("d_train", "Geef 10 goede antwoorden in de training", "Get 10 right answers in training", "correct", 10, 50, true),
-        Quest("d_battle", "Vecht 1 keer", "Fight once", "battles", 1, 40, true),
+        Quest("d_train", "Geef 10 goede antwoorden, zelf of met je model", "Give 10 right answers, yourself or with your model", "correct", 10, 50, true),
+        Quest("d_battle", "Vecht 1 keer, zelf of met je model", "Fight once, yourself or with your model", "battles", 1, 40, true),
         Quest("m_first", "Win je eerste gevecht", "Win your first battle", "wins", 1, 100, false),
         Quest("m_skill", "Laat JARVIS een skill maken", "Have JARVIS make a skill", "skill", 1, 150, false),
         Quest("m_use", "Gebruik 10 keer een skill", "Use a skill 10 times", "skillrun", 10, 100, false),
-        Quest("m_home", "Bedien iets in huis", "Control something at home", "home", 1, 80, false),
+        Quest("m_streak3", "Gebruik JARVIS 3 dagen op rij", "Use JARVIS 3 days in a row", "streak", 3, 100, false),
+        Quest("m_streak7", "Gebruik JARVIS 7 dagen op rij", "Use JARVIS 7 days in a row", "streak", 7, 250, false),
+        Quest("m_home", "Bedien een lamp of schakelaar thuis (met Home Assistant)", "Control a light or switch at home (with Home Assistant)", "home", 1, 80, false),
         Quest("m_hundred", "100 goede antwoorden", "100 right answers", "correct", 100, 300, false),
         Quest("m_leader", "Word Leider: win 25 gevechten", "Become Leader: win 25 battles", "wins", 25, 500, false))
+
+    /** All counters of one phone. [day] is the last day something happened, as yyyy-MM-dd. */
+    class Book(var xp: Int = 0, var day: String = "", var streak: Int = 0, val total: MutableMap<String, Int> = HashMap(), val today: MutableMap<String, Int> = HashMap(), val done: MutableSet<String> = HashSet()) {
+        /** A new day clears the daily quests. Only looking does not make a streak longer. */
+        fun open(now: String) { if (day != now) { today.clear(); done.removeAll(QUESTS.filter { it.daily }.map { it.id }.toSet()) } }
+        /** Counts what happened and pays out. Returns the quests that this completes, also ones that were already full but never paid. */
+        fun add(now: String, metrics: List<String>, n: Int = 1, extra: Int = 0): List<Quest> {
+            open(now); if (day != now) { streak = if (follows(day, now)) maxOf(streak, 1) + 1 else 1; day = now } else if (streak == 0) streak = 1
+            total["streak"] = maxOf(total["streak"] ?: 0, streak); xp += extra
+            for (m in metrics) for (i in 1..n) { total[m] = (total[m] ?: 0) + 1; today[m] = (today[m] ?: 0) + 1; xp += reward(m, today[m]!!) }
+            return QUESTS.filter { it.id !in done && count(it) >= it.goal }.onEach { done += it.id; xp += it.xp }
+        }
+        fun count(q: Quest) = (if (q.daily) today else total)[q.metric] ?: 0
+        /** Days in a row until now; a missed day ends it. */
+        fun row(now: String) = if (day == now || follows(day, now)) maxOf(streak, if (day.isEmpty()) 0 else 1) else 0
+    }
+    fun follows(a: String, b: String) = try { java.time.LocalDate.parse(a).plusDays(1) == java.time.LocalDate.parse(b) } catch (e: Exception) { false }
+
+    // ---- the AIs that make skills ------------------------------------------------------------------------------------------
+    /** An AI that made skills: [good] passed their tests, [bad] did not. */
+    class Maker(val name: String, val good: Int, val bad: Int) {
+        /** Forty points for a skill that works, ten off for one that failed. */
+        val points get() = maxOf(0, good * 40 - bad * 10)
+        val level get() = level(points)
+        val percent get() = if (good + bad == 0) 0 else good * 100 / (good + bad)
+        /** How likely the next one works; an AI that never tried gets an even chance. */
+        val trust get() = (good + 1.0) / (good + bad + 2) + minOf(level - 1, 10) * 0.02
+        val weak get() = good + bad >= 3 && percent < 34
+        fun title(nl: Boolean) = when { weak -> if (nl) "Te zwak voor skills" else "Too weak for skills"; level >= 7 -> if (nl) "Meester" else "Master"; level >= 4 -> if (nl) "Vakman" else "Expert"; level >= 2 -> if (nl) "Maker" else "Maker"; else -> if (nl) "Leerling" else "Student" }
+    }
+    /** The AIs in [names], best maker first. Equal ones keep the order they came in; none is left out. */
+    fun order(names: List<String>, makers: List<Maker>): List<String> { val m = makers.associateBy { it.name }; return names.sortedByDescending { (m[it] ?: Maker(it, 0, 0)).trust } }
 
     // ---- fight cards ------------------------------------------------------------------------------------------------------
     /** A result that one person can send to another by hand; the other phone does the same test and compares. */

@@ -3,6 +3,7 @@ package nl.jarvis.app.device
 import nl.jarvis.app.App
 import nl.jarvis.app.ai.Local
 import nl.jarvis.app.logic.Arena
+import nl.jarvis.app.logic.BatteryPolicy
 import nl.jarvis.app.logic.PhoneModel
 import nl.jarvis.app.net.*
 import org.json.JSONArray
@@ -22,12 +23,13 @@ class Trainer(private val app: App) {
     /** A model in the ring. */
     class Fighter(val name: String, val model: PhoneModel)
     fun fighters(): List<Fighter> = models().map { Fighter(it.name, it) }
-    fun run(f: Fighter, questions: List<Arena.Question>, learn: Boolean, each: (Int, Arena.Question, String, Boolean) -> Unit): Score {
+    fun run(f: Fighter, questions: List<Arena.Question>, learn: Boolean, live: () -> Boolean = { true }, each: (Int, Arena.Question, String, Boolean) -> Unit): Score {
+        if (app.local.limits().threads == 0) throw ApiError(0, if (app.nl) "AI op je telefoon staat nu uit (${BatteryPolicy.why(app.battery(), app.prefs.rules, true)}). Je kunt wel zelf spelen." else "AI on your phone is off now (${BatteryPolicy.why(app.battery(), app.prefs.rules, false)}). You can still play yourself.")
         val lessons = Progress.lessons(app); val start = System.currentTimeMillis(); var right = 0; var done = 0
         for ((i, q) in questions.withIndex()) {
-            if (stop) break
+            if (stop || !live()) break
             val a = ask(f.model, q, lessons).trim(); val ok = Arena.correct(q.a, a); done++
-            if (ok) { right++; if (learn) Progress.add(app, "correct", xp = 2) } else if (learn) Progress.learn(app, q)
+            if (ok) { right++; if (learn) Progress.add(app, "correct", also = "train") } else if (learn) Progress.learn(app, q)
             each(i, q, a, ok)
         }
         return Score(right, done, ((System.currentTimeMillis() - start) / 1000).toInt())

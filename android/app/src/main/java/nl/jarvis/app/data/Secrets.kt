@@ -29,6 +29,8 @@ class Secrets(c: Context) {
         val b = Base64.decode(prefs.getString(name, null) ?: return null, Base64.NO_WRAP)
         return try { val c = Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, b, 0, 12)); c.updateAAD(name.toByteArray()); String(c.doFinal(b, 12, b.size - 12)) } catch (e: Exception) { null }
     }
+    /** Every stored secret, only to check that none of them is about to leave the phone. */
+    fun values(): List<String> = prefs.all.keys.mapNotNull { this[it] }
     fun has(name: String) = prefs.contains(name)
     companion object { private const val ALIAS = "jarvis-kluis" }
 }

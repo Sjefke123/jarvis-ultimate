@@ -8,13 +8,14 @@ class Area(val id: String, val nl: String, val en: String, val nlInfo: String, v
 object Areas {
     val all = listOf(
         Area("base", "Timers, zaklamp, geluid en muziek", "Timers, flashlight, sound and music", "Ook wekker, volume en meldingen", "Also alarm, volume and notifications", setOf("phone_battery", "phone_flashlight", "phone_timer", "phone_alarm", "phone_ring", "phone_volume", "phone_media", "phone_notify")),
-        Area("apps", "Apps, websites en routes", "Apps, websites and routes", "Openen op je scherm", "Open them on your screen", setOf("phone_open_app", "phone_open_url", "phone_apps", "navigate", "site_login", "password_find")),
+        Area("apps", "Apps, websites en routes", "Apps, websites and routes", "Openen op je scherm", "Open them on your screen", setOf("phone_open_app", "phone_search", "phone_open_url", "phone_apps", "navigate", "site_login", "password_find")),
         Area("browser", "Browser in JARVIS en e-mail", "Browser in JARVIS and email", "Verzenden doe je altijd zelf", "You always press send yourself", setOf("email_send"), listOf("browser_"), true),
         Area("settings", "Instellingen van de telefoon", "Phone settings", "Helderheid, geluid, niet storen en meer", "Brightness, sound, do not disturb and more", setOf("setting_change", "settings_open")),
         Area("screen", "Meekijken met je scherm", "Look at your screen", "Alleen als jij er iets over vraagt", "Only when you ask about it", setOf("screen_look")),
         Area("people", "Contacten, berichten en bellen", "Contacts, messages and calls", "Verzenden en bellen doe je zelf", "You press send and call yourself", setOf("contacts_search", "message_prepare", "call_prepare")),
         Area("calendar", "Agenda", "Calendar", "Afspraken lezen en klaarzetten", "Read and prepare appointments", setOf("calendar_read", "calendar_add")),
         Area("location", "Locatie", "Location", "Waar je telefoon nu is", "Where your phone is now", setOf("location")),
+        Area("health", "Stappenteller", "Step counter", "Hoeveel je vandaag liep", "How much you walked today", setOf("phone_steps")),
         Area("web", "Zoeken op internet", "Search the web", "Zoeken en pagina's lezen", "Search and read pages", setOf("web_search", "web_read")),
         Area("files", "Bestanden", "Files", "Alleen in de map die jij kiest", "Only in the folder you choose", emptySet(), listOf("file_")),
         Area("skills", "Skills", "Skills", "Gebruiken en nieuwe maken", "Use them and make new ones", emptySet(), listOf("skill_"), true),

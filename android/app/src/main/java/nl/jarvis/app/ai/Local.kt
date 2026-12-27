@@ -33,7 +33,7 @@ class Local(private val app: App) {
     fun power(): Power = if (!app.prefs.localOn) Power.OFF else BatteryPolicy.decide(app.battery(), app.prefs.rules)
     fun limits() = BatteryPolicy.limits(power(), cores, ramMb)
     fun ranked(): List<Ranked> = Models.rank(Models.catalog + installed().filter { it.custom }, app.prefs.bench, cores, ramMb, (ramMb * 0.55).toInt())
-    fun pick(bot: PhoneBot): PhoneModel? { if (!available) return null; val (pr, m) = app.prefs.bot(bot.id); if (pr == Prefer.ONLINE) return null; return Models.pick(installed(), app.prefs.bench, cores, ramMb, limits(), power(), pr, bot == PhoneBot.CODING, m) }
+    fun pick(bot: PhoneBot): PhoneModel? { if (!available) return null; val (pr, m) = app.prefs.bot(bot.id); if (pr == Prefer.ONLINE) return null; return Models.pick(installed().filter { it.id !in bad }, app.prefs.bench, cores, ramMb, limits(), power(), pr, bot == PhoneBot.CODING, m) }
 
     // ---- downloading ----------------------------------------------------------------------------------------------
     private class Remote(val url: String, val size: Long, val sha: String, val auth: String?)
@@ -75,12 +75,23 @@ class Local(private val app: App) {
     private fun wantsGpu(id: String) = force ?: (gpu && app.prefs.engineOf(id).let { e -> e != "broken" && when (app.prefs.engine) { "gpu" -> true; "cpu" -> false; else -> e == "gpu" } })
     /** The graphics chip gave up while answering: from now on this model uses the processor. */
     @Synchronized fun fellBack(): Boolean { if (!onGpu || proc?.isAlive == true) return false; app.prefs.setEngine(running, "broken"); stop(); return true }
+    /** Models that talked nonsense on the processor too; not used again until the app starts anew. */
+    private val bad = ConcurrentHashMap.newKeySet<String>()
+    /** The running model gave nonsense. True when it is worth asking again: on the processor, or with another model on this phone. */
+    @Synchronized fun distrust(bot: PhoneBot): Boolean {
+        val id = running; if (id.isEmpty()) return false
+        if (onGpu) { app.prefs.setEngine(id, "broken"); trust(id, ""); stop(); return true }
+        bad += id; stop(); return pick(bot) != null
+    }
+    /** What the graphics chip was tested with; after an update of the engine it is tested again. "1" as it is, "2" without joined steps. */
+    private fun trusted(id: String) = app.prefs.state("gpu.ok.$ENGINE.$id")
+    private fun trust(id: String, v: String) = app.prefs.state("gpu.ok.$ENGINE.$id", v)
     /** Finds out once, by itself, whether the graphics chip or the processor is faster. */
     fun tune() { if (measuring || busy > 0 || !available || !gpu || app.prefs.engine != "auto" || power() != Power.FULL || app.voice.state != nl.jarvis.app.voice.Talk.IDLE || app.brain.active) return; val m = pick(PhoneBot.MAIN) ?: return; if (app.prefs.engineOf(m.id).isEmpty()) try { benchmark(m) } catch (e: Exception) { android.util.Log.w("JARVIS", "meten: ${e.message}") } }
     /** The chosen model, or a smaller one when there is too little free memory right now. */
     fun ready(bot: PhoneBot, l: Limits): Pair<PhoneModel, Provider>? {
         val first = pick(bot) ?: return null; var bad: ApiError? = null
-        for (m in listOf(first) + installed().filter { it.mb < first.mb }.sortedByDescending { it.quality }) try { return m to provider(m, l) } catch (e: ApiError) { bad = bad ?: e; if (e.code != "memory") throw e }
+        for (m in listOf(first) + installed().filter { it.mb < first.mb && it.id !in bad }.sortedByDescending { it.quality }) try { return m to provider(m, l) } catch (e: ApiError) { bad = bad ?: e; if (e.code != "memory") throw e }
         throw bad!!
     }
     fun remove(id: String) { if (running == id) stop(); file(id).delete(); File(dir, "$id.part").delete(); downloads.remove(id); app.changed("models") }
@@ -89,15 +100,25 @@ class Local(private val app: App) {
     /** Starts the model when needed and returns a provider that talks to it. */
     @Synchronized fun provider(m: PhoneModel, l: Limits): Provider {
         val g = wantsGpu(m.id); if (running == m.id && proc?.isAlive == true && usedCtx >= minOf(l.ctx, 2048) && usedThreads == l.threads && onGpu == g) return make()
-        if (g) try { return start(m, l, true) } catch (e: ApiError) { if (e.code == "memory") throw e; app.prefs.setEngine(m.id, "broken"); if (force == true) throw e }
+        if (g) try { return graphics(m, l) } catch (e: ApiError) { if (e.code == "memory") throw e; app.prefs.setEngine(m.id, "broken"); if (force == true) throw e }
         return start(m, l, false)
     }
-    private fun start(m: PhoneModel, l: Limits, g: Boolean): Provider {
+    /** Some graphics chips compute fast but wrong, and then a model talks nonsense. So each model has to answer one easy question first. */
+    private fun graphics(m: PhoneModel, l: Limits): Provider {
+        val known = trusted(m.id); if (known.isNotEmpty()) return start(m, l, true, known == "2")
+        for (safe in listOf(false, true)) {
+            val p = start(m, l, true, safe)
+            val a = try { p.chat(m.id, JSONArray().put(obj("role" to "system", "content" to Persona.phone(true, PhoneBot.MAIN.prompt, "", false, false))).put(obj("role" to "user", "content" to Sane.ASK)), null, 40, 0.0, settings(m.id)) {}.text } catch (e: ApiError) { "" }
+            if (Sane.passed(a)) { trust(m.id, if (safe) "2" else "1"); return p }
+        }
+        stop(); throw ApiError(0, if (app.nl) "De grafische chip rekent niet goed met ${m.name}. Ik gebruik de processor." else "The graphics chip does not compute ${m.name} correctly. I use the processor.", "nonsense")
+    }
+    private fun start(m: PhoneModel, l: Limits, g: Boolean, safe: Boolean = false): Provider {
         stop(); if (!available) throw ApiError(0, "Lokale AI werkt niet op dit type processor (${android.os.Build.SUPPORTED_ABIS.first()}).")
         val info = ActivityManager.MemoryInfo().also { (app.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it) }; if (info.availMem / 1048576 < m.mb * 0.7) throw ApiError(0, "Er is nu te weinig werkgeheugen vrij voor ${m.name}. Sluit een paar apps of kies een kleiner model.", "memory")
         port = ServerSocket(0).use { it.localPort }; key = newKey(); usedCtx = l.ctx; usedThreads = l.threads; onGpu = g; log.clear()
         val p = ProcessBuilder(*(if (g) arrayOf(gbin.path, "-ngl", "99", "--device", "GPUOpenCL") else arrayOf(bin.path)), "-m", file(m.id).path, "--host", "127.0.0.1", "--port", "$port", "-c", "${l.ctx}", "-t", "${l.threads}", "--parallel", "1", "--jinja", "--no-ui", "--offline", "--cache-ram", "256", "--swa-full").directory(app.filesDir).redirectErrorStream(true)
-        p.environment()["LD_LIBRARY_PATH"] = app.applicationInfo.nativeLibraryDir + if (g) ":/vendor/lib64:/system/vendor/lib64" else ""; p.environment()["LLAMA_API_KEY"] = key; p.environment()["HOME"] = app.filesDir.path; p.environment()["TMPDIR"] = app.cacheDir.path
+        p.environment()["LD_LIBRARY_PATH"] = app.applicationInfo.nativeLibraryDir + if (g) ":/vendor/lib64:/system/vendor/lib64" else ""; p.environment()["LLAMA_API_KEY"] = key; p.environment()["HOME"] = app.filesDir.path; p.environment()["TMPDIR"] = app.cacheDir.path; if (safe) p.environment()["GGML_OPENCL_DISABLE_FUSION"] = "1" // advised by llama.cpp when the output looks wrong
         val pr = p.start(); proc = pr; running = m.id; Thread { try { pr.inputStream.bufferedReader().forEachLine { synchronized(log) { log.addLast(it); while (log.size > 60) log.removeFirst() } } } catch (_: Exception) {} }.apply { isDaemon = true }.start(); app.changed("models")
         val end = System.currentTimeMillis() + 180_000
         while (System.currentTimeMillis() < end) {
@@ -119,12 +140,14 @@ class Local(private val app: App) {
     fun benchmark(m: PhoneModel): Double = use {
         measuring = true; app.changed("models"); try {
             val text = "Een vuurtoren staat aan de kust en wijst schepen de weg. De wachter klimt elke avond naar boven, kijkt over het water en steekt de lamp aan. ".repeat(10)
-            fun run(g: Boolean): Reply { force = g; val l = BatteryPolicy.limits(Power.FULL, cores, ramMb).copy(ctx = 2048); return provider(m, l).chat(m.id, JSONArray().put(obj("role" to "user", "content" to "$text\nSchrijf hier een kort verhaal over.")), null, 64, 0.3, NO_THINK) {} }
+            fun run(g: Boolean): Reply { force = g; val l = BatteryPolicy.limits(Power.FULL, cores, ramMb).copy(ctx = 2048); return provider(m, l).chat(m.id, JSONArray().put(obj("role" to "user", "content" to "$text\nSchrijf hier een kort verhaal over.")), null, 64, 0.3, settings(m.id)) {} }
             // A normal answer: a few hundred words are read, about sixty are written.
             fun seconds(r: Reply) = 300 / r.read.coerceAtLeast(0.1) + 60 / r.tps.coerceAtLeast(0.1)
-            val c = run(false); var best = c; if (gpu && app.prefs.engine != "cpu") { val g = try { run(true) } catch (e: ApiError) { null }; if (g != null && g.tps > 0) { val win = seconds(g) < seconds(c); app.prefs.setEngine(m.id, if (win) "gpu" else "cpu"); if (win || app.prefs.engine == "gpu") best = g } else app.prefs.setEngine(m.id, "broken") }
+            val c = run(false); var best = c; if (gpu && app.prefs.engine != "cpu") { val g = try { run(true) } catch (e: ApiError) { null }; if (g != null && g.tps > 0 && !Sane.garbage(g.text, false)) { val win = seconds(g) < seconds(c); app.prefs.setEngine(m.id, if (win) "gpu" else "cpu"); if (win || app.prefs.engine == "gpu") best = g } else app.prefs.setEngine(m.id, "broken") }
             if (best.tps <= 0) throw ApiError(0, if (app.nl) "Meten mislukt." else "Measuring failed."); app.prefs.setBench(m.id, Math.round(best.tps * 10) / 10.0); best.tps
         } finally { force = null; measuring = false; app.changed("models") }
     }
-    companion object { val NO_THINK: JSONObject = obj("chat_template_kwargs" to obj("enable_thinking" to false), "repeat_penalty" to 1.05, "top_p" to 0.9) }
+    companion object { /** Which llama.cpp is inside; see build-apk.sh. */ private const val ENGINE = "b13642"; val NO_THINK: JSONObject = obj("chat_template_kwargs" to obj("enable_thinking" to false), "repeat_penalty" to 1.05, "top_p" to 0.9)
+        /** No hidden thinking, and how freely this model may choose its words. */
+        fun settings(id: String): JSONObject = JSONObject(NO_THINK.toString()).apply { for ((k, v) in Models.sampling(id)) put(k, v) } }
 }

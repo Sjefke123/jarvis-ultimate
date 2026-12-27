@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit
 
 /** Skills that live and run on this phone, with the same format as on the computer. */
 class Skills(private val app: App) {
-    val sandbox = Sandbox(app); private val dir = File(app.filesDir, "skills").apply { mkdirs() }; private val all = ConcurrentHashMap<String, JSONObject>(); @Volatile private var ready = false
+    val store = Store(app); val sandbox = Sandbox(app); private val dir = File(app.filesDir, "skills").apply { mkdirs() }; private val all = ConcurrentHashMap<String, JSONObject>(); @Volatile private var ready = false
     val prompts by lazy { JSONObject(app.assets.open("skills/prompts.json").bufferedReader().readText()) }
     private val bundled by lazy { JSONArray(app.assets.open("skills/bundled.json").bufferedReader().readText()).list() }
     private fun save(o: JSONObject) { val f = AtomicFile(File(dir, "${id(o)}.json")); val s = f.startWrite(); try { s.write(o.toString().toByteArray()); f.finishWrite(s) } catch (e: Exception) { f.failWrite(s); throw e } }

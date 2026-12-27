@@ -71,5 +71,11 @@ class CheckJob : JobService() {
             for (a in app.pc.getObj("/api/approvals").optJSONArray("pending")?.list().orEmpty()) Notes.approval(app, a); app.sync.run() } catch (_: Exception) {} }
     }
 }
+/** Looks at the step counter a few times a day, so that JARVIS knows where a day began. Only after the user allowed it. */
+class StepJob : JobService() {
+    override fun onStartJob(p: JobParameters): Boolean { val app = application as App; app.io { app.tools.steps.note(); jobFinished(p, false) }; return true }
+    override fun onStopJob(p: JobParameters) = false
+    companion object { fun plan(app: App) { val s = app.getSystemService(JobScheduler::class.java)!!; if (Build.VERSION.SDK_INT >= 29 && app.checkSelfPermission(nl.jarvis.app.device.Steps.MOVE) == 0) { if (s.getPendingJob(9) == null) s.schedule(JobInfo.Builder(9, ComponentName(app, StepJob::class.java)).setPeriodic(2 * 3600_000L).setPersisted(true).build()) } else s.cancel(9) } }
+}
 class Boot : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { val app = c.applicationContext as App; CheckJob.plan(app); if (app.prefs.notify == "direct" && app.prefs.paired) app.keepAlive("link", true); if (app.prefs.bubble) app.applyBackground(); if (app.prefs.wake) Notes.show(app, "Hey JARVIS", if (app.nl) "Na opnieuw opstarten mag de microfoon pas aan als je JARVIS opent. Tik hier." else "After a restart the microphone may only turn on when you open JARVIS. Tap here.", tap = Notes.open(app, "chat")) } }
 class Tile : TileService() { override fun onClick() { val i = Intent(this, MainActivity::class.java).putExtra("screen", "voice").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); if (Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(android.app.PendingIntent.getActivity(this, 3, i, android.app.PendingIntent.FLAG_IMMUTABLE)) else @Suppress("DEPRECATION") startActivityAndCollapse(i) } }

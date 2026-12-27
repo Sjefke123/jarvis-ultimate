@@ -1,0 +1,69 @@
+package nl.jarvis.app
+
+import nl.jarvis.app.logic.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class NewTest {
+    private fun tool(t: String) = Commands.find(t) as? PhoneCommand.Tool
+    private fun search(t: String) = tool(t)?.takeIf { it.name == "phone_search" }?.args?.let { it["app"] as String to it["query"] as String }
+
+    @Test fun searchingInsideApps() {
+        assertEquals("youtube" to "toastgamers", search("Open YouTube en zoek toastgamers"))
+        assertEquals("youtube" to "toastgamers", search("Jarvis, open youtube en zoek naar toastgamers alsjeblieft"))
+        assertEquals("youtube" to "toastgamers", search("open jouw tube en zoek toastgamers"))
+        assertEquals("youtube" to "toastgamers", search("zoek toastgamers op youtube"))
+        assertEquals("maps" to "pizzeria", search("open google maps en zoek pizzeria"))
+        assertEquals("spotify" to "snelle", search("speel snelle op spotify"))
+        assertEquals("google" to "het weer in breda", search("google het weer in breda"))
+        assertEquals("google" to "goedkope fietsen", search("open google en zoek goedkope fietsen"))
+        assertEquals("whatsapp" to "mama", search("open whatsapp en zoek mama"))
+        for (t in listOf("zoek restaurants in amsterdam", "zoek de apps op mijn servers", "open camera", "google drive", "wat vind je van youtube")) assertNull(t, search(t))
+    }
+    @Test fun openingAnyApp() {
+        for (t in listOf("open whatsapp", "start even de rekenmachine", "ga naar instagram", "launch the camera app")) assertEquals(t, "phone_open_app", tool(t)?.name)
+        for (t in listOf("open een nieuwe map op mijn computer", "open whatsapp en stuur mama hoi")) assertNull(t, tool(t))
+    }
+    @Test fun askingForSteps() {
+        for (t in listOf("Hoeveel stappen heb ik gelopen", "hoeveel stappen heb ik vandaag gezet?", "Jarvis, hoeveel stappen heb ik al", "mijn stappen", "how many steps did i take today", "stappenteller")) assertEquals(t, "phone_steps", tool(t)?.name)
+        for (t in listOf("hoeveel stappen zijn er om een ei te koken", "leg in stappen uit hoe dit werkt")) assertNotEquals(t, "phone_steps", tool(t)?.name)
+    }
+    @Test fun countingSteps() {
+        // Switched on two hours ago, at ten in the morning: everything the sensor has is from today.
+        assertEquals(500L to 0, Walk().read("2026-12-27", 600, 500, 120).let { it.steps to it.since })
+        // Running for days: the first look only starts the count.
+        val a = Walk().read("2026-12-27", 600, 90_000, 5000); assertEquals(0L to 600, a.steps to a.since)
+        val b = a.read("2026-12-27", 700, 91_200, 5100); assertEquals(1200L, b.steps)
+        // A restart sets the sensor back to zero; what was counted stays.
+        val c = b.read("2026-12-27", 800, 300, 30); assertEquals(1500L, c.steps); assertEquals(c, Walk.of(c.toString()))
+        assertEquals(0L, c.read("2026-12-28", 500, 4000, 800).steps); assertEquals(Walk(), Walk.of("kapot"))
+    }
+    @Test fun addressesAreCompleted() {
+        assertEquals("http://homeassistant.local:8123", Home.address("homeassistant.local"))
+        assertEquals("http://192.168.1.5:8123", Home.address(" 192.168.1.5 "))
+        assertEquals("http://192.168.1.5:8123", Home.address("http://192.168.1.5:8123/lovelace/0"))
+        assertEquals("https://abc.ui.nabu.casa", Home.address("abc.ui.nabu.casa"))
+        assertEquals("https://huis.example.com", Home.address("huis.example.com"))
+        assertEquals("http://192.168.1.10:11434/v1", Route.address("192.168.1.10:11434"))
+        assertEquals("https://api.groq.com/openai/v1", Route.address("https://api.groq.com/openai/v1/chat/completions"))
+        assertEquals("https://openrouter.ai/v1", Route.address("openrouter.ai/"))
+    }
+    @Test fun nonsenseIsNoticed() {
+        for (s in listOf("naMke aboutSets tree Blokken vanWel maar huisDoor kaart fietsKomt lamp", "de de de de de de de de de de", "ik ben ik ben ik ben ik ben ik ben ik ben")) assertTrue(s, Sane.garbage(s))
+        for (s in listOf("Hallo! Waarmee kan ik je helpen?", "De hoofdstad van België is Brussel.", "Boodschappen: melk, brood, kaas, eieren, appels, bananen, koffie, thee, suiker.", "Dat weet ik niet.")) assertFalse(s, Sane.garbage(s))
+        assertTrue(Sane.passed("De kat van Anna heet Minoes.")); assertFalse(Sane.passed("Bobbie."))
+    }
+    @Test fun nothingPrivateGoesIntoTheStore() {
+        for (s in listOf("const k = 'sk-abcdefghijklmnopqrstuv'", "token: \"a1b2c3d4e5f6\"", "mail jan@jansen.nl", "bel 06-12345678", "http://192.168.1.5:8123", "https://jan:geheim@nas.nl")) assertFalse(s, Shop.leaks(s, emptyList(), true).isEmpty())
+        assertTrue(Shop.leaks("actions.weer = async (a, j) => j.fetch('https://api.open-meteo.com/v1/forecast?q=' + a.plaats) // test@example.com", listOf("Sjaak"), true).isEmpty())
+        assertFalse(Shop.leaks("Hallo MijnGeheim99", listOf("MijnGeheim99"), true).isEmpty())
+        assertTrue(Shop.newer("1.0.10", "1.0.9")); assertFalse(Shop.newer("1.0.0", "1.0.0")); assertTrue(Shop.matches("weer bre", "Weer", "voor Breda"))
+    }
+    @Test fun failingIsFriendly() {
+        assertNotNull(Shop.impossible("hack de wifi van de buren", true)); assertNotNull(Shop.impossible("zet koffie voor me", true))
+        for (s in listOf("maak een timer voor koffie zetten", "vertel welke afvalbak morgen aan de weg moet", "geef me een kook recept")) assertNull(s, Shop.impossible(s, true))
+        assertFalse("tests" in Shop.sorry("De skill slaagt na 3 herstelrondes niet voor zijn tests", "tests", true))
+        assertEquals(listOf("json" to "{}", "js" to "x=1"), Shop.blocks("```json\n{}\n```\ntekst\n```js\nx=1\n```"))
+    }
+    @Test fun makersSettings() { assertEquals(0.1, Models.sampling("lfm2.5-1.2b")["temperature"]); assertTrue(Models.sampling("qwen3.5-2b").isEmpty()) }
+}
