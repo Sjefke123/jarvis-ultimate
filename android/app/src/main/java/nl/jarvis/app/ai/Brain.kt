@@ -25,7 +25,25 @@ class Brain(private val app: App) {
     @Volatile private var call: Call? = null; @Volatile private var stopped = false; /* a short question, and something else can answer: do not wait long */ @Volatile private var quick = false; @Volatile var active = false; private set; private var pcChat = ""
     private val nl get() = app.nl
 
-    fun stop() { stopped = true; call?.cancel(); if (pcChat.isNotEmpty()) { val c = pcChat; app.io { try { app.pc.post("/api/chat/stop", obj("convId" to c)) } catch (_: Exception) {} } } }
+    /** One turn towards the screen. After [end] nothing that still comes in is shown or saved. */
+    private class Once(val to: Turn) : Turn {
+        @Volatile var ended = false; private set; @Volatile var chat = ""; @Volatile var asked = ""; @Volatile var at = 0L
+        @Synchronized fun end(): Boolean { if (ended) return false; ended = true; return true }
+        override fun route(label: String, local: Boolean) { if (!ended) to.route(label, local) }
+        override fun delta(t: String) { if (!ended) to.delta(t) }
+        override fun reset() { if (!ended) to.reset() }
+        override fun step(title: String, state: Int) { if (!ended) to.step(title, state) }
+        override fun approval(d: JSONObject) { if (!ended) to.approval(d) }
+        override fun approvalDone(id: String) { to.approvalDone(id) }
+        override fun done(text: String, ok: Boolean, meta: JSONObject, chat: String) { if (end()) to.done(text, ok, meta, chat) }
+    }
+    @Volatile private var current: Once? = null; private val one = Any()
+    /** The user pressed stop and the answer that was being made has not ended yet. */
+    val halting get() = active && stopped
+    /** The screen is free at once; what is still busy in the background ends by itself and is not shown. */
+    private fun release() { val o = current ?: return; if (!o.end()) return; val text = if (nl) "Gestopt." else "Stopped."; val meta = obj("stopped" to true)
+        app.io { if (o.chat.isNotEmpty()) { if (app.store.rows("SELECT 1 x FROM messages WHERE chat=? AND created_at=?", o.chat, o.at).isEmpty()) app.store.addMessage(o.chat, "user", o.asked, at = o.at); app.store.addMessage(o.chat, "assistant", text, meta) }; o.to.done(text, false, meta, o.chat) } }
+    fun stop() { stopped = true; release(); call?.cancel(); if (pcChat.isNotEmpty()) { val c = pcChat; app.io { try { app.pc.post("/api/chat/stop", obj("convId" to c)) } catch (_: Exception) {} } } }
     fun provider(s: Source) = Provider(s.name.ifEmpty { "Online" }, s.url, app.secrets[s.secret])
     /** What went wrong with an online AI just now, so that the next question does not wait for it again. */
     private val trouble = ConcurrentHashMap<String, Pair<Long, String>>()
@@ -42,8 +60,13 @@ class Brain(private val app: App) {
     internal fun choose(bot: PhoneBot): List<String> = Route.order(app.prefs.route, app.prefs.bot(bot.id).first, app.link(), app.prefs.mobileAi, app.prefs.paired && app.secrets["token"] != null, app.pc.online, sources().isNotEmpty(), app.local.pick(bot) != null)
 
     /** Runs on a background thread and always ends with [Turn.done]. */
-    fun send(text: String, chat0: String, images: List<String>, voice: Boolean, t: Turn) {
-        Progress.add(app, "chat"); stopped = false; active = true; pcChat = ""; val chat = chat0.ifEmpty { newId("cnv") }; app.servers.access.begin(chat); val at = System.currentTimeMillis()
+    fun send(text: String, chat0: String, images: List<String>, voice: Boolean, turn: Turn) {
+        val o = Once(turn); o.asked = text; o.chat = chat0.ifEmpty { newId("cnv") }; o.at = System.currentTimeMillis(); current = o
+        // An answer that was stopped may still be finishing; wait for it, so the two never mix.
+        synchronized(one) { if (!o.ended) answer(text, o.chat, images, voice, o) }
+    }
+    private fun answer(text: String, chat0: String, images: List<String>, voice: Boolean, t: Once) {
+        Progress.add(app, "chat"); stopped = false; active = true; pcChat = ""; val chat = chat0; app.servers.access.begin(chat); val at = t.at
         // Someone who talks Dutch gets a Dutch app, also on a phone that is set to English.
         val turned = !app.prefs.langSet && Tongue.sure(text)?.let { it != app.prefs.lang && (it == "nl" || app.phoneLang == "en") } == true; if (turned) app.prefs.lang = Tongue.sure(text)!!
         try {
@@ -71,7 +94,7 @@ class Brain(private val app: App) {
         } catch (e: Exception) { finish(chat, text, at, e.message ?: "Mislukt", false, obj("error" to true), t) } finally { app.servers.access.end(); active = false; call = null; pcChat = ""; if (turned) { Notes.channels(app); app.changed("lang") } }
     }
     private fun nothing(bot: PhoneBot): String { val p = app.local.power(); if (app.prefs.sources.any { it.on } && !app.offline && app.local.installed().isEmpty() && sources().isEmpty()) return if (nl) "Er is nu geen internet. Download een model op deze telefoon, dan werk ik ook zonder internet. Dat kan bij Meer, Alles, Snelheid en offline." else "There is no internet now. Download a model on this phone and I will also work without internet, under More, Everything, Speed and offline."; return if (app.local.installed().isNotEmpty() && p == Power.OFF) (if (nl) "Lokale AI staat nu uit (${BatteryPolicy.why(app.battery(), app.prefs.rules, true)}). Sluit de lader aan, pas de batterijgrenzen aan bij Modellen, of koppel een computer of online aanbieder." else "Local AI is off now (${BatteryPolicy.why(app.battery(), app.prefs.rules, false)}). Plug in the charger, change the battery limits under Models, or link a computer or online provider.") else if (nl) "Er is nog geen AI ingesteld. Koppel je computer, vul een online aanbieder in of download een model op deze telefoon. Dat kan bij Meer." else "No AI is set up yet. Link your computer, add an online provider or download a model on this phone, under More." }
-    private fun finish(chat: String, user: String, at: Long, text: String, ok: Boolean, meta: JSONObject, t: Turn) { if (app.store.rows("SELECT 1 x FROM messages WHERE chat=? AND created_at=?", chat, at).isEmpty()) app.store.addMessage(chat, "user", user, at = at); app.store.addMessage(chat, "assistant", text, meta); t.done(text, ok, meta, chat) }
+    private fun finish(chat: String, user: String, at: Long, text: String, ok: Boolean, meta: JSONObject, t: Turn) { if ((t as? Once)?.ended == true) return; if (app.store.rows("SELECT 1 x FROM messages WHERE chat=? AND created_at=?", chat, at).isEmpty()) app.store.addMessage(chat, "user", user, at = at); app.store.addMessage(chat, "assistant", text, meta); t.done(text, ok, meta, chat) }
 
     /** Which AI gave the last answer of [ask]; that one gets the points for a skill. */
     @Volatile var by = ""; private set

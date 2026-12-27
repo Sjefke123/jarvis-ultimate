@@ -22,12 +22,12 @@ import java.security.MessageDigest
 class Ears(private val app: App, private val habit: () -> String) {
     companion object {
         val available get() = Wake.available
-        const val MB = 466; private const val SIZE = 488_251_891L; private const val SHA = "a2bc508667e1016024d4a335627c1f3d866a0b9e70a2279fed299b18e756e3d1"
+        const val MB = 466; private const val SIZE = 488_140_948L; private const val SHA = "45894326b0394a80b928be7f80dad937e94275acd0ebbd8de356c95f4d539f9d"
         private const val URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2"
         private const val JOINER = "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98"; private const val TABLE = 8859; private const val VERSION = "4"
-        private val FILES = setOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt")
+        private val FILES = setOf("encoder.int8.onnx", "encoder.int8.weights", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt")
     }
-    private val dir = File(app.filesDir, "ears"); private val home = File(dir, "parakeet"); private val part = File(dir, "parakeet.part")
+    private val dir = File(app.filesDir, "ears"); private val home = File(dir, "parakeet"); private val part = File(dir, "parakeet-2.part")
     val best get() = available && File(home, "ok").exists()
     /** Enough memory to hold the big model next to everything else. */
     val fits get() = available && app.local.ramMb >= 3600
@@ -86,8 +86,9 @@ class Ears(private val app: App, private val habit: () -> String) {
         app.io {
             val nl = app.nl
             try {
-                dir.mkdirs(); val have = part.length().coerceAtMost(SIZE); d.done = have; if (app.local.freeMb() < (SIZE - have) / 1048576 + 900) throw ApiError(0, if (nl) "Te weinig opslag vrij: nodig is ${(SIZE - have) / 1048576 + 900} MB." else "Not enough free storage: ${(SIZE - have) / 1048576 + 900} MB is needed.")
+                dir.mkdirs(); File(dir, "parakeet.part").delete() /* of the package that was replaced */; val have = part.length().coerceAtMost(SIZE); d.done = have; if (app.local.freeMb() < (SIZE - have) / 1048576 + 1200) throw ApiError(0, if (nl) "Te weinig opslag vrij: nodig is ${(SIZE - have) / 1048576 + 1200} MB." else "Not enough free storage: ${(SIZE - have) / 1048576 + 1200} MB is needed.")
                 if (have < SIZE) Http.base.newCall(Request.Builder().url(URL).apply { if (have > 0) header("Range", "bytes=$have-") }.build()).execute().use { x ->
+                    if (x.code == 416) part.delete() /* what is here does not fit what is there: next time from the start */
                     if (!x.isSuccessful) throw ApiError(x.code, if (nl) "Ophalen mislukt (fout ${x.code})." else "Fetching failed (error ${x.code}).")
                     RandomAccessFile(part, "rw").use { f -> if (x.code == 206) f.seek(have) else { f.setLength(0); d.done = 0 }; val b = ByteArray(1 shl 17); val s = x.body!!.byteStream(); var tick = 0L; while (true) { if (d.stop) throw ApiError(0, "Gestopt."); val n = s.read(b); if (n < 0) break; f.write(b, 0, n); d.done += n; if (System.currentTimeMillis() - tick > 700) { tick = System.currentTimeMillis(); app.changed("ears") } } }
                 }

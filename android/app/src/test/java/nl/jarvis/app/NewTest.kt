@@ -27,6 +27,7 @@ class NewTest {
     @Test fun askingWhatItCanDo() { for (t in listOf("wat kun je", "Jarvis, wat kan jij allemaal?", "wat kun je voor me doen", "what can you do")) assertEquals(t, "jarvis_can", tool(t)?.name); assertNull(tool("wat kun je koken met eieren")) }
     /** What the speech recognition really made of spoken sentences in a test with the voice models. */
     @Test fun misheardSpeech() { assertEquals("phone_steps", tool("Hoeveel stoppen heb ik gelopen?")?.name); assertEquals("phone_flashlight", tool("Zet de zakkamp aan.")?.name); assertEquals("youtube", search("Open jouw tube en zoek Dostchamers.")?.first); assertEquals("youtube", search("jou te bezoek doorstamers.")?.first) }
+    @Test fun typingMistakes() { assertEquals("youtube" to "toastgamers", search("open youtub en zoke toastgamers")); assertEquals("phone_flashlight", tool("zet de zaklap aan")?.name); assertEquals("spotify", search("zoek snelle op spotifi")?.first) }
     @Test fun openingAnyApp() {
         for (t in listOf("open whatsapp", "start even de rekenmachine", "ga naar instagram", "launch the camera app")) assertEquals(t, "phone_open_app", tool(t)?.name)
         for (t in listOf("open een nieuwe map op mijn computer", "open whatsapp en stuur mama hoi")) assertNull(t, tool(t))

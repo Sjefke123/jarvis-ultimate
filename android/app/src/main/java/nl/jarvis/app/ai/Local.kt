@@ -100,7 +100,7 @@ class Local(private val app: App) {
     /** Starts the model when needed and returns a provider that talks to it. */
     @Synchronized fun provider(m: PhoneModel, l: Limits): Provider {
         val g = wantsGpu(m.id); if (running == m.id && proc?.isAlive == true && usedCtx >= minOf(l.ctx, 2048) && usedThreads == l.threads && onGpu == g) return make()
-        if (g) try { return graphics(m, l) } catch (e: ApiError) { if (e.code == "memory") throw e; app.prefs.setEngine(m.id, "broken"); if (force == true) throw e }
+        if (g) try { return graphics(m, l) } catch (e: ApiError) { if (e.code == "memory" || e.code == "stopped") throw e; app.prefs.setEngine(m.id, "broken"); if (force == true) throw e }
         return start(m, l, false)
     }
     /** Some graphics chips compute fast but wrong, and then a model talks nonsense. So each model has to answer one easy question first. */
@@ -122,6 +122,7 @@ class Local(private val app: App) {
         val pr = p.start(); proc = pr; running = m.id; Thread { try { pr.inputStream.bufferedReader().forEachLine { synchronized(log) { log.addLast(it); while (log.size > 60) log.removeFirst() } } } catch (_: Exception) {} }.apply { isDaemon = true }.start(); app.changed("models")
         val end = System.currentTimeMillis() + 180_000
         while (System.currentTimeMillis() < end) {
+            if (app.brain.halting) { stop(); throw ApiError(0, "Gestopt.", "stopped") }
             if (!pr.isAlive) { val why = synchronized(log) { log.lastOrNull { Regex("error|fail|unsupported", RegexOption.IGNORE_CASE).containsMatchIn(it) } ?: log.lastOrNull() ?: "" }; running = ""; proc = null; app.changed("models"); throw ApiError(0, "${m.name} kon niet starten. ${why.take(160)}") }
             try { Http.base.newCall(Request.Builder().url("http://127.0.0.1:$port/health").build()).execute().use { if (it.code == 200) { lastUse = System.currentTimeMillis(); watch(); return make() } } } catch (_: Exception) {}
             Thread.sleep(250)
