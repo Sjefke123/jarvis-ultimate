@@ -83,6 +83,14 @@ class App : Application(), Application.ActivityLifecycleCallbacks {
     fun event(name: String, d: JSONObject) { when (name) { "notification" -> { prefs.lastNote = maxOf(prefs.lastNote, d.optLong("ts")); note(d) }; "approval.request" -> if (!visible) Notes.approval(this, d); "approval.done" -> Notes.cancel(this, d.s("id").hashCode()); "voice.stop" -> main.post { voice.stop() }; "chat.message", "settings.changed" -> io { sync.run() }; "status" -> {} }; changed("event:$name") }
     fun note(d: JSONObject) { if (prefs.notify != "uit") Notes.show(this, d.s("title"), d.s("body"), if (d.s("level") in setOf("error", "warn")) Notes.ALERT else Notes.INFO, id = d.s("id").hashCode()) }
 
+    /** Everything off: listening, the floating logo, the model and the screens. Opening the app starts it again. */
+    fun quit() {
+        toast(if (nl) "JARVIS is gestopt. Open de app om hem weer te starten." else "JARVIS stopped. Open the app to start it again.")
+        voice.stop(); io { local.stop() }; reasons.clear(); stopService(Intent(this, Keep::class.java))
+        getSystemService(android.app.ActivityManager::class.java)!!.appTasks.forEach { it.finishAndRemoveTask() }
+        main.postDelayed({ android.os.Process.killProcess(android.os.Process.myPid()) }, 1500)
+    }
+
     override fun onActivityStarted(a: Activity) { visible = true; changed("visible"); screen = a as? MainActivity; io { tools.steps.note() }; StepJob.plan(this); io { Makes.of(this).resume() }; voice.prepare(); main.postDelayed({ if (visible) io { voice.ears.auto() } }, 4000); main.postDelayed({ if (visible) io { local.tune() } }, 25_000); if (prefs.paired) { pc.connect(); io { pc.probe() } }; applyBackground() }
     override fun onActivityStopped(a: Activity) { visible = false; changed("visible"); if (prefs.notify != "direct") main.postDelayed({ if (!visible && "link" !in reasons && voice.state == Talk.IDLE) pc.disconnect() }, 60_000) }
     override fun onActivityCreated(a: Activity, b: Bundle?) {}; override fun onActivityResumed(a: Activity) {}; override fun onActivityPaused(a: Activity) {}; override fun onActivitySaveInstanceState(a: Activity, b: Bundle) {}; override fun onActivityDestroyed(a: Activity) { if (screen === a) screen = null }
