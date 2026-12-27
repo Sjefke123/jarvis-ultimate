@@ -87,7 +87,7 @@ class Local(private val app: App) {
     private fun trusted(id: String) = app.prefs.state("gpu.ok.$ENGINE.$id")
     private fun trust(id: String, v: String) = app.prefs.state("gpu.ok.$ENGINE.$id", v)
     /** Finds out once, by itself, whether the graphics chip or the processor is faster. */
-    fun tune() { if (measuring || busy > 0 || !available || !gpu || app.prefs.engine != "auto" || power() != Power.FULL || app.voice.state != nl.jarvis.app.voice.Talk.IDLE || app.brain.active) return; val m = pick(PhoneBot.MAIN) ?: return; if (app.prefs.engineOf(m.id).isEmpty()) try { benchmark(m) } catch (e: Exception) { android.util.Log.w("JARVIS", "meten: ${e.message}") } }
+    fun tune() { if (measuring || busy > 0 || !available || !gpu || app.prefs.engine != "auto" || power() != Power.FULL || !app.battery().charging /* measuring makes answers slow, so only on the charger */ || app.voice.state != nl.jarvis.app.voice.Talk.IDLE || app.brain.active) return; val m = pick(PhoneBot.MAIN) ?: return; if (app.prefs.engineOf(m.id).isEmpty()) try { benchmark(m) } catch (e: Exception) { android.util.Log.w("JARVIS", "meten: ${e.message}") } }
     /** The chosen model, or a smaller one when there is too little free memory right now. */
     fun ready(bot: PhoneBot, l: Limits): Pair<PhoneModel, Provider>? {
         val first = pick(bot) ?: return null; var bad: ApiError? = null
@@ -98,7 +98,9 @@ class Local(private val app: App) {
 
     // ---- engine -----------------------------------------------------------------------------------------------------
     /** Starts the model when needed and returns a provider that talks to it. */
-    @Synchronized fun provider(m: PhoneModel, l: Limits): Provider {
+    fun provider(m: PhoneModel, l: Limits): Provider { gate.lock(); try { return prepare(m, l) } finally { gate.unlock() } }
+    @Synchronized private fun prepare(m: PhoneModel, l: Limits): Provider {
+        lastUse = System.currentTimeMillis() // or the sleep timer stops the engine just before the question arrives
         val g = wantsGpu(m.id); if (running == m.id && proc?.isAlive == true && usedCtx >= minOf(l.ctx, 2048) && usedThreads == l.threads && onGpu == g) return make()
         if (g) try { return graphics(m, l) } catch (e: ApiError) { if (e.code == "memory" || e.code == "stopped") throw e; app.prefs.setEngine(m.id, "broken"); if (force == true) throw e }
         return start(m, l, false)
@@ -135,13 +137,15 @@ class Local(private val app: App) {
     /** Frees memory after a pause, and stops at once when the battery policy no longer allows local AI. */
     private val reap: Runnable = Runnable { if (running.isEmpty()) return@Runnable; val l = limits(); if ((busy == 0 && System.currentTimeMillis() - lastUse > l.idleSeconds * 1000L) || l.threads == 0) stop() else watch() }
     @Synchronized fun stop() { proc?.destroy(); proc = null; if (running.isNotEmpty()) { running = ""; app.changed("models") } }
-    fun <T> use(f: () -> T): T { busy++; try { return f() } finally { busy--; lastUse = System.currentTimeMillis() } }
+    /** One thing at a time uses the engine: nothing may restart it while it is writing an answer. */
+    private val gate = java.util.concurrent.locks.ReentrantLock()
+    fun <T> use(f: () -> T): T { gate.lock(); busy++; try { return f() } finally { busy--; lastUse = System.currentTimeMillis(); gate.unlock() } }
 
     /** Measures real speed on this phone; the list is ordered by it afterwards. With a graphics chip both are tried and the fastest stays. */
     fun benchmark(m: PhoneModel): Double = use {
         measuring = true; app.changed("models"); try {
             val text = "Een vuurtoren staat aan de kust en wijst schepen de weg. De wachter klimt elke avond naar boven, kijkt over het water en steekt de lamp aan. ".repeat(10)
-            fun run(g: Boolean): Reply { force = g; val l = BatteryPolicy.limits(Power.FULL, cores, ramMb).copy(ctx = 2048); return provider(m, l).chat(m.id, JSONArray().put(obj("role" to "user", "content" to "$text\nSchrijf hier een kort verhaal over.")), null, 64, 0.3, settings(m.id)) {} }
+            fun run(g: Boolean): Reply { if (app.brain.active) throw ApiError(0, if (app.nl) "Meten gestopt: eerst je vraag." else "Measuring stopped: your question goes first.", "stopped"); force = g; val l = BatteryPolicy.limits(Power.FULL, cores, ramMb).copy(ctx = 2048); return provider(m, l).chat(m.id, JSONArray().put(obj("role" to "user", "content" to "$text\nSchrijf hier een kort verhaal over.")), null, 64, 0.3, settings(m.id)) {} }
             // A normal answer: a few hundred words are read, about sixty are written.
             fun seconds(r: Reply) = 300 / r.read.coerceAtLeast(0.1) + 60 / r.tps.coerceAtLeast(0.1)
             val c = run(false); var best = c; if (gpu && app.prefs.engine != "cpu") { val g = try { run(true) } catch (e: ApiError) { null }; if (g != null && g.tps > 0 && !Sane.garbage(g.text, false)) { val win = seconds(g) < seconds(c); app.prefs.setEngine(m.id, if (win) "gpu" else "cpu"); if (win || app.prefs.engine == "gpu") best = g } else app.prefs.setEngine(m.id, "broken") }

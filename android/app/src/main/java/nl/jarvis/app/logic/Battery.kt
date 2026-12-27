@@ -39,7 +39,7 @@ object BatteryPolicy {
         val big = (cores / 2).coerceIn(2, 6)
         val room = (ramMb * 0.55).toInt()
         return when (p) {
-            Power.FULL -> Limits(big, if (ramMb >= 7000) 8192 else 4096, 1200, room, 600)
+            Power.FULL -> Limits(big, if (ramMb >= 7000) 8192 else 4096, 1200, room, 1800)
             Power.BALANCED -> Limits((big - 1).coerceAtLeast(2), 4096, 700, minOf(room, 3200), 240)
             Power.SAVER -> Limits(2, 2048, 350, minOf(room, 1400), 60)
             Power.OFF -> Limits(0, 0, 0, 0, 0)
