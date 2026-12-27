@@ -25,6 +25,18 @@ function Mine() {
     {audit && <Modal title={t('Controle van alle skills', 'Check of all skills')} onClose={() => setAudit(null)}>{list(audit).length ? <div class="items">{list(audit).map((a: any) => <div class="item top" key={a.id}><Icon n={a.ok ? 'check' : 'alert'} s={18} c={a.ok ? 'ok-text' : 'bad-text'} /><span class="grow"><b>{a.name}</b><span class="meta"><span>{a.tests} {t('tests geslaagd', 'tests passed')}</span>{a.unused && <span class="warn-text">{t('al lang niet gebruikt', 'unused for a long time')}</span>}{list(a.conflicts).map((c: any, i: number) => <span class="warn-text" key={i}>{show(c)}</span>)}</span></span></div>)}</div> : <p>{t('Er zijn nog geen skills.', 'There are no skills yet.')}</p>}</Modal>}</>;
 }
 
+/** Change the code by hand. It is only kept when the check and the tests pass; the old version stays. */
+function CodeEdit({ id, code, onSaved }: { id: string; code: string; onSaved: () => void }) {
+  const [v, setV] = useState(code);
+  const save = async (): Promise<void> => {
+    const b: any = await act(() => api.get(`/api/skills/${id}/export`)); if (!b) return;
+    const x = String(b.manifest.version).split('.').map((n) => Number(n) || 0); b.code = v; b.manifest.version = `${x[0] ?? 1}.${x[1] ?? 0}.${(x[2] ?? 0) + 1}`; delete b.sha256;
+    const seen: any = await act(() => api.post('/api/skills/inspect', { bundle: b })); if (!seen) return;
+    if (await act(() => api.post('/api/skills/install', { bundle: b, hash: seen.check.hash }), t('Nieuwe versie bewaard', 'New version saved'))) onSaved();
+  };
+  return <><div class="right"><Copy text={code} /></div><Area rows={18} value={v} onChange={setV} /><Btn icon="check" disabled={v === code} onClick={save}>{t('Testen en bewaren', 'Test and save')}</Btn></>;
+}
+
 function Detail({ id, onClose }: { id: string; onClose: () => void }) {
   const r = useApi(`/api/skills/${id}`), [a, setA] = useState(''), [args, setArgs] = useState<any>({}), [out, setOut] = useState<any>(null), [test, setTest] = useState<any>(null), [cfg, setCfg] = useState<any>({}), [fix, setFix] = useState('');
   const s = r.data as any, name = a || s?.actions?.[0]?.name, cur = list(s?.actions).find((x: any) => x.name === name);
@@ -35,7 +47,7 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
     <Fold title={t('Verbeteren met AI', 'Improve with AI')}><Area value={fix} onChange={setFix} placeholder={t('Wat moet er anders of beter?', 'What should change or improve?')} /><Btn icon="spark" disabled={fix.trim().length < 8} onClick={async () => { if (await act(() => api.post('/api/factory', { request: fix, improve: id }), t('JARVIS werkt aan een nieuwe versie.', 'JARVIS is working on a new version.'))) { onClose(); go('taken'); } }}>{t('Nieuwe versie maken', 'Make new version')}</Btn></Fold>
     <Fold title={t('Rechten en veiligheid', 'Permissions and safety')}><ScanView check={{ scan: s.scan, problems: [], conflicts: [] }} manifest={{ permissions: s.permissions, hosts: s.hosts }} /></Fold>
     {list(s.versions).length > 0 && <Fold title={t('Versies', 'Versions')}>{list(s.versions).map((v: any) => <div class="row" key={v.version}><span class="grow">v{v.version} <small>{full(v.created_at)} {v.note}</small></span>{v.version === s.version ? <Badge kind="ok">{t('actief', 'active')}</Badge> : <Btn small icon="undo" onClick={async () => { if (await act(() => api.post(`/api/skills/${id}/rollback`, { version: v.version }), t('Teruggezet', 'Restored'))) void r.reload(); }}>{t('Terugzetten', 'Restore')}</Btn>}</div>)}</Fold>}
-    {s.docs && <Fold title={t('Uitleg', 'Documentation')}><Md text={s.docs} /></Fold>}<Fold title="Code"><div class="right"><Copy text={s.code} /></div><Pre max={420}>{s.code}</Pre></Fold></>}</Load></Modal>;
+    {s.docs && <Fold title={t('Uitleg', 'Documentation')}><Md text={s.docs} /></Fold>}<Fold title="Code"><CodeEdit id={id} code={s.code} onSaved={() => void r.reload()} /></Fold></>}</Load></Modal>;
 }
 const Tests = ({ test }: { test: any }) => <div class="stack tight"><Badge kind={test.ok ? 'ok' : 'bad'}>{test.passed ?? list(test.results).filter((x: any) => x.ok).length}/{test.total ?? list(test.results).length} {t('tests geslaagd', 'tests passed')}</Badge>{list(test.results).map((x: any, i: number) => <div class="row" key={i} style={{ alignItems: 'flex-start' }}><Icon n={x.ok ? 'check' : 'x'} s={16} c={x.ok ? 'ok-text' : 'bad-text'} /><span class="grow">{x.name}{x.error && <small style={{ display: 'block' }}>{x.error}</small>}</span></div>)}</div>;
 

@@ -27,6 +27,7 @@ import nl.jarvis.app.App
 import nl.jarvis.app.R
 import nl.jarvis.app.logic.Pairing
 import nl.jarvis.app.net.s
+import nl.jarvis.app.net.ApiError
 import nl.jarvis.app.voice.Talk
 
 /** One page of the app. Views are built when the page opens; [event] keeps it current. */
@@ -55,7 +56,7 @@ class MainActivity : Activity() {
     override fun onDestroy() { app.listeners.remove(listen); app.browser.release(this); super.onDestroy() }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); handle(i) }
     private fun handle(i: Intent) {
-        val s = i.getStringExtra("screen"); i.removeExtra("screen"); i.data?.let { u -> i.data = null; val p = Pairing.parse(u.toString()); if (p == null) app.toast(if (app.nl) "Deze koppelcode is ongeldig." else "This pairing code is not valid.") else { if (stack.isEmpty()) tab(0); open(PairScreen(this, p)) } }
+        val s = i.getStringExtra("screen"); i.removeExtra("screen"); i.data?.takeIf { it.scheme == "jarvis" && it.host == "oauth" }?.let { u -> i.data = null; if (stack.isEmpty()) tab(0); app.toast(if (app.nl) "Koppelen…" else "Connecting…"); app.io { try { app.toast(app.tools.plugins.signedIn(u)) } catch (e: ApiError) { app.toast(e.message!!) } } }; i.data?.let { u -> i.data = null; val p = Pairing.parse(u.toString()); if (p == null) app.toast(if (app.nl) "Deze koppelcode is ongeldig." else "This pairing code is not valid.") else { if (stack.isEmpty()) tab(0); open(PairScreen(this, p)) } }
         when { i.action == "nl.jarvis.app.TALK" || i.action == Intent.ACTION_ASSIST || s == "voice" -> { tab(0); if (app.voice.state == Talk.IDLE && s != "voice" || i.action == Intent.ACTION_ASSIST) talk() }; i.action == "nl.jarvis.app.NEW" -> { tab(0); chat?.fresh() }; i.action == "nl.jarvis.app.SERVERS" || s == "servers" -> tab(2); i.action == Intent.ACTION_SEND -> { tab(0); chat?.prefill(i.getStringExtra(Intent.EXTRA_TEXT) ?: "") }; s == "notes" -> { tab(3); open(NotesScreen(this)) }; s == "approvals" -> { if (stack.isEmpty()) tab(0); Sheets.approvals(this) }; s == "chat" -> tab(0); s == "make" -> { tab(3); open(MakeScreen(this)) }; s == "skills" -> { tab(3); open(SkillsScreen(this)) }; s == "code" -> { tab(3); open(AgentsScreen(this)) }; s == "browser" -> { if (stack.isEmpty()) tab(0); if (stack.last() !is BrowserScreen) open(BrowserScreen(this)) }; s == "look" -> { tab(3); open(LookScreen(this)) }; s == "proton" -> { tab(3); open(ProtonScreen(this)) }; s == "apps" -> { tab(3); open(AppsScreen(this)) } }
         i.action = Intent.ACTION_MAIN
     }

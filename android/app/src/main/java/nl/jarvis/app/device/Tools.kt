@@ -41,6 +41,7 @@ class Tools(private val app: App) {
         T("phone_alarm", "Wekker", "Alarm", "Zet een wekker op de telefoon.", p(Triple("hour", "integer", "Uur 0-23"), Triple("minute", "integer", "Minuut"), Triple("label", "string", "Naam")), listOf("hour"), "act") { a -> launch(Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, a.getInt("hour").coerceIn(0, 23)).putExtra(AlarmClock.EXTRA_MINUTES, a.optInt("minute").coerceIn(0, 59)).putExtra(AlarmClock.EXTRA_SKIP_UI, true).putExtra(AlarmClock.EXTRA_MESSAGE, a.s("label").ifEmpty { "JARVIS" }), (if (app.nl) "Wekker gezet om " else "Alarm set for ") + "%d:%02d.".format(a.getInt("hour"), a.optInt("minute"))) },
         T("phone_open_app", "App openen", "Open app", "Open een app op de telefoon.", p(Triple("name", "string", "Naam van de app")), listOf("name"), "act") { openApp(it.getString("name")) },
         T("phone_search", "Zoeken in een app", "Search in an app", "Open een app met de zoekopdracht al ingevuld: youtube, google, maps, spotify, netflix, wikipedia, marktplaats, bol, play of een andere app.", p(Triple("app", "string", "Naam van de app"), Triple("query", "string", "Zoekwoorden")), listOf("app", "query"), "act") { searchIn(it.getString("app"), it.getString("query").trim()) },
+        T("jarvis_can", "Wat JARVIS nu kan", "What JARVIS can do now", "Wat er op dit moment echt aan staat en gekoppeld is.", p(), listOf(), "read", null) { can() },
         T("phone_steps", "Stappen van vandaag", "Steps today", "Hoeveel stappen de gebruiker vandaag heeft gezet, uit de stappenteller van de telefoon.", p(), listOf(), "read", "phone.private") { steps.today() },
         T("phone_open_url", "Website openen", "Open website", "Open een webadres op de telefoon.", p(Triple("url", "string", "Webadres")), listOf("url"), "act") { a -> val u = a.getString("url").let { if (it.contains("://")) it else "https://$it" }; if (!Regex("^https?://\\S+$").matches(u)) throw ApiError(400, "Alleen webadressen kunnen worden geopend."); launch(Intent(Intent.ACTION_VIEW, Uri.parse(u)), if (app.nl) "Geopend: $u" else "Opened: $u") },
         T("phone_ring", "Telefoon laten rinkelen", "Ring phone", "Laat de telefoon 20 seconden hard rinkelen om hem te vinden, ook op stil.", p(Triple("stop", "boolean", "Stoppen met rinkelen")), listOf(), "act") { ring(it.optBoolean("stop")) },
@@ -88,6 +89,18 @@ class Tools(private val app: App) {
     private fun flash(on: Boolean): String { val m = app.getSystemService(CameraManager::class.java)!!; val id = m.cameraIdList.firstOrNull { m.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } ?: throw ApiError(404, if (app.nl) "Dit toestel heeft geen zaklamp." else "This device has no flashlight."); try { m.setTorchMode(id, on) } catch (e: Exception) { throw ApiError(409, if (app.nl) "De zaklamp is nu in gebruik door een andere app." else "The flashlight is in use by another app.") }; return if (app.nl) "Zaklamp ${if (on) "aan" else "uit"}." else "Flashlight ${if (on) "on" else "off"}." }
     private fun fold(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase().replace(Regex("[^a-z0-9]"), "")
     fun apps(): List<Pair<String, String>> = app.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).map { it.loadLabel(app.packageManager).toString() to it.activityInfo.packageName }.distinctBy { it.second }.sortedBy { it.first.lowercase() }
+    /** Only what is really there right now; nothing is promised that is not set up. */
+    private fun can(): String {
+        fun t(a: String, b: String) = if (app.nl) a else b
+        val l = ArrayList<String>(); l += t("Op je telefoon: timer, wekker, zaklamp, volume, apps openen, zoeken in apps en stappen tellen.", "On your phone: timer, alarm, flashlight, volume, opening apps, searching in apps and counting steps.")
+        val sk = app.skills.list().filter { it.optBoolean("on") }.map { app.skills.man(it).s("name") }; if (sk.isNotEmpty()) l += t("Skills: ", "Skills: ") + sk.joinToString(", ") + "."
+        val pl = plugins.list().filter { it.optBoolean("on") }.map { it.s("name") }; if (pl.isNotEmpty()) l += t("Plugins: ", "Plugins: ") + pl.joinToString(", ") + "."
+        if (app.prefs.paired) l += t("Computer ${app.pc.host}: ", "Computer ${app.pc.host}: ") + if (app.pc.online) t("verbonden.", "connected.") else t("nu niet bereikbaar.", "not reachable now.")
+        val sv = app.servers.list().map { it.name }; if (sv.isNotEmpty()) l += t("Servers: ", "Servers: ") + sv.joinToString(", ") + "."
+        if (app.prefs.haUrl.isNotEmpty()) l += t("Slim huis: Home Assistant is gekoppeld.", "Smart home: Home Assistant is linked.")
+        l += if (app.prefs.sources.any { it.on }) t("Online AI staat aan.", "Online AI is on.") else if (app.local.installed().isNotEmpty()) t("Alleen de AI op je telefoon.", "Only the AI on your phone.") else t("Nog geen AI ingesteld.", "No AI set up yet.")
+        return l.joinToString("\n")
+    }
     val steps = Steps(app); val plugins = Plugins(app)
     private fun installed(p: String) = p.isNotEmpty() && try { app.packageManager.getPackageInfo(p, 0); true } catch (e: PackageManager.NameNotFoundException) { false }
     /** Opens an app with the search filled in. First the app itself, else its website. */

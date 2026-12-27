@@ -12,19 +12,36 @@ class Plugins(private val app: App) {
     private fun all(): List<JSONObject> = try { JSONArray(app.prefs.state("plugins").ifEmpty { "[]" }).list() } catch (e: org.json.JSONException) { emptyList() }
     private fun keep(l: List<JSONObject>) { app.prefs.state("plugins", JSONArray(l).toString()); app.changed("plugins") }
     fun list() = all()
-    private fun client(o: JSONObject) = Mcp(o.s("url"), app.secrets["plugin.${o.s("id")}"], o.s("name"))
+    private fun client(o: JSONObject) = Mcp(o.s("url"), key(o.s("id")), o.s("name"))
+    /** A key typed by the user, or the one from signing in; that one is renewed when it is nearly over. */
+    private fun key(id: String): String? {
+        val o = app.secrets["plugin.$id.oauth"]?.let(::JSONObject) ?: return app.secrets["plugin.$id"]
+        if (o.optLong("until") in 1..System.currentTimeMillis() + 60_000 && o.s("refresh").isNotEmpty()) OAuth.refresh(o).also { app.secrets["plugin.$id.oauth"] = it.toString(); return it.s("access") }
+        return o.s("access")
+    }
+    /** Returns the page where the user signs in. Android brings them back to JARVIS afterwards. */
+    fun signIn(name: String, url: String): String { val (page, keep) = OAuth.begin(url.trim(), name); app.secrets["plugin.pending"] = keep.toString(); return page }
+    /** The browser came back. Only the answer to the question JARVIS asked itself is accepted. */
+    fun signedIn(back: android.net.Uri): String {
+        val keep = app.secrets["plugin.pending"]?.let(::JSONObject) ?: throw ApiError(400, "Er was geen inlogpoging bezig.")
+        if (back.getQueryParameter("state") != keep.s("state")) throw ApiError(400, "Dit antwoord hoort niet bij jouw inlogpoging.")
+        app.secrets["plugin.pending"] = null
+        val code = back.getQueryParameter("code") ?: throw ApiError(400, "Je hebt niet ingelogd bij ${keep.s("name")}.")
+        val t = OAuth.finish(keep, code); val n = add(keep.s("name"), keep.s("url"), t.s("access")); val id = all().first { it.s("url") == keep.s("url") }.s("id"); app.secrets["plugin.$id.oauth"] = t.toString()
+        return "${keep.s("name")} gekoppeld: $n functies."
+    }
 
     /** Connects first; only a plugin that really answers is saved. */
     fun add(name: String, url: String, key: String): Int {
         val m = Mcp(url.trim(), key.trim(), name); m.connect(); val t = m.tools(); if (t.isEmpty()) throw ApiError(502, "$name biedt geen functies aan.")
         val old = all().firstOrNull { it.s("url") == url.trim() }; val id = old?.s("id") ?: newId("p").takeLast(6)
-        app.secrets["plugin.$id"] = key.trim()
+        app.secrets["plugin.$id"] = key.trim(); app.secrets["plugin.$id.oauth"] = null
         keep(all().filter { it.s("id") != id } + obj("id" to id, "name" to name, "url" to url.trim(), "on" to true, "tools" to JSONArray(t.map { obj("name" to it.name, "description" to it.description.take(600), "schema" to it.schema, "readOnly" to it.readOnly) })))
         return t.size
     }
     fun test(id: String): Int { val o = all().first { it.s("id") == id }; val m = client(o); m.connect(); return m.tools().size }
     fun enable(id: String, on: Boolean) = keep(all().onEach { if (it.s("id") == id) it.put("on", on) })
-    fun remove(id: String) { app.secrets["plugin.$id"] = null; keep(all().filter { it.s("id") != id }) }
+    fun remove(id: String) { app.secrets["plugin.$id"] = null; app.secrets["plugin.$id.oauth"] = null; keep(all().filter { it.s("id") != id }) }
 
     private fun tools(): List<Triple<String, JSONObject, JSONObject>> = all().filter { it.optBoolean("on") }.flatMap { p -> p.getJSONArray("tools").list().map { Triple(Plugs.toolName(p.s("id"), it.s("name")), p, it) } }.distinctBy { it.first }
     /** For the AI. @param few for small models: only what seems to fit the question */
