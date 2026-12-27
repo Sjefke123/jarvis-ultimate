@@ -4,7 +4,7 @@ package nl.jarvis.app.logic
 /** The groups of the app launcher, in the order of the screen. */
 enum class Kind(val nl: String, val en: String) { SERVER("Serverbeheer", "Server management"), AI("AI", "AI tools"), DEV("Ontwikkelen", "Development"), GAMING("Games", "Gaming"), MEDIA("Media", "Media"), STORAGE("Bestanden en foto's", "Storage"), AUTO("Automatisering", "Automation"), SECURITY("Beveiliging", "Security"), MONITOR("Bewaking", "Monitoring"), WEB("Websites", "Websites"), PERSONAL("Persoonlijk", "Personal");
     fun title(dutch: Boolean) = if (dutch) nl else en
-    companion object { fun of(s: String) = entries.firstOrNull { it.name == s } ?: WEB
+    companion object { fun of(s: String) = entries.firstOrNull { it.name == s } ?: WEB } }
 
 /** Something on a server that may have a website. [address] is where it listens on the server itself; [local] means that only the server can reach it. */
 data class Spot(val name: String, val port: Int, val address: String, val local: Boolean, val container: String = "", val unit: String = "", val process: String = "", val project: String = "", val image: String = "", val kind: Kind = Kind.WEB, val about: String = "", val known: Boolean = false)
