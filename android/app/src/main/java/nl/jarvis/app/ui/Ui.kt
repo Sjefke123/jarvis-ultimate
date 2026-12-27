@@ -102,6 +102,8 @@ class Spark(c: Context, private val pts: List<Float>, private val label: String)
 /** JARVIS himself: a living cloud of points that turns in 3D and swells with the voice. */
 class Orb(c: Context) : View(c) {
     var level = 0f; var mode = nl.jarvis.app.voice.Talk.IDLE; set(v) { field = v; last = 0; invalidate() }
+    /** Only the points, for the small logo that floats over other apps: fewer, bigger, and nothing behind them. */
+    var bare = false
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }; private var smooth = 0f; private var t = 0f; private var turn = 0f; private var last = 0L
     private val still = android.provider.Settings.Global.getFloat(c.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     private var glow: android.graphics.Shader? = null
@@ -115,11 +117,12 @@ class Orb(c: Context) : View(c) {
         if (!still) { t += dt * (if (busy) 1.8f else 0.6f); turn += dt * speed }
         smooth += (level - smooth) * 0.25f
         val wave = when (mode) { nl.jarvis.app.voice.Talk.LISTENING -> 0.12f + smooth * 0.28f; nl.jarvis.app.voice.Talk.SPEAKING -> 0.19f + 0.07f * kotlin.math.sin(t * 6f); nl.jarvis.app.voice.Talk.THINKING -> 0.17f; else -> 0.11f }
-        val cx = width / 2f; val cy = height / 2f; val r = minOf(width, height) * 0.29f
-        p.style = Paint.Style.FILL; p.shader = glow; c.drawCircle(cx, cy, minOf(width, height) * 0.5f, p); p.shader = null
-        p.style = Paint.Style.STROKE; p.strokeWidth = r * 0.012f; p.color = 0x2234D399; c.drawCircle(cx, cy, r * 1.42f, p); c.drawCircle(cx, cy, r * 1.62f, p)
+        val cx = width / 2f; val cy = height / 2f; val r = minOf(width, height) * (if (bare) 0.39f else 0.29f)
+        if (!bare) { p.style = Paint.Style.FILL; p.shader = glow; c.drawCircle(cx, cy, minOf(width, height) * 0.5f, p); p.shader = null
+        p.style = Paint.Style.STROKE; p.strokeWidth = r * 0.012f; p.color = 0x2234D399; c.drawCircle(cx, cy, r * 1.42f, p); c.drawCircle(cx, cy, r * 1.62f, p) }
+        p.style = Paint.Style.STROKE
         val s = kotlin.math.sin(turn); val co = kotlin.math.cos(turn); count.fill(0)
-        for (i in 0 until N) {
+        for (i in 0 until N step (if (bare) 5 else 1)) {
             val x = base[i * 3]; val y = base[i * 3 + 1]; val z = base[i * 3 + 2]
             // A few slow waves through each other make the shape move like something alive.
             val n = kotlin.math.sin(x * 2.3f + t * 1.3f) * kotlin.math.sin(y * 2.9f - t) * kotlin.math.sin(z * 2.1f + t * 0.7f) + 0.55f * kotlin.math.sin(x * 4.1f - t * 1.9f + y * 3.3f) + 0.35f * kotlin.math.sin(z * 5.2f + t + x * 2f)
@@ -128,7 +131,7 @@ class Orb(c: Context) : View(c) {
             dots[d][count[d]++] = cx + x1 * f; dots[d][count[d]++] = cy + y * rr * f
         }
         for (d in 0 until DEPTHS) { val near = d / (DEPTHS - 1f)
-            p.strokeWidth = r * (0.014f + 0.026f * near)
+            p.strokeWidth = r * (0.014f + 0.026f * near) * (if (bare) 2.6f else 1f)
             p.color = android.graphics.Color.argb((70 + 185 * near).toInt(), (16 + 150 * near * near).toInt(), (150 + 100 * near).toInt(), (100 + 110 * near).toInt())
             c.drawPoints(dots[d], 0, count[d], p) }
         // About thirty pictures a second while waiting, to spare the battery; Android stops them when the screen is not shown.
