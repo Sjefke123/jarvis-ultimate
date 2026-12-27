@@ -38,7 +38,7 @@ class HomeAssistant(private val app: App) {
         return a.list().map { Home.Entity(it.s("entity_id"), it.optJSONObject("attributes")?.s("friendly_name")?.ifEmpty { null } ?: it.s("entity_id"), it.s("state")) }
     }
     fun entities(): List<Home.Entity> {
-        if (!linked) throw ApiError(409, t("Home Assistant is nog niet gekoppeld. Dat kan bij Meer, Slim huis.", "Home Assistant is not linked yet. Do that under More, Smart home."), "no_home")
+        if (!linked) throw ApiError(409, t("Home Assistant is nog niet gekoppeld. Dat kan bij Meer, Alles, Slim huis.", "Home Assistant is not linked yet. Do that under More, Everything, Smart home."), "no_home")
         return states(url, app.secrets["homeassistant"]!!)
     }
 

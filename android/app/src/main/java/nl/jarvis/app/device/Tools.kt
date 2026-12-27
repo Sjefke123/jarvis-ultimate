@@ -72,10 +72,11 @@ class Tools(private val app: App) {
     fun forSkills() = list.filter { it.skill != null }.joinToString("\n") { t -> "${t.name}(${t.params.keys().asSequence().joinToString(", ") { k -> k + (if (k in t.required) "" else "?") + ": " + t.params.getJSONObject(k).s("type") }}): ${t.desc}" + if (t.skill != "phone.control") " [${t.skill}]" else "" }
     fun describe() = JSONArray(remote.map { obj("name" to it.name, "nl" to it.nl, "desc" to it.desc, "params" to it.params, "required" to JSONArray(it.required), "permission" to it.permission) })
     /** @param few for small models: only the tools that seem to fit the question */
-    fun openai(few: String? = null) = JSONArray((if (few == null) list else pick(few)).filter { app.grants.allowed(it.name) }.map { obj("type" to "function", "function" to obj("name" to it.name, "description" to it.desc, "parameters" to obj("type" to "object", "properties" to it.params, "required" to JSONArray(it.required)))) })
+    private fun own(few: String?) = JSONArray((if (few == null) list else pick(few)).filter { app.grants.allowed(it.name) }.map { obj("type" to "function", "function" to obj("name" to it.name, "description" to it.desc, "parameters" to obj("type" to "object", "properties" to it.params, "required" to JSONArray(it.required)))) })
+    fun openai(few: String? = null): JSONArray = own(few).also { a -> plugins.openai(few).forEach { a.put(it) } }
     private fun pick(q: String): List<T> { val w = q.lowercase().split(Regex("[^\\p{L}\\d]+")).filter { it.length > 3 }; return list.map { t -> val d = "${t.name} ${t.nl} ${t.en} ${t.desc}".lowercase(); t to w.count { d.contains(it.take(6)) } }.filter { it.second > 0 }.sortedByDescending { it.second }.take(5).map { it.first } }
-    fun title(n: String) = list.firstOrNull { it.name == n }?.let { if (app.nl) it.nl else it.en } ?: n
-    fun run(name: String, a: JSONObject, by: By = By.USER): Any { val t = list.firstOrNull { it.name == name } ?: throw ApiError(404, "De telefoon kent $name niet."); for (r in t.required) if (!a.has(r)) throw ApiError(400, "$r ontbreekt."); app.grants.check(name, title(name), a, by); return try { t.run(a) } catch (e: org.json.JSONException) { throw ApiError(400, "Onjuiste gegevens: ${e.message}") } }
+    fun title(n: String) = list.firstOrNull { it.name == n }?.let { if (app.nl) it.nl else it.en } ?: plugins.title(n) ?: n
+    fun run(name: String, a: JSONObject, by: By = By.USER): Any { if (name.startsWith("plug_")) return plugins.run(name, a, by); val t = list.firstOrNull { it.name == name } ?: throw ApiError(404, "De telefoon kent $name niet."); for (r in t.required) if (!a.has(r)) throw ApiError(400, "$r ontbreekt."); app.grants.check(name, title(name), a, by); return try { t.run(a) } catch (e: org.json.JSONException) { throw ApiError(400, "Onjuiste gegevens: ${e.message}") } }
     fun address(to: String) = reach.address(to)
     fun mailApp(l: nl.jarvis.app.logic.Browse.Letter) = reach.mailApp(l)
     /** A spoken sentence for a tool result. */
@@ -87,7 +88,7 @@ class Tools(private val app: App) {
     private fun flash(on: Boolean): String { val m = app.getSystemService(CameraManager::class.java)!!; val id = m.cameraIdList.firstOrNull { m.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } ?: throw ApiError(404, if (app.nl) "Dit toestel heeft geen zaklamp." else "This device has no flashlight."); try { m.setTorchMode(id, on) } catch (e: Exception) { throw ApiError(409, if (app.nl) "De zaklamp is nu in gebruik door een andere app." else "The flashlight is in use by another app.") }; return if (app.nl) "Zaklamp ${if (on) "aan" else "uit"}." else "Flashlight ${if (on) "on" else "off"}." }
     private fun fold(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase().replace(Regex("[^a-z0-9]"), "")
     fun apps(): List<Pair<String, String>> = app.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).map { it.loadLabel(app.packageManager).toString() to it.activityInfo.packageName }.distinctBy { it.second }.sortedBy { it.first.lowercase() }
-    val steps = Steps(app)
+    val steps = Steps(app); val plugins = Plugins(app)
     private fun installed(p: String) = p.isNotEmpty() && try { app.packageManager.getPackageInfo(p, 0); true } catch (e: PackageManager.NameNotFoundException) { false }
     /** Opens an app with the search filled in. First the app itself, else its website. */
     private fun searchIn(where: String, q: String): String {

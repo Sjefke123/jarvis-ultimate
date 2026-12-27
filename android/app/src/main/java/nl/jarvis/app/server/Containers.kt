@@ -9,7 +9,7 @@ class Containers(private val app: App) {
     private fun t(a: String, b: String) = if (app.nl) a else b
     private fun all(server: String): Pair<List<Pair<ServerInfo, Service>>, List<String>> {
         val servers = if (server.isNotEmpty()) listOf(app.servers.find(server)) else app.servers.list()
-        if (servers.isEmpty()) throw ApiError(404, t("Er staat nog geen server op de telefoon. Voeg er een toe bij Meer, Servers.", "There is no server on the phone yet. Add one under More, Servers."))
+        if (servers.isEmpty()) throw ApiError(404, t("Er staat nog geen server op de telefoon. Voeg er een toe bij Servers.", "There is no server on the phone yet. Add one under Servers."))
         val out = ArrayList<Pair<ServerInfo, Service>>(); val bad = ArrayList<String>()
         val work = servers.map { s -> s to java.util.concurrent.FutureTask { app.servers.access.use(s, "docker ps", app.servers.access.judge(s, "docker ps -a"), false, false) { it.containers() } }.also { f -> app.io { f.run() } } }
         for ((s, f) in work) try { out += f.get(45, java.util.concurrent.TimeUnit.SECONDS).map { s to it } } catch (e: Exception) { f.cancel(true); bad += "${s.name}: ${e.cause?.message ?: t("geen antwoord", "no answer")}" }

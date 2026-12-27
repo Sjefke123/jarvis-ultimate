@@ -72,5 +72,10 @@ class NewTest {
         for (m in all) { val sha = java.security.MessageDigest.getInstance("SHA-256").digest(Shop.canon(java.io.File(root, "marketplace/" + m.groupValues[1]).readText()).toByteArray()).joinToString("") { "%02x".format(it) }; assertEquals(m.groupValues[1], m.groupValues[2], sha) }
         assertEquals("{\"manifest\":{},\"code\":\"a/b\"}", Shop.canon(Shop.file(Shop.asScript("{\"manifest\":{},\"code\":\"a\\/b\"}"), "x")))
     }
+    @Test fun pluginAnswersAreRead() {
+        assertEquals(listOf("{\"a\":1}"), Plugs.messages("application/json", " {\"a\":1} "))
+        assertEquals(listOf("{\"id\":1}", "{\"id\":2}"), Plugs.messages("text/event-stream", "event: message\r\ndata: {\"id\":1}\r\n\r\ndata:{\"id\":2}\n\n: ping\n\n"))
+        assertEquals("plug_ab12_search_docs_v2", Plugs.toolName("ab12", "search.docs v2")); assertEquals(64, Plugs.toolName("ab12", "x".repeat(90)).length)
+    }
     @Test fun makersSettings() { assertEquals(0.1, Models.sampling("lfm2.5-1.2b")["temperature"]); assertTrue(Models.sampling("qwen3.5-2b").isEmpty()) }
 }

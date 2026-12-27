@@ -108,7 +108,7 @@ class Coder(private val app: App) : Ai {
     fun stop() { call?.cancel() }
     private fun order(): List<String> { val b = PhoneBot.CODING; val on = app.brain.sources().isNotEmpty(); val ph = app.local.pick(b) != null; val pr = app.prefs.bot(b.id).first; val l = when (app.prefs.route) { "online" -> listOf("online"); "phone" -> listOf("phone"); else -> if (pr == Prefer.LOCAL) listOf("phone", "online") else listOf("online", "phone") }; return l.filter { it == "online" && on || it == "phone" && ph } }
     fun ready() = order().isNotEmpty()
-    fun check() { if (!ready()) throw ApiError(0, if (app.nl) "Stel eerst een AI in bij Meer → AI-modellen: een online aanbieder of een model op dit toestel." else "Set up an AI first under More → AI models: an online provider or a model on this phone.", "noai") }
+    fun check() { if (!ready()) throw ApiError(0, if (app.nl) "Stel eerst een AI in bij Meer → Alles → AI op je telefoon: een online aanbieder of een model op dit toestel." else "Set up an AI first under More → AI models: an online provider or a model on this phone.", "noai") }
     override val chars: Int get() = if (order().firstOrNull() == "phone") (app.local.limits().ctx * 3 / 2).coerceAtLeast(3000) else 60_000
     override fun ask(system: String, user: String, code: Boolean): String {
         check(); var last: ApiError? = null; val msgs = JSONArray().put(obj("role" to "system", "content" to system)).put(obj("role" to "user", "content" to user))

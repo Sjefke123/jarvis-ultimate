@@ -24,8 +24,8 @@ object Route {
         Preset("OpenRouter", "https://openrouter.ai/api/v1", "https://openrouter.ai/keys", "Veel modellen, ook gratis", "Many models, some free"),
         Preset("Cerebras", "https://api.cerebras.ai/v1", "https://cloud.cerebras.ai", "Heel snel, gratis te proberen", "Very fast, free tier"),
         Preset("Mistral", "https://api.mistral.ai/v1", "https://console.mistral.ai/api-keys", "Uit Europa, gratis te proberen", "European, free tier"),
-        Preset("OpenAI", "https://api.openai.com/v1", "https://platform.openai.com/api-keys", "Betaald", "Paid"),
-        Preset("Anthropic Claude", "https://api.anthropic.com/v1", "https://console.anthropic.com/settings/keys", "Betaald", "Paid"),
+        Preset("OpenAI", "https://api.openai.com/v1", "https://platform.openai.com/api-keys", "ChatGPT. Betaald", "ChatGPT. Paid"),
+        Preset("Anthropic Claude", "https://api.anthropic.com/v1", "https://console.anthropic.com/settings/keys", "Claude. Betaald", "Claude. Paid"),
         Preset("DeepSeek", "https://api.deepseek.com/v1", "https://platform.deepseek.com/api_keys", "Betaald, goedkoop", "Paid, low cost"),
         Preset("Ollama", "http://192.168.1.10:11434/v1", "", "Op een pc in je eigen netwerk", "On a PC in your own network"))
 

@@ -19,7 +19,11 @@ private fun json(s: ServerStatus) = obj("cpu" to s.cpu, "ram" to s.ram, "disk" t
 /** Servers this phone reaches by itself and, when linked, the ones the computer watches. */
 class ServersScreen(m: MainActivity) : Screen(m) {
     override val title = "Servers"; private lateinit var mine: LinearLayout; private lateinit var pcs: LinearLayout
-    override fun build(): View { mine = ui.col(gap = 10); pcs = ui.col(gap = 10); local(); return ui.page(mine, pcs).first }
+    override fun build(): View { mine = ui.col(gap = 10); pcs = ui.col(gap = 10); local(); return ui.page(computer(), mine, pcs).first }
+    private fun computer(): View = ui.col(ui.group(ui.item(R.drawable.ic_monitor, if (app.prefs.paired) app.pc.host else t("Mijn computer koppelen", "Link my computer"), if (!app.prefs.paired) t("Alle agents, skills en bediening op afstand", "All agents, skills and remote control") else if (app.pc.online) t("Verbonden", "Connected") else t("Niet bereikbaar", "Not reachable"), ui.arrow()) { m.open(PairScreen(m)) },
+        ui.item(R.drawable.ic_zap, t("Bediening", "Control"), t("Computer en telefoon bedienen", "Control computer and phone"), ui.arrow()) { m.open(ControlScreen(m)) },
+        ui.item(R.drawable.ic_terminal, t("Claude Code en OpenCode", "Claude Code and OpenCode"), t("Laat ze werken op je eigen computer", "Let them work on your own computer"), ui.arrow()) { m.open(AgentsScreen(m)) },
+        ui.item(R.drawable.ic_link, t("Mijn apparaten", "My devices"), t("Alles in je Tailscale-netwerk", "Everything in your Tailscale network"), ui.arrow()) { m.open(TailScreen(m)) }))
     override fun actions() = listOf(ui.iconButton(R.drawable.ic_plus, t("Computer of server toevoegen", "Add computer or server")) { m.open(ServerEdit(m, null)) }, ui.iconButton(R.drawable.ic_refresh, t("Vernieuwen", "Refresh"), C.MUTED) { fetch(); check(true) })
     override fun shown() { fetch(); check(false) }
     override fun event(what: String) { if (what == "event:server.status" || what == "pc") fetch(); if (what in setOf("servers", "servers.status", "apps")) local() }
