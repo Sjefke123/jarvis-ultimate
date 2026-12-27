@@ -47,10 +47,12 @@ class Bubble(private val app: App) {
     @SuppressLint("ClickableViewAccessibility") private fun drag() {
         var x0 = 0f; var y0 = 0f; var sx = 0; var sy = 0; val slop = ViewConfiguration.get(app).scaledTouchSlop; var last = 0L; var up = 0L; orb.setOnClickListener { /* the moment of the finger, not of a busy app */ val now = if (up > 0) up else android.os.SystemClock.uptimeMillis(); up = 0; val twice = now - last < 350; last = if (twice) 0 else now
             if (twice) { if (panel != null) close() else { open(); if (v.state == Talk.IDLE) talk() } } else when (v.state) { Talk.LISTENING -> v.stop(); Talk.IDLE -> talk(); else -> { v.stop(); talk() } } }
+        // Holding it still takes the logo off the screen; the switch in the settings brings it back.
+        var held = false; val hold = Runnable { held = true; orb.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); close(); app.prefs.bubble = false; app.applyBackground(); app.toast(if (nl) "Zwevend logo uit. Aanzetten kan bij Meer, Instellingen." else "Floating logo off. Turn it on under More, Settings.") }
         orb.setOnTouchListener { o, e -> when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { logo.alpha = 1f; x0 = e.rawX; y0 = e.rawY; sx = at.x; sy = at.y; moved = false; true }
-            MotionEvent.ACTION_MOVE -> { if (!moved && (abs(e.rawX - x0) > slop || abs(e.rawY - y0) > slop)) { moved = true; close() }; if (moved) { at.x = (sx + e.rawX - x0).toInt().coerceIn(0, size().widthPixels - at.width); at.y = (sy + e.rawY - y0).toInt().coerceIn(0, size().heightPixels - at.height); wm.updateViewLayout(orb, at) }; true }
-            MotionEvent.ACTION_UP -> { if (moved) { logo.alpha = 0.55f; app.prefs.bubbleX = at.x / size().widthPixels.toFloat(); app.prefs.bubbleY = at.y / size().heightPixels.toFloat() } else { up = e.eventTime; o.performClick() }; true }; else -> false } }
+            MotionEvent.ACTION_DOWN -> { held = false; app.main.postDelayed(hold, 800); logo.alpha = 1f; x0 = e.rawX; y0 = e.rawY; sx = at.x; sy = at.y; moved = false; true }
+            MotionEvent.ACTION_MOVE -> { if (!moved && (abs(e.rawX - x0) > slop || abs(e.rawY - y0) > slop)) { moved = true; app.main.removeCallbacks(hold); close() }; if (moved && !held) { at.x = (sx + e.rawX - x0).toInt().coerceIn(0, size().widthPixels - at.width); at.y = (sy + e.rawY - y0).toInt().coerceIn(0, size().heightPixels - at.height); wm.updateViewLayout(orb, at) }; true }
+            MotionEvent.ACTION_UP -> { app.main.removeCallbacks(hold); if (held) { } else if (moved) { logo.alpha = 0.55f; app.prefs.bubbleX = at.x / size().widthPixels.toFloat(); app.prefs.bubbleY = at.y / size().heightPixels.toFloat() } else { up = e.eventTime; o.performClick() }; true }; else -> { app.main.removeCallbacks(hold); false } } }
     }
     /** Taps don't count while another app covers the question. */
     private fun View.safe() = apply { filterTouchesWhenObscured = true }
