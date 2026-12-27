@@ -63,3 +63,22 @@ class AppsScreen(m: MainActivity) : Screen(m) {
     }
 }
 
+/** Lines over time in percent, with gaps where the server did not answer. */
+class Graph(c: android.content.Context, private val l: List<Point>, private val from: Long, private val to: Long, private val f: (Point) -> Double, private val color: Int) : View(c) {
+    private val d = resources.displayMetrics.density; private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 2 * d; strokeJoin = Paint.Join.ROUND }
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), (96 * d).toInt())
+    override fun onDraw(c: Canvas) { val top = 6 * d; val h = height - top - 2 * d
+        fun y(v: Double) = (top + h * (1 - v.coerceIn(0.0, 100.0) / 100)).toFloat()
+        p.style = Paint.Style.STROKE; p.color = C.LINE; p.strokeWidth = d; for (v in listOf(0.0, 50.0, 100.0)) c.drawLine(0f, y(v), width.toFloat(), y(v), p)
+        p.strokeWidth = 2 * d; p.color = color; val path = Path(); var on = false; val gap = maxOf((to - from) / 40, 3 * 60_000L); var last = 0L; for (x in l) { val px = ((x.at - from).toDouble() / (to - from) * width).toFloat(); if (!x.up) { on = false; continue }; if (!on || x.at - last > gap) { path.moveTo(px, y(f(x))); path.lineTo(px + d, y(f(x))) } else path.lineTo(px, y(f(x))); on = true; last = x.at }; c.drawPath(path, p) }
+}
+class GraphScreen(m: MainActivity, private val id: String) : Screen(m) {
+    private val s get() = app.servers.list().firstOrNull { it.id == id }; override val title = s?.name ?: "Server"; private lateinit var out: LinearLayout; private var hours = 24
+    override fun build(): View { out = ui.col(gap = 10); draw(); return ui.page(out).first }
+    override fun event(what: String) { if (what == "servers.status" || what == "auto") draw() }
+    private fun draw() { val x = s ?: return; val to = System.currentTimeMillis(); val from = to - hours * 3_600_000L; val h = hours; load({ app.watch.points(id, h) to app.watch.report(x, h) }) { (l, r) -> val on = app.auto.list().any { it.action == "servers" && it.enabled && (it.args.optString("server").let { a -> a.isEmpty() || a == id }) }
+        val row = LinearLayout(m); for ((n, w) in listOf(1 to t("1 uur", "1 hour"), 24 to t("Dag", "Day"), 168 to t("Week", "Week"), 720 to t("Maand", "Month"))) row.addView(ui.chip(w, n == hours) { hours = n; draw() }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = ui.dp(8) })
+        fun g(n: String, c: Int, f: (Point) -> Double) = ui.card(ui.row(ui.grow(ui.text(n, 14, C.MUTED)), ui.text(l.lastOrNull { it.up }?.let { "${f(it).toInt()}%" } ?: "–", 16, C.TEXT, true)), Graph(m, l, from, to, f, c).apply { contentDescription = "$n: " + r })
+        out.swap(row, *(if (on) emptyArray() else arrayOf<View>(ui.card(ui.text(t("Deze server wordt nog niet bewaakt", "This server is not watched yet"), 16, C.TEXT, true), ui.note(t("JARVIS kijkt dan elk kwartier en geeft een melding als er iets stopt of vol raakt.", "JARVIS then looks every fifteen minutes and warns you when something stops or fills up.")), ui.button(t("Bewaak deze server", "Watch this server"), icon = R.drawable.ic_shield) { load({ app.auto.save(null, t("Bewaak ", "Watch ") + x.name, Moment.every(15), "servers", obj("server" to id)) }) { app.toast(t("${x.name} wordt bewaakt", "${x.name} is being watched")); draw() } }))),
+            g(t("Processor", "Processor"), C.ACCENT) { it.cpu }, g(t("Geheugen", "Memory"), 0xFF5BB8F0.toInt()) { it.ram }, g(t("Schijf", "Disk"), 0xFFE0B04A.toInt()) { it.disk }, ui.card(ui.text(r, 14, C.MUTED))) } }
+}
