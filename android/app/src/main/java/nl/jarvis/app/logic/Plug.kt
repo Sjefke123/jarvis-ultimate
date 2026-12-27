@@ -8,6 +8,9 @@ object Plugs {
         Plug("Hugging Face", "https://huggingface.co/mcp", false, "AI-modellen en papers zoeken", "Search AI models and papers", "https://huggingface.co/settings/tokens"),
         Plug("Notion", "https://mcp.notion.com/mcp", false, "Je pagina's en notities", "Your pages and notes"),
         Plug("Linear", "https://mcp.linear.app/mcp", false, "Taken en projecten", "Tasks and projects"),
+        Plug("Sentry", "https://mcp.sentry.dev/mcp", false, "Fouten in je apps", "Errors in your apps"),
+        Plug("Stripe", "https://mcp.stripe.com", true, "Betalingen en klanten", "Payments and customers", "https://dashboard.stripe.com/apikeys"),
+        Plug("Cloudflare uitleg", "https://docs.mcp.cloudflare.com/mcp", false, "Uitleg over Cloudflare", "Cloudflare documentation"),
         Plug("GitHub", "https://api.githubcopilot.com/mcp/", true, "Je repo's, issues en pull requests", "Your repositories, issues and pull requests", "https://github.com/settings/personal-access-tokens"),
         Plug("DeepWiki", "https://mcp.deepwiki.com/mcp", false, "Vragen over projecten op GitHub", "Questions about projects on GitHub"),
         Plug("Context7", "https://mcp.context7.com/mcp", false, "Actuele uitleg voor programmeurs", "Current documentation for programmers"))
