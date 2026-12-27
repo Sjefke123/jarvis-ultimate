@@ -33,7 +33,7 @@ class Local(private val app: App) {
     fun power(): Power = if (!app.prefs.localOn) Power.OFF else BatteryPolicy.decide(app.battery(), app.prefs.rules)
     fun limits() = BatteryPolicy.limits(power(), cores, ramMb)
     fun ranked(): List<Ranked> = Models.rank(Models.catalog + installed().filter { it.custom }, app.prefs.bench, cores, ramMb, (ramMb * 0.55).toInt())
-    fun pick(bot: PhoneBot): PhoneModel? { if (!available) return null; val (pr, m) = app.prefs.bot(bot.id); if (pr == Prefer.ONLINE) return null; return Models.pick(installed().filter { it.id !in bad }, app.prefs.bench, cores, ramMb, limits(), power(), pr, bot == PhoneBot.CODING, m) }
+    fun pick(bot: PhoneBot): PhoneModel? { if (!available) return null; val (pr, m) = app.prefs.bot(bot.id); if (pr == Prefer.ONLINE) return null; return Models.pick(installed().filter { it.id !in nonsense }, app.prefs.bench, cores, ramMb, limits(), power(), pr, bot == PhoneBot.CODING, m) }
 
     // ---- downloading ----------------------------------------------------------------------------------------------
     private class Remote(val url: String, val size: Long, val sha: String, val auth: String?)
@@ -76,12 +76,12 @@ class Local(private val app: App) {
     /** The graphics chip gave up while answering: from now on this model uses the processor. */
     @Synchronized fun fellBack(): Boolean { if (!onGpu || proc?.isAlive == true) return false; app.prefs.setEngine(running, "broken"); stop(); return true }
     /** Models that talked nonsense on the processor too; not used again until the app starts anew. */
-    private val bad = ConcurrentHashMap.newKeySet<String>()
+    private val nonsense = ConcurrentHashMap.newKeySet<String>()
     /** The running model gave nonsense. True when it is worth asking again: on the processor, or with another model on this phone. */
     @Synchronized fun distrust(bot: PhoneBot): Boolean {
         val id = running; if (id.isEmpty()) return false
         if (onGpu) { app.prefs.setEngine(id, "broken"); trust(id, ""); stop(); return true }
-        bad += id; stop(); return pick(bot) != null
+        nonsense += id; stop(); return pick(bot) != null
     }
     /** What the graphics chip was tested with; after an update of the engine it is tested again. "1" as it is, "2" without joined steps. */
     private fun trusted(id: String) = app.prefs.state("gpu.ok.$ENGINE.$id")
@@ -91,7 +91,7 @@ class Local(private val app: App) {
     /** The chosen model, or a smaller one when there is too little free memory right now. */
     fun ready(bot: PhoneBot, l: Limits): Pair<PhoneModel, Provider>? {
         val first = pick(bot) ?: return null; var bad: ApiError? = null
-        for (m in listOf(first) + installed().filter { it.mb < first.mb && it.id !in bad }.sortedByDescending { it.quality }) try { return m to provider(m, l) } catch (e: ApiError) { bad = bad ?: e; if (e.code != "memory") throw e }
+        for (m in listOf(first) + installed().filter { it.mb < first.mb && it.id !in nonsense }.sortedByDescending { it.quality }) try { return m to provider(m, l) } catch (e: ApiError) { bad = bad ?: e; if (e.code != "memory") throw e }
         throw bad!!
     }
     fun remove(id: String) { if (running == id) stop(); file(id).delete(); File(dir, "$id.part").delete(); downloads.remove(id); app.changed("models") }
