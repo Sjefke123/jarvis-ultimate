@@ -1,5 +1,7 @@
 package nl.jarvis.app.ui
 
+import nl.jarvis.app.skills.Offer
+import nl.jarvis.app.logic.Shop
 import android.app.Dialog
 import android.content.Intent
 import android.view.View
@@ -53,17 +55,17 @@ class SkillsScreen(m: MainActivity) : Screen(m) {
 
 /** Skills to add with one tap. Works without an account. */
 class StoreScreen(m: MainActivity) : Screen(m) {
-    override val title get() = t("Skillwinkel", "Skill store"); private lateinit var out: LinearLayout; private lateinit var q: android.widget.EditText; private var all: List<nl.jarvis.app.skills.Offer>? = null
+    override val title get() = t("Skillwinkel", "Skill store"); private lateinit var out: LinearLayout; private lateinit var q: android.widget.EditText; private var all: List<Offer>? = null
     override fun build(): View { out = ui.col(gap = 10); q = ui.field(t("Zoeken, bijvoorbeeld: weer", "Search, for example: weather")); q.addTextChangedListener(object : android.text.TextWatcher { override fun afterTextChanged(s: android.text.Editable?) = draw(); override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}; override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {} }); draw(); fetch(false); return ui.page(q, out).first }
     override fun actions() = listOf(ui.iconButton(R.drawable.ic_refresh, t("Vernieuwen", "Refresh"), C.MUTED) { fetch(true) })
     override fun event(what: String) { if (what == "skills") fetch(false) }
     private fun fetch(fresh: Boolean) = load({ app.skills.store.list(fresh) }, { out.swap(ui.note(it, C.WARN)) }) { all = it; draw() }
-    private fun draw() { val l = all ?: return out.swap(ui.note(t("Winkel openen…", "Opening the store…"))); val f = l.filter { nl.jarvis.app.logic.Shop.matches(q.text.toString(), it.name, it.about, it.group) }; val v = ArrayList<View>()
+    private fun draw() { val l = all ?: return out.swap(ui.note(t("Winkel openen…", "Opening the store…"))); val f = l.filter { Shop.matches(q.text.toString(), it.name, it.about, it.group) }; val v = ArrayList<View>()
         if (app.skills.store.offline) v += ui.note(t("Geen verbinding met de winkel. Dit staat al op je telefoon.", "No connection to the store. These are already on your phone."), C.WARN)
         if (f.isEmpty()) v += ui.empty(R.drawable.ic_puzzle, t("Niets gevonden", "Nothing found"), t("Vraag JARVIS om deze skill te maken.", "Ask JARVIS to make this skill."))
-        for ((g, x) in f.groupBy { it.group.ifEmpty { t("Overig", "Other") } }.toSortedMap()) { v += ui.section(g); v += ui.group(*x.map { o -> val had = app.skills[o.id]; val up = had != null && nl.jarvis.app.logic.Shop.newer(o.version, app.skills.man(had).s("version")); ui.item(R.drawable.ic_puzzle, o.name, o.about + if (o.author.isEmpty() || o.author.startsWith("JARVIS")) "" else t(" · van ", " · by ") + o.author, ui.text(if (up) t("Bijwerken", "Update") else if (had != null) t("Heb je", "Added") else t("Erbij", "Add"), 14, if (had != null && !up) C.MUTED else C.BRIGHT, true), if (had != null) C.MUTED else C.ACCENT) { if (had == null || up) open(o) } }.toTypedArray()) }
+        for ((g, x) in f.groupBy { it.group.ifEmpty { t("Overig", "Other") } }.toSortedMap()) { v += ui.section(g); v += ui.group(*x.map { o -> val had = app.skills[o.id]; val up = had != null && Shop.newer(o.version, app.skills.man(had).s("version")); ui.item(R.drawable.ic_puzzle, o.name, o.about + if (o.author.isEmpty() || o.author.startsWith("JARVIS")) "" else t(" · van ", " · by ") + o.author, ui.text(if (up) t("Bijwerken", "Update") else if (had != null) t("Heb je", "Added") else t("Erbij", "Add"), 14, if (had != null && !up) C.MUTED else C.BRIGHT, true), if (had != null) C.MUTED else C.ACCENT) { if (had == null || up) open(o) } }.toTypedArray()) }
         out.swap(*v.toTypedArray()) }
-    private fun open(o: nl.jarvis.app.skills.Offer) = load({ app.skills.store.fetch(o) }, { ui.sheet(o.name, ui.text(it, 15)) }) { b -> SkillSheets.show(m, b, t("Installeren", "Install")) { app.skills.install(b, "marktplaats") } }
+    private fun open(o: Offer) = load({ app.skills.store.fetch(o) }, { ui.sheet(o.name, ui.text(it, 15)) }) { b -> SkillSheets.show(m, b, t("Installeren", "Install")) { app.skills.install(b, "marktplaats") } }
 }
 
 object SkillSheets {

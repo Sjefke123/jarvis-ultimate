@@ -1,5 +1,6 @@
 package nl.jarvis.app.skills
 
+import nl.jarvis.app.device.Progress
 import android.util.AtomicFile
 import nl.jarvis.app.App
 import nl.jarvis.app.logic.*
@@ -67,7 +68,7 @@ class Skills(private val app: App) {
     fun run(i: String, action: String, raw: JSONObject, depth: Int = 0): Any? {
         val o = this[i] ?: throw ApiError(404, "De skill $i bestaat niet op deze telefoon."); if (!o.optBoolean("on")) throw ApiError(409, "De skill ${man(o).s("name")} staat uit."); val b = o.getJSONObject("bundle"); val m = man(o)
         val c = sandbox.check("T.args({ manifest: $m }, ${JSONObject.quote(action)}, $raw)") as JSONObject; c.getJSONArray("problems").strings().takeIf { it.isNotEmpty() }?.let { throw ApiError(400, it.joinToString("; ")) }
-        val t = System.currentTimeMillis(); var err = ""; try { return sandbox.run(b.s("code"), action, c.getJSONObject("args"), ctx(m, o)) { n, a -> broker(o, m, n, a, depth) }.also { if (depth == 0) nl.jarvis.app.device.Progress.add(app, "skillrun") } } catch (e: Exception) { err = e.message ?: "Mislukt"; throw e } finally { synchronized(o) { o.put("calls", o.optInt("calls") + 1).put("last", t); if (err.isEmpty()) o.remove("error") else o.put("fails", o.optInt("fails") + 1).put("error", err); if (all.containsKey(i)) save(o) } }
+        val t = System.currentTimeMillis(); var err = ""; try { return sandbox.run(b.s("code"), action, c.getJSONObject("args"), ctx(m, o)) { n, a -> broker(o, m, n, a, depth) }.also { if (depth == 0) Progress.add(app, "skillrun") } } catch (e: Exception) { err = e.message ?: "Mislukt"; throw e } finally { synchronized(o) { o.put("calls", o.optInt("calls") + 1).put("last", t); if (err.isEmpty()) o.remove("error") else o.put("fails", o.optInt("fails") + 1).put("error", err); if (all.containsKey(i)) save(o) } }
     }
     fun say(v: Any?): String = when (v) { null -> if (app.nl) "Klaar." else "Done."; is JSONObject -> v.s("tekst").ifEmpty { v.s("text") }.ifEmpty { v.toString(2) }; is JSONArray -> v.toString(2); else -> v.toString() }
 

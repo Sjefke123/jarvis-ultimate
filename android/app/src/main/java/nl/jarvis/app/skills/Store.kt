@@ -1,5 +1,6 @@
 package nl.jarvis.app.skills
 
+import nl.jarvis.app.make.Makes
 import nl.jarvis.app.App
 import nl.jarvis.app.git.GitHub
 import nl.jarvis.app.logic.Shop
@@ -50,13 +51,13 @@ class Store(private val app: App) {
     }
     /** Puts [b] in the public store. Only called after the user saw it and said yes. */
     fun publish(b: JSONObject): String {
-        val hub = nl.jarvis.app.make.Makes.of(app).hub() ?: throw ApiError(409, t("Koppel eerst GitHub.", "Link GitHub first."), "github"); val m = b.getJSONObject("manifest"); val id = m.s("id"); if (!ID.matches(id)) throw ApiError(400, "id")
+        val hub = Makes.of(app).hub() ?: throw ApiError(409, t("Koppel eerst GitHub.", "Link GitHub first."), "github"); val m = b.getJSONObject("manifest"); val id = m.s("id"); if (!ID.matches(id)) throw ApiError(400, "id")
         val repo = hub.find(REPO); if (repo?.canPush != true) throw ApiError(403, t("Met jouw GitHub-koppeling mag JARVIS niet in de skillwinkel schrijven. Kies Delen om de skill zelf te sturen.", "With your GitHub link JARVIS may not write to the skill store. Choose Share to send the skill yourself."), "rights")
         if (JSONObject(hub.file(REPO, "marketplace/index.json", repo.branch)).getJSONArray("skills").list().any { it.s("id") == id }) throw ApiError(409, t("In de winkel staat al een skill met deze naam. Laat hem met Verbeteren een andere naam geven.", "The store already has a skill with this name. Have it renamed with Improve."))
         val head = hub.head(REPO, repo.branch) ?: throw ApiError(404, t("De skillwinkel is niet gevonden.", "The skill store was not found.")); val canon = Shop.asScript(b.toString()); val sha = Http.sha256(canon.toByteArray()); val text = Shop.file(canon, sha); val file = "community/$id.json"
         val index = try { JSONObject(hub.file(REPO, "marketplace/community.json", head)) } catch (e: ApiError) { if (e.status != 404) throw e; obj("format" to "jarvis-marketplace/1", "name" to "Van gebruikers", "skills" to JSONArray()) }
         val old = index.getJSONArray("skills").list(); old.firstOrNull { it.s("id") == id }?.let { if (!Shop.newer(m.s("version"), it.s("version"))) throw ApiError(409, t("Versie ${it.s("version")} staat al in de winkel.", "Version ${it.s("version")} is already in the store.")) }
-        val e = obj("id" to id, "name" to m.s("name"), "description" to m.s("description"), "category" to m.s("category"), "version" to m.s("version"), "author" to nl.jarvis.app.make.Makes.of(app).login.ifEmpty { "JARVIS" }, "icon" to m.s("icon"), "permissions" to (m.optJSONArray("permissions") ?: JSONArray()), "hosts" to (m.optJSONArray("hosts") ?: JSONArray()), "builtin" to false, "file" to file, "sha256" to sha)
+        val e = obj("id" to id, "name" to m.s("name"), "description" to m.s("description"), "category" to m.s("category"), "version" to m.s("version"), "author" to Makes.of(app).login.ifEmpty { "JARVIS" }, "icon" to m.s("icon"), "permissions" to (m.optJSONArray("permissions") ?: JSONArray()), "hosts" to (m.optJSONArray("hosts") ?: JSONArray()), "builtin" to false, "file" to file, "sha256" to sha)
         index.put("skills", JSONArray((old.filter { it.s("id") != id } + e).sortedBy { it.s("id") }))
         hub.commit(REPO, repo.branch, head, mapOf("marketplace/$file" to text, "marketplace/community.json" to index.toString(1) + "\n"), emptyList(), "Skill store: ${m.s("name")} ${m.s("version")} [skip ci]"); kept = null
         return t("${m.s("name")} staat in de skillwinkel. Na een paar minuten kan iedereen hem installeren.", "${m.s("name")} is in the skill store. Everyone can install it after a few minutes.")
