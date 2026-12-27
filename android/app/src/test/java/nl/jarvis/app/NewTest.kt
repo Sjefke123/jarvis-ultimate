@@ -91,5 +91,7 @@ class NewTest {
         for (n in listOf("Gmail", "Google Agenda", "Google Drive", "Google Sheets", "Google Docs", "Notion", "Slack", "Canva", "Microsoft 365", "Figma", "Atlassian", "GitHub", "n8n")) assertTrue(n, Plugs.known.any { it.name == n })
         assertEquals(listOf("Gmail"), Plugs.search("gmail").map { it.name }); assertTrue(Plugs.search("", "Google").size >= 5); assertTrue(Plugs.search("bestaat niet").isEmpty())
     }
+    /** A phone with room for everything must be advised a model that is good in Dutch. */
+    @Test fun theAdvisedModelSpeaksDutch() { for (ram in listOf(8000, 12000, 16000)) { val best = Models.rank(Models.catalog, emptyMap(), 8, ram, (ram * 0.55).toInt()).first { it.recommended }.model.id; assertTrue("$ram $best", best.startsWith("gemma") || best.startsWith("ministral") || best.startsWith("qwen")) } }
     @Test fun makersSettings() { assertEquals(0.1, Models.sampling("lfm2.5-1.2b")["temperature"]); assertTrue(Models.sampling("qwen3.5-2b").isEmpty()) }
 }
