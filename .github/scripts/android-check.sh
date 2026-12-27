@@ -31,9 +31,12 @@ for want in sys.argv[1:]:
 shot() { adb exec-out screencap -p > "test-results/$1.png"; ui | grep -o 'text="[^"]\+"' | cut -d'"' -f2 > "test-results/$1.txt" || true
   adb shell pidof "$pkg" >/dev/null || { adb logcat -d | grep -A30 'FATAL EXCEPTION' || true; echo "App is gestopt bij $1"; exit 1; }; echo "== $1: $(tr '\n' '|' < "test-results/$1.txt" | cut -c1-400)"; }
 missing=0
+# Coordinates follow the size of the screen.
+read -r W H <<<"$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | tr x ' ')"
+up() { adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/4)) 300; sleep 2; }
 adb shell input keyevent 4; sleep 1; adb shell am start -W -n "$act"; sleep 6; shot 01-welkom
 tap "Look around first" "Eerst rondkijken" || true; shot 02-toestemmingen
-tap "Continue" "Verder" || { adb shell input swipe 500 1500 500 300; sleep 2; tap "Continue" "Verder" || true; }; shot 03-gesprek
+tap "Continue" "Verder" || { up; tap "Continue" "Verder" || true; }; shot 03-gesprek
 tap "Skills" || true; shot 04-skills
 tap "Skill store" "Skillwinkel" || true; shot 05-winkel; adb shell input keyevent 4; sleep 2
 tap "Servers" || true; shot 06-servers
@@ -41,11 +44,11 @@ tap "Control" "Bediening" || true; shot 07-bediening; adb shell input keyevent 4
 tap "More" "Meer" || true; shot 08-meer
 tap "Memory" "Geheugen" || true; shot 09-geheugen; adb shell input keyevent 4; sleep 2
 tap "Connections and plugins" "Verbindingen en plugins" || true; shot 10-verbindingen
-tap "Add plugin" "Plugin toevoegen" || { adb shell input swipe 500 1500 500 300; sleep 2; tap "Add plugin" "Plugin toevoegen" || true; }; shot 11-plugins; adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 2
-tap "Choose AI" "AI kiezen" || true; shot 12-ai; adb shell input keyevent 4; sleep 2
-tap "Settings" "Instellingen" || true; shot 13-instellingen; adb shell input keyevent 4; sleep 2
+tap "Add plugin" "Plugin toevoegen" || { up; tap "Add plugin" "Plugin toevoegen" || true; }; shot 11-plugins; if ui | grep -q "Hugging Face"; then adb shell input keyevent 4; sleep 2; fi
+tap "More" "Meer" || true; tap "Choose AI" "AI kiezen" || true; shot 12-ai; adb shell input keyevent 4; sleep 2
+tap "More" "Meer" || true; tap "Settings" "Instellingen" || true; shot 13-instellingen; adb shell input keyevent 4; sleep 2
 # A question that needs no AI, typed like a user would.
-tap "Chat" "Gesprek" || true; tap "Ask something or give a command" "Vraag iets of geef een opdracht" || adb shell input tap 400 2100 || true
+tap "Chat" "Gesprek" || true; tap "Ask something or give a command" "Vraag iets of geef een opdracht" || true
 adb shell input text "wat%skun%sje"; adb shell input keyevent 66; sleep 2; tap "Send" "Versturen" || true; sleep 4; shot 14-antwoord
 adb logcat -d > test-results/logcat.txt
 if grep -A3 'FATAL EXCEPTION' test-results/logcat.txt | grep -q "$pkg"; then grep -A30 'FATAL EXCEPTION' test-results/logcat.txt; exit 1; fi
