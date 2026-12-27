@@ -30,7 +30,7 @@ import kotlin.math.abs
 class Bubble(private val app: App) {
     companion object { fun allowed(c: Context) = Settings.canDrawOverlays(c) }
     private val ui = Ui(android.view.ContextThemeWrapper(app, R.style.App)); private val wm = app.getSystemService(WindowManager::class.java)!!; private val v get() = app.voice; private val nl get() = app.nl
-    private val wave = Orb(ui.a).apply { visibility = View.GONE; scaleX = 1.3f; scaleY = 1.3f }; private val logo = ImageView(ui.a).apply { setImageResource(R.drawable.ic_launcher_fg); scaleX = 1.55f; scaleY = 1.55f }
+    private val wave = Orb(ui.a).apply { visibility = View.GONE; scaleX = 1.3f; scaleY = 1.3f }; private val logo = ImageView(ui.a).apply { setImageResource(R.drawable.ic_launcher_fg); scaleX = 1.55f; scaleY = 1.55f; /* calm while nothing happens, bright once tapped */ alpha = 0.55f }
     private val orb = FrameLayout(ui.a).apply { contentDescription = if (app.nl) "JARVIS, tik om te praten" else "JARVIS, tap to talk"; background = ui.box(C.BG, 33); clipToOutline = true; addView(logo); addView(wave) }; private var panel: View? = null; private var shown = false; private var moved = false
     private val said = ui.text("", 13, C.MUTED, lines = 1); private val answer = ui.text("", 16, lines = 2); private val head = ui.text("JARVIS", 15, C.BRIGHT, true); private val sc = ScrollView(ui.a); private val mic = ui.iconButton(R.drawable.ic_mic, if (app.nl) "Praten" else "Talk", C.BRIGHT) { if (v.state == Talk.LISTENING) v.release() else talk() }
     private val at = WindowManager.LayoutParams(ui.dp(66), ui.dp(66), TYPE_APPLICATION_OVERLAY, FLAG_NOT_FOCUSABLE or FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.START }
@@ -48,9 +48,9 @@ class Bubble(private val app: App) {
         var x0 = 0f; var y0 = 0f; var sx = 0; var sy = 0; val slop = ViewConfiguration.get(app).scaledTouchSlop; var last = 0L; var up = 0L; orb.setOnClickListener { /* the moment of the finger, not of a busy app */ val now = if (up > 0) up else android.os.SystemClock.uptimeMillis(); up = 0; val twice = now - last < 350; last = if (twice) 0 else now
             if (twice) { if (panel != null) close() else { open(); if (v.state == Talk.IDLE) talk() } } else when (v.state) { Talk.LISTENING -> v.stop(); Talk.IDLE -> talk(); else -> { v.stop(); talk() } } }
         orb.setOnTouchListener { o, e -> when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; sx = at.x; sy = at.y; moved = false; true }
+            MotionEvent.ACTION_DOWN -> { logo.alpha = 1f; x0 = e.rawX; y0 = e.rawY; sx = at.x; sy = at.y; moved = false; true }
             MotionEvent.ACTION_MOVE -> { if (!moved && (abs(e.rawX - x0) > slop || abs(e.rawY - y0) > slop)) { moved = true; close() }; if (moved) { at.x = (sx + e.rawX - x0).toInt().coerceIn(0, size().widthPixels - at.width); at.y = (sy + e.rawY - y0).toInt().coerceIn(0, size().heightPixels - at.height); wm.updateViewLayout(orb, at) }; true }
-            MotionEvent.ACTION_UP -> { if (moved) { app.prefs.bubbleX = at.x / size().widthPixels.toFloat(); app.prefs.bubbleY = at.y / size().heightPixels.toFloat() } else { up = e.eventTime; o.performClick() }; true }; else -> false } }
+            MotionEvent.ACTION_UP -> { if (moved) { logo.alpha = 0.55f; app.prefs.bubbleX = at.x / size().widthPixels.toFloat(); app.prefs.bubbleY = at.y / size().heightPixels.toFloat() } else { up = e.eventTime; o.performClick() }; true }; else -> false } }
     }
     /** Taps don't count while another app covers the question. */
     private fun View.safe() = apply { filterTouchesWhenObscured = true }
@@ -81,7 +81,7 @@ class Bubble(private val app: App) {
     private val away = Runnable { if (v.state == Talk.IDLE && Asks.first() == null && (panel?.layoutParams as? WindowManager.LayoutParams)?.let { it.flags and FLAG_NOT_FOCUSABLE != 0 } == true) close() }
     private fun close() { app.main.removeCallbacks(away); panel?.let { try { wm.removeView(it) } catch (_: Exception) {} }; panel = null }
     private fun update() {
-        val quiet = v.state == Talk.IDLE; wave.mode = v.state; wave.visibility = if (quiet) View.GONE else View.VISIBLE; logo.visibility = if (quiet) View.VISIBLE else View.GONE; app.main.removeCallbacks(away); if (quiet && panel != null) app.main.postDelayed(away, if (v.problem.isNotEmpty()) 9000 else 7000); if (panel == null) {
+        val quiet = v.state == Talk.IDLE; wave.mode = v.state; wave.visibility = if (quiet) View.GONE else View.VISIBLE; logo.visibility = if (quiet) View.VISIBLE else View.GONE; logo.alpha = if (quiet && panel == null) 0.55f else 1f; app.main.removeCallbacks(away); if (quiet && panel != null) app.main.postDelayed(away, if (v.problem.isNotEmpty()) 9000 else 7000); if (panel == null) {
             // Without the bar problems still have to be seen, and so do answers that are not read aloud.
             if (shown && v.problem.isNotEmpty() && v.problem != told) { told = v.problem; app.toast(v.problem) } else if (v.problem.isEmpty()) told = ""
             if (shown && quiet && v.answer.isNotEmpty() && v.answer != seen && (!app.prefs.speak || !v.hasSpeech)) open() else return }; seen = v.answer
