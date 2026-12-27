@@ -73,6 +73,7 @@ object Commands {
         Browse.letter(text)?.let { return PhoneCommand.Tool("email_send", mapOf("to" to it.to, "subject" to it.subject, "text" to it.text)) }
         Browse.unfinished(text)?.let { return PhoneCommand.Say("Wat wil je sturen? Zeg bijvoorbeeld: stuur een mail naar ${it.ifEmpty { "Jan" }}: ik kom iets later.") }
         val t = strip(text); if (t.length > 90) return null
+        if (Regex("^(?:wat|what) (?:kun|kan|can) (?:je|jij|you)(?: nu| allemaal| all| nu allemaal| do| voor me(?: doen)?| for me)*(?: doen| do)?$").matches(t)) return PhoneCommand.Tool("jarvis_can", emptyMap())
         Quick.answer(t.ifEmpty { text.trim().lowercase().trim(' ', '.', '!', '?') })?.let { return PhoneCommand.Say(it) }
         if (Regex("^(?:is |hoe gaat het met |hoe staat het met |hoe ver is )(?:claude(?: code)?|open ?code|de opdracht)(?: al| nu)?(?: klaar)?$").matches(t)) return PhoneCommand.Tool("computer_code_status", emptyMap())
         if (Regex("^(?:zoek|vind|find) (?:alle |opnieuw |all )?(?:de )?apps op (?:mijn |de |al mijn )?servers?$").matches(t)) return PhoneCommand.Tool("server_apps_scan", emptyMap()); if (Regex("^(?:welke|toon|laat) (?:mijn |de |alle )?apps (?:draaien er |staan er |zien )?op (?:mijn |de )?servers?(?: zien)?$").matches(t)) return PhoneCommand.Tool("server_apps", emptyMap())
@@ -99,7 +100,6 @@ object Commands {
             if (Regex("^(?:(?:volgende?|skip|next)(?: (?:het |the )?(?:nummer|liedje|track|song))|skip)$").matches(t)) return PhoneCommand.Tool("phone_media", mapOf("action" to "volgende")); if (Regex("^(?:vorige?|previous) (?:nummer|liedje|track|song)$").matches(t)) return PhoneCommand.Tool("phone_media", mapOf("action" to "vorige"))
             if (Regex("^(?:pauzeer|pauze|stop|pause|hervat|resume)(?: (?:de |het |the ))?(?:muziek|liedje|nummer|music|song)$").matches(t.replace("  ", " "))) return PhoneCommand.Tool("phone_media", mapOf("action" to "play-pauze"))
         }
-        if (Regex("^(?:wat|what) (?:kun|kan|can) (?:je|jij|you)(?: nu| allemaal| all| nu allemaal| do| voor me(?: doen)?| for me)*(?: doen| do)?$").matches(t)) return PhoneCommand.Tool("jarvis_can", emptyMap())
         if (Finds.steps(t)) return PhoneCommand.Tool("phone_steps", emptyMap()); Finds.command(t)?.let { return PhoneCommand.Tool("phone_search", mapOf("app" to it.place, "query" to it.what)) }
         Regex("^(?:open|start|launch|ga naar|go to) (?:eens |even |nu |maar )*(?:de |het |the |mijn |my )?(?:app )?([\\p{L}\\d .&+-]{2,30}?)(?: app)?(?: op (?:mijn |de )?telefoon| on my phone)?$").find(t)?.let { m -> val n = m.groupValues[1]; if (!Regex("\\b(pc|computer|laptop|map|bestand|website|project)\\b| (?:en|and) ").containsMatchIn(t)) return PhoneCommand.Tool("phone_open_app", mapOf("name" to n)) }
         return null
