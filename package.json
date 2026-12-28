@@ -1,6 +1,6 @@
 {
   "name": "jarvis-ultimate",
-  "version": "1.0.17",
+  "version": "1.0.18",
   "description": "JARVIS Ultimate - zelflerend persoonlijk AI-ecosysteem voor desktop, server, web en Android",
   "type": "module",
   "private": true,

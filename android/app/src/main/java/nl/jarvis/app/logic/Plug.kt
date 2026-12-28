@@ -6,7 +6,7 @@ enum class Auth(val nl: String, val en: String) {
     OWN_APP("Eigen app bij de maker nodig", "Needs your own app at the maker"), ADDRESS("Je eigen adres", "Your own address")
 }
 /** Where the address comes from. Nothing is listed on a guess. */
-enum class Proof(val nl: String, val en: String) { ANSWERED("Antwoordde bij controle", "Answered when checked"), OFFICIAL("Uit officiële plugin", "From an official plugin"), DOCS("Van de maker, niet getest", "From the maker, not tested"), NONE("Geen vast adres", "No fixed address") }
+enum class Proof(val nl: String, val en: String) { ANSWERED("Antwoordde bij controle", "Answered when checked"), OFFICIAL("Uit officiële plugin", "From an official plugin"), DOCS("Van de maker, niet getest", "From the maker, not tested"), NONE("Geen vast adres", "No fixed address"), REGISTRY("Uit de openbare MCP-lijst, niet gecontroleerd", "From the public MCP list, not checked") }
 
 /** A service that offers its functions to assistants over MCP, the open standard that Claude, ChatGPT and Gemini use too. */
 class Plug(val name: String, val url: String, val auth: Auth, val group: String, val author: String, val nl: String, val en: String, val docs: String, val proof: Proof, val keyUrl: String = "") {

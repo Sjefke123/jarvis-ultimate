@@ -14,7 +14,7 @@ import org.json.JSONObject
 
 /** All services that can be connected, with their real status: only what really answered counts as connected. */
 class ConnectorsScreen(m: MainActivity) : Screen(m) {
-    override val title get() = t("Verbindingen zoeken", "Browse connectors"); private lateinit var out: LinearLayout; private lateinit var chips: LinearLayout; private lateinit var q: android.widget.EditText; private var group = ""
+    override val title get() = t("Verbindingen zoeken", "Browse connectors"); private lateinit var out: LinearLayout; private lateinit var chips: LinearLayout; private lateinit var q: android.widget.EditText; private var group = ""; private var found: List<Plug>? = null; private var searched = ""
     override fun build(): View { out = ui.col(gap = 10); chips = LinearLayout(m); q = ui.field(t("Zoeken", "Search")); q.addTextChangedListener(object : android.text.TextWatcher { override fun afterTextChanged(s: android.text.Editable?) = draw(); override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}; override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {} }); draw()
         return ui.page(q, android.widget.HorizontalScrollView(m).apply { isHorizontalScrollBarEnabled = false; addView(chips) }, out).first }
     override fun shown() = draw()
@@ -27,7 +27,11 @@ class ConnectorsScreen(m: MainActivity) : Screen(m) {
         chips.removeAllViews(); for (g in listOf("") + Plugs.groups) chips.addView(ui.chip(g.ifEmpty { t("Alles", "All") }, group == g) { group = g; draw() }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = ui.dp(6) })
         val text = q.text.toString(); val l = Plugs.search(text, group) + all().filter { group.isEmpty() && it.name.contains(text, true) }
         val rows = l.map { p -> ui.item(R.drawable.ic_link, p.name, "${if (nl) p.nl else p.en}\n${status(p)} · ${if (nl) p.auth.nl else p.auth.en}" + if (p.proof == Proof.ANSWERED) t(" · gecontroleerd", " · checked") else "", ui.arrow(), if (mine(p) != null) C.ACCENT else C.MUTED) { details(p) } }
-        out.swap(*listOfNotNull<View>(if (l.isEmpty()) ui.note(t("Niets gevonden.", "Nothing found.")) else ui.group(*rows.toTypedArray()), ui.button(t("Eigen adres toevoegen", "Add your own address"), false, icon = R.drawable.ic_plus) { connect(Plug("", "", Auth.ADDRESS, "", "", "", "", "", Proof.NONE)) }).toTypedArray())
+        val more = ArrayList<View>()
+        found?.takeIf { searched == text.trim() }?.let { f -> more += ui.section(t("Uit de openbare lijst: ${f.size}", "From the public list: ${f.size}")); more += ui.note(t("Deze zijn door anderen gemaakt en niet gecontroleerd. Koppel alleen wat je vertrouwt: wat je stuurt, gaat naar hun server.", "These are made by others and not checked. Only connect what you trust: what you send goes to their server."), C.WARN)
+            if (f.isEmpty()) more += ui.note(t("Niets gevonden met een vast adres.", "Nothing found with a fixed address.")) else more += ui.group(*f.map { p -> ui.item(R.drawable.ic_globe, p.name, "${p.nl}\n${status(p)}", ui.arrow(), if (mine(p) != null) C.ACCENT else C.MUTED) { details(p) } }.toTypedArray()) }
+        if (text.trim().length >= 2) more += ui.button(t("Zoek “${text.trim()}” in duizenden openbare verbindingen", "Search thousands of public connectors for “${text.trim()}”"), false, icon = R.drawable.ic_globe) { val w = text.trim(); app.toast(t("Zoeken…", "Searching…")); load({ Registry.search(w) }) { found = it; searched = w; draw() } }
+        out.swap(*more.toTypedArray().let { extra -> listOfNotNull<View>(if (l.isEmpty()) ui.note(t("Niets gevonden.", "Nothing found.")) else ui.group(*rows.toTypedArray()), ui.button(t("Eigen adres toevoegen", "Add your own address"), false, icon = R.drawable.ic_plus) { connect(Plug("", "", Auth.ADDRESS, "", "", "", "", "", Proof.NONE)) }) + extra }.toTypedArray())
     }
     private fun web(u: String) { try { m.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) } catch (e: Exception) { app.toast(u) } }
     private fun details(p: Plug) {
