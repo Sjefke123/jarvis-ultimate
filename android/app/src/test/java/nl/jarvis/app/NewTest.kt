@@ -28,6 +28,7 @@ class NewTest {
     /** What the speech recognition really made of spoken sentences in a test with the voice models. */
     @Test fun misheardSpeech() { assertEquals("phone_steps", tool("Hoeveel stoppen heb ik gelopen?")?.name); assertEquals("phone_flashlight", tool("Zet de zakkamp aan.")?.name); assertEquals("youtube", search("Open jouw tube en zoek Dostchamers.")?.first); assertEquals("youtube", search("jou te bezoek doorstamers.")?.first) }
     @Test fun typingMistakes() { assertEquals("youtube" to "toastgamers", search("open youtub en zoke toastgamers")); assertEquals("phone_flashlight", tool("zet de zaklap aan")?.name); assertEquals("spotify", search("zoek snelle op spotifi")?.first) }
+    @Test fun shortDutchQuestionIsDutch() { for (s in listOf("Hoeveel mensen op aarde", "waarom regent het", "wie is Einstein")) assertEquals(s, "nl", Tongue.sure(s)); for (s in listOf("open camera", "ok", "youtube", "stop")) assertNull(s, Tongue.sure(s)) }
     @Test fun openingAnyApp() {
         for (t in listOf("open whatsapp", "start even de rekenmachine", "ga naar instagram", "launch the camera app")) assertEquals(t, "phone_open_app", tool(t)?.name)
         for (t in listOf("open een nieuwe map op mijn computer", "open whatsapp en stuur mama hoi")) assertNull(t, tool(t))

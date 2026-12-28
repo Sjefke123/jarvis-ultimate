@@ -33,8 +33,10 @@ object Tongue {
     private val EN = Regex("\\b(the|and|you|your|are|of|to|it|for|with|have|has|was|will|can|this|that|not|there|here|what|now|turned|set|done)\\b"); private val NL = Regex("\\b(de|het|een|en|je|jouw|van|dat|dit|ik|niet|voor|met|zijn|wordt|heb|heeft|kan|er|hier|nu|staat|aan|uit|op|om|naar|klaar)\\b")
     fun english(s: String, before: Boolean): Boolean { val t = s.lowercase(); val e = EN.findAll(t).count(); val n = NL.findAll(t).count(); return if (e == n) before else e > n }
     private val DUTCH = Regex("\\b(wat|hoe|wie|waar|waarom|wanneer|doe|zet|maak|mijn|jij|hij|ook|geen|graag|laat|gaat|moet|moeten|wil|vertel|open|zoek|weer|fout|alles|niks|goed)\\b"); private val ENGLISH = Regex("\\b(how|who|why|when|where|please|my|me|do|does|don't|open|tell|show|make|set|turn|find|i)\\b")
+    /** Words that no English sentence has; one of them is enough, as in "hoeveel mensen op aarde". */
+    private val SURELY = Regex("\\b(hoeveel|waarom|wanneer|welke|mensen|aarde|vertel|waar|hoe|wie|wat|jij|mijn|niet|geen|graag|ook|heet|weet|kun|kunt)\\b")
     /** The language of a typed or spoken sentence when it is beyond doubt, otherwise null. */
-    fun sure(s: String): String? { val t = s.lowercase(); val n = NL.findAll(t).count() + DUTCH.findAll(t).count(); val e = EN.findAll(t).count() + ENGLISH.findAll(t).count(); return if (n >= e + 2) "nl" else if (e >= n + 3) "en" else null }
+    fun sure(s: String): String? { val t = s.lowercase(); val n = NL.findAll(t).count() + DUTCH.findAll(t).count(); val e = EN.findAll(t).count() + ENGLISH.findAll(t).count(); return if (n >= e + 2 || e == 0 && SURELY.containsMatchIn(t)) "nl" else if (e >= n + 3) "en" else null }
     /** The recogniser guesses the language of short sentences. Anything but Dutch or English is heard again: a neighbour of Dutch as Dutch, the rest in the language of the app. */
     fun again(heard: String, app: String): String? = when (heard.trim('<', '|', '>')) { "nl", "en", "" -> null; "af", "de", "fy", "lb", "da", "no", "nn", "sv" -> "nl"; else -> app }
     /** Signs a voice can't read: emoji are left out, degrees are said in words. */
