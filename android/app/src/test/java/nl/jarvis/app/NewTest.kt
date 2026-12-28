@@ -35,6 +35,7 @@ class NewTest {
         for (q in listOf("wie ben jij", "wat is de tijd", "wat is de hoofdstad van België", "wie is de president", "wat is 5 plus 5", "wat is mijn naam")) assertNotEquals(q, "wiki_lookup", tool(q)?.name)
         assertTrue(Wiki.fits("Albert Einstein", "einstein")); assertTrue(Wiki.fits("Zwart gat", "zwarte gaten") || Wiki.fits("Zwart gat", "zwart gat")); assertFalse(Wiki.fits("Berlijn", "einstein"))
     }
+    @Test fun cavemanAndPonytail() { for (s in listOf("caveman", "doe cave man gedrag", "ponytail aan", "antwoord kort")) assertEquals(s, true, tool(s)?.takeIf { it.name == "jarvis_short" }?.args?.get("on")); for (s in listOf("caveman uit", "antwoord weer uitgebreid")) assertEquals(s, false, tool(s)?.args?.get("on")); assertNull(tool("vertel iets over een caveman in de oertijd")) }
     @Test fun openingAnyApp() {
         for (t in listOf("open whatsapp", "start even de rekenmachine", "ga naar instagram", "launch the camera app")) assertEquals(t, "phone_open_app", tool(t)?.name)
         for (t in listOf("open een nieuwe map op mijn computer", "open whatsapp en stuur mama hoi")) assertNull(t, tool(t))

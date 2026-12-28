@@ -24,6 +24,6 @@ object Areas {
         Area("auto", "Automatiseringen", "Automations", "Vaste taken op deze telefoon", "Recurring tasks on this phone", emptySet(), listOf("automation_"), true),
         Area("computers", "Computers en servers via SSH", "Computers and servers over SSH", "Opdrachten, bestanden en beheer", "Commands, files and management", emptySet(), listOf("server_", "computer_"), true))
     /** Its own memory needs no choice; anything unknown is treated as something to ask about. */
-    fun free(t: String) = t.startsWith("memory_") || t == "jarvis_can"
+    fun free(t: String) = t.startsWith("memory_") || t == "jarvis_can" || t == "jarvis_short"
     fun of(t: String) = all.firstOrNull { it.has(t) }
 }
