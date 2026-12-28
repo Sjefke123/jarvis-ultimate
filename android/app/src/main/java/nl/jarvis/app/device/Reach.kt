@@ -21,6 +21,7 @@ import okhttp3.FormBody
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import nl.jarvis.app.logic.Browse
+import nl.jarvis.app.logic.Wiki
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
@@ -38,6 +39,13 @@ class Reach(private val app: App, private val launch: (Intent, String) -> String
 
     // ---- internet ---------------------------------------------------------------------------------------------------
     private fun get(url: String, body: okhttp3.RequestBody? = null, key: String? = null): Pair<String, String> { val c = Http.base.newBuilder().callTimeout(15, TimeUnit.SECONDS).build(); val r = Request.Builder().url(url).header("Accept-Language", "nl,en;q=0.8").header("User-Agent", "Mozilla/5.0 (Android) JARVIS"); if (key != null) r.header("Authorization", "Bearer $key"); if (body != null) r.post(body); return c.newCall(r.build()).execute().use { x -> if (!x.isSuccessful) throw ApiError(x.code, t("De site gaf fout ${x.code}.", "The site returned error ${x.code}.")); val s = x.body!!.source(); s.request(2_000_000); s.buffer.clone().let { b -> b.readString(minOf(b.size, 2_000_000), x.body!!.contentType()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8) } to (x.header("Content-Type") ?: "") } }
+    /** The first two sentences of the best article; "unknown_app" lets the AI answer instead. */
+    fun wiki(subject: String): String {
+        val page = try { JSONObject(get(Wiki.address(subject, if (nl) "nl" else "en")).first).optJSONObject("query")?.optJSONObject("pages")?.let { p -> p.keys().asSequence().map { p.getJSONObject(it) }.firstOrNull() } } catch (e: Exception) { null }
+        val text = page?.s("extract")?.trim().orEmpty()
+        if (page == null || text.length < 40 || !Wiki.fits(page.s("title"), subject)) throw ApiError(404, t("Ik vind dat niet op Wikipedia.", "I can't find that on Wikipedia."), "unknown_app")
+        return "$text (Wikipedia)"
+    }
     fun search(q: String): JSONObject {
         val why = ArrayList<String>(); fun made(src: String, l: List<JSONObject>) = obj("source" to src, "results" to JSONArray(l.take(6)))
         val e = URLEncoder.encode(q, "UTF-8")

@@ -30,6 +30,11 @@ class NewTest {
     @Test fun typingMistakes() { assertEquals("youtube" to "toastgamers", search("open youtub en zoke toastgamers")); assertEquals("phone_flashlight", tool("zet de zaklap aan")?.name); assertEquals("spotify", search("zoek snelle op spotifi")?.first) }
     @Test fun shortDutchQuestionIsDutch() { for (s in listOf("Hoeveel mensen op aarde", "waarom regent het", "wie is Einstein")) assertEquals(s, "nl", Tongue.sure(s)); for (s in listOf("open camera", "ok", "youtube", "stop")) assertNull(s, Tongue.sure(s)) }
     @Test fun whatChangesIsLookedUp() { for (q in listOf("Hoeveel mensen op aarde", "wie is de president van Frankrijk", "wat kost een iphone", "nieuwste versie van android")) assertTrue(q, Honest.live(q)); for (q in listOf("wat is de hoofdstad van België", "waarom is de lucht blauw", "wie was Einstein")) assertFalse(q, Honest.live(q)) }
+    @Test fun encyclopediaQuestions() {
+        for ((q, s) in listOf("Wie is Einstein?" to "einstein", "wat is een zwart gat" to "zwart gat", "Jarvis, wat betekent dyslexie" to "dyslexie")) assertEquals(q, s, tool(q)?.takeIf { it.name == "wiki_lookup" }?.args?.get("subject"))
+        for (q in listOf("wie ben jij", "wat is de tijd", "wat is de hoofdstad van België", "wie is de president", "wat is 5 plus 5", "wat is mijn naam")) assertNotEquals(q, "wiki_lookup", tool(q)?.name)
+        assertTrue(Wiki.fits("Albert Einstein", "einstein")); assertTrue(Wiki.fits("Zwart gat", "zwarte gaten") || Wiki.fits("Zwart gat", "zwart gat")); assertFalse(Wiki.fits("Berlijn", "einstein"))
+    }
     @Test fun openingAnyApp() {
         for (t in listOf("open whatsapp", "start even de rekenmachine", "ga naar instagram", "launch the camera app")) assertEquals(t, "phone_open_app", tool(t)?.name)
         for (t in listOf("open een nieuwe map op mijn computer", "open whatsapp en stuur mama hoi")) assertNull(t, tool(t))

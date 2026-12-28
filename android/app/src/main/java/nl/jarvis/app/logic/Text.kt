@@ -102,6 +102,7 @@ object Commands {
         }
         if (Finds.steps(t)) return PhoneCommand.Tool("phone_steps", emptyMap()); Finds.command(t)?.let { return PhoneCommand.Tool("phone_search", mapOf("app" to it.place, "query" to it.what)) }
         Regex("^(?:open|start|launch|ga naar|go to) (?:eens |even |nu |maar )*(?:de |het |the |mijn |my )?(?:app )?([\\p{L}\\d .&+-]{2,30}?)(?: app)?(?: op (?:mijn |de )?telefoon| on my phone)?$").find(t)?.let { m -> val n = m.groupValues[1]; if (!Regex("\\b(pc|computer|laptop|map|bestand|website|project)\\b| (?:en|and) ").containsMatchIn(t)) return PhoneCommand.Tool("phone_open_app", mapOf("name" to n)) }
+        Wiki.subject(t)?.let { return PhoneCommand.Tool("wiki_lookup", mapOf("subject" to it)) }
         return null
     }
 }

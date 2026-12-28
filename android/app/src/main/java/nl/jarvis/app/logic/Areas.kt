@@ -16,7 +16,7 @@ object Areas {
         Area("calendar", "Agenda", "Calendar", "Afspraken lezen en klaarzetten", "Read and prepare appointments", setOf("calendar_read", "calendar_add")),
         Area("location", "Locatie", "Location", "Waar je telefoon nu is", "Where your phone is now", setOf("location")),
         Area("health", "Stappenteller", "Step counter", "Hoeveel je vandaag liep", "How much you walked today", setOf("phone_steps")),
-        Area("web", "Zoeken op internet", "Search the web", "Zoeken en pagina's lezen", "Search and read pages", setOf("web_search", "web_read")),
+        Area("web", "Zoeken op internet", "Search the web", "Zoeken en pagina's lezen", "Search and read pages", setOf("web_search", "web_read", "wiki_lookup")),
         Area("files", "Bestanden", "Files", "Alleen in de map die jij kiest", "Only in the folder you choose", emptySet(), listOf("file_")),
         Area("skills", "Skills", "Skills", "Gebruiken en nieuwe maken", "Use them and make new ones", emptySet(), listOf("skill_"), true),
         Area("home", "Slim huis (Home Assistant)", "Smart home (Home Assistant)", "Lampen en schakelaars; sloten en deuren vragen altijd", "Lights and switches; locks and doors always ask", setOf("home_devices", "home_control")),
