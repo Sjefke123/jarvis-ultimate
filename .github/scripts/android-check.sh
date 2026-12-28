@@ -44,12 +44,19 @@ tap "Control" "Bediening" || true; shot 07-bediening; adb shell input keyevent 4
 tap "More" "Meer" || true; shot 08-meer
 tap "Memory" "Geheugen" || true; shot 09-geheugen; adb shell input keyevent 4; sleep 2
 tap "Connections and plugins" "Verbindingen en plugins" || true; shot 10-verbindingen
-tap "Add plugin" "Plugin toevoegen" || { up; tap "Add plugin" "Plugin toevoegen" || true; }; shot 11-plugins; if ui | grep -q "Hugging Face"; then adb shell input keyevent 4; sleep 2; fi
+tap "Browse connectors" "Verbindingen zoeken" || { up; tap "Browse connectors" "Verbindingen zoeken" || true; }; shot 11-verbindingen-zoeken; if ui | grep -q "Hugging Face"; then adb shell input keyevent 4; sleep 2; fi
 tap "More" "Meer" || true; tap "Choose AI" "AI kiezen" || true; shot 12-ai; adb shell input keyevent 4; sleep 2
 tap "More" "Meer" || true; tap "Settings" "Instellingen" || true; shot 13-instellingen; adb shell input keyevent 4; sleep 2
 # A question that needs no AI, typed like a user would.
 tap "Chat" "Gesprek" || true; tap "Ask something or give a command" "Vraag iets of geef een opdracht" || true
 adb shell input text "wat%skun%sje"; adb shell input keyevent 66; sleep 2; tap "Send" "Versturen" || true; sleep 4; shot 14-antwoord
+# Two things that need the real internet: a question for Wikipedia and a search in the public list of connectors.
+tap "Chat" "Gesprek" || true; tap "Ask something or give a command" "Vraag iets of geef een opdracht" || true
+adb shell input text "wie%sis%sEinstein"; sleep 1; tap "Send" "Versturen" || adb shell input keyevent 66; sleep 12; shot 15-wikipedia
+adb shell input keyevent 4; sleep 1; tap "More" "Meer" || true; tap "Connections and plugins" "Verbindingen en plugins" || true; up
+tap "Browse connectors" "Verbindingen zoeken" || true; tap "Search" "Zoeken" || true; adb shell input text "github"; adb shell input keyevent 4; sleep 2
+for i in 1 2 3 4 5 6 7 8; do ui | grep -qiE "public connectors|openbare verbindingen" && break; up; done
+tap "Search thousands of public connectors for “github”" "Zoek “github” in duizenden openbare verbindingen" || true; sleep 10; up; shot 16-openbare-lijst
 adb logcat -d > test-results/logcat.txt
 if grep -A3 'FATAL EXCEPTION' test-results/logcat.txt | grep -q "$pkg"; then grep -A30 'FATAL EXCEPTION' test-results/logcat.txt; exit 1; fi
 [ "$missing" = 0 ] && echo "Alle schermen geopend." || echo "Let op: niet alles werd op het scherm gevonden; zie hierboven."
