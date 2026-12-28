@@ -1,6 +1,6 @@
 # Voortgang
 
-Bijgewerkt bij versie 1.0.9. Dit is de plek om het werk weer op te pakken.
+Bijgewerkt bij versie 1.0.20. Dit is de plek om het werk weer op te pakken.
 
 ## Gemaakt en getest met automatische tests
 - Zoeken in apps, apps openen, stappen tellen, "wat kun je".
@@ -10,6 +10,11 @@ Bijgewerkt bij versie 1.0.9. Dit is de plek om het werk weer op te pakken.
 
 ## Gemaakt, niet op een echte telefoon geprobeerd
 - Stappenteller, inloggen bij plugins met één tik, plugins over MCP (alleen Hugging Face echt verbonden), Home Assistant, onzin van een model herkennen, 3D-bol, nieuwe modellen.
+
+## Sinds 1.0.9
+- Gerepareerd op een echte telefoon gemeld: fout 416 (spraakpakket vervangen), fout 503 (motor uitgezet tijdens antwoord), stop tijdens denken, Engels antwoord op een korte Nederlandse vraag.
+- Nieuw: zwevend logo (3 s vasthouden stopt alles), Wikipedia-antwoorden, veranderende feiten eerst opzoeken, korte antwoorden, verbindingen zoeken in de openbare MCP-lijst, model verwijderen.
+- Model op de telefoon: opwarmen met dezelfde tekst als de vraag, geen klok in de opdracht.
 
 ## Niet gedaan
 - Losse gespecialiseerde agenten, "digital twin", voorspellende diagnose, gedistribueerde tracing.
