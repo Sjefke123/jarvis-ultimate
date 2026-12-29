@@ -21,6 +21,7 @@ import okhttp3.FormBody
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import nl.jarvis.app.logic.Browse
+import nl.jarvis.app.logic.Race
 import nl.jarvis.app.logic.Wiki
 import org.json.JSONArray
 import org.json.JSONObject
@@ -38,10 +39,10 @@ class Reach(private val app: App, private val launch: (Intent, String) -> String
     private fun need(p: String, what: String) { if (!app.askPermission(p)) throw ApiError(403, t("JARVIS mag je $what nog niet gebruiken. Open JARVIS en sta het toe, of zet het aan bij de app-instellingen van Android.", "JARVIS may not use your $what yet. Open JARVIS and allow it, or turn it on in Android's app settings.")) }
 
     // ---- internet ---------------------------------------------------------------------------------------------------
-    private fun get(url: String, body: okhttp3.RequestBody? = null, key: String? = null): Pair<String, String> { val c = Http.base.newBuilder().callTimeout(15, TimeUnit.SECONDS).build(); val r = Request.Builder().url(url).header("Accept-Language", "nl,en;q=0.8").header("User-Agent", "Mozilla/5.0 (Android) JARVIS"); if (key != null) r.header("Authorization", "Bearer $key"); if (body != null) r.post(body); return c.newCall(r.build()).execute().use { x -> if (!x.isSuccessful) throw ApiError(x.code, t("De site gaf fout ${x.code}.", "The site returned error ${x.code}.")); val s = x.body!!.source(); s.request(2_000_000); s.buffer.clone().let { b -> b.readString(minOf(b.size, 2_000_000), x.body!!.contentType()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8) } to (x.header("Content-Type") ?: "") } }
+    private fun get(url: String, body: okhttp3.RequestBody? = null, key: String? = null, wait: Long = 15): Pair<String, String> { val c = Http.base.newBuilder().callTimeout(wait, TimeUnit.SECONDS).build(); val r = Request.Builder().url(url).header("Accept-Language", "nl,en;q=0.8").header("User-Agent", "Mozilla/5.0 (Android) JARVIS"); if (key != null) r.header("Authorization", "Bearer $key"); if (body != null) r.post(body); return c.newCall(r.build()).execute().use { x -> if (!x.isSuccessful) throw ApiError(x.code, t("De site gaf fout ${x.code}.", "The site returned error ${x.code}.")); val s = x.body!!.source(); s.request(2_000_000); s.buffer.clone().let { b -> b.readString(minOf(b.size, 2_000_000), x.body!!.contentType()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8) } to (x.header("Content-Type") ?: "") } }
     /** The first two sentences of the best article; "unknown_app" lets the AI answer instead. */
     fun wiki(subject: String): String {
-        val page = try { JSONObject(get(Wiki.address(subject, if (nl) "nl" else "en")).first).optJSONObject("query")?.optJSONObject("pages")?.let { p -> p.keys().asSequence().map { p.getJSONObject(it) }.firstOrNull() } } catch (e: Exception) { null }
+        val page = try { JSONObject(get(Wiki.address(subject, if (nl) "nl" else "en"), wait = 4).first).optJSONObject("query")?.optJSONObject("pages")?.let { p -> p.keys().asSequence().map { p.getJSONObject(it) }.firstOrNull() } } catch (e: Exception) { null }
         val text = page?.s("extract")?.trim().orEmpty()
         if (page == null || text.length < 40 || !Wiki.fits(page.s("title"), subject)) throw ApiError(404, t("Ik vind dat niet op Wikipedia.", "I can't find that on Wikipedia."), "unknown_app")
         return "$text (Wikipedia)"
@@ -53,7 +54,7 @@ class Reach(private val app: App, private val launch: (Intent, String) -> String
         app.brain.sources().firstOrNull { it.name == "FreeLLMAPI" }?.let { s -> tries.add("FreeLLMAPI" to { JSONObject(get(s.url.trimEnd('/') + "/search", Http.body(obj("query" to q, "max_results" to 6)), app.secrets[s.secret]).first).optJSONArray("results")?.list().orEmpty().map { obj("title" to it.s("title"), "url" to it.s("url"), "text" to it.s("content").ifEmpty { it.s("snippet") }.take(400)) } }) }
         tries.add("DuckDuckGo" to { Html.duck(get("https://html.duckduckgo.com/html/", FormBody.Builder().add("q", q).add("kl", "nl-nl").build()).first).map { obj("title" to it.first, "url" to it.second, "text" to it.third) } })
         tries.add("Wikipedia" to { val w = if (nl) "nl" else "en"; JSONObject(get("https://$w.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=6&srsearch=$e").first).getJSONObject("query").getJSONArray("search").list().map { obj("title" to it.s("title"), "url" to "https://$w.wikipedia.org/wiki/" + URLEncoder.encode(it.s("title").replace(' ', '_'), "UTF-8"), "text" to Html.text(it.s("snippet"))) } })
-        for ((n, f) in tries) try { val l = f(); if (l.isNotEmpty()) return made(n, l); why.add(n) } catch (x: Exception) { why.add("$n: ${x.message}") }
+        Race.best(tries, 1800, 9000, why)?.let { (n, l) -> return made(n, l) }
         throw ApiError(502, t("Zoeken op internet lukt nu niet (${why.joinToString("; ")}).", "Searching the web doesn't work right now (${why.joinToString("; ")})."))
     }
     fun page(url: String): JSONObject { val u = (if (url.contains("://")) url else "https://$url").toHttpUrlOrNull() ?: throw ApiError(400, t("Dit is geen geldig webadres.", "This is not a valid web address.")); if (java.net.InetAddress.getAllByName(u.host).any { it.isLoopbackAddress || it.isSiteLocalAddress || it.isLinkLocalAddress || it.isAnyLocalAddress }) throw ApiError(403, t("Apparaten in je eigen netwerk leest JARVIS niet als webpagina.", "JARVIS does not read devices in your own network as a web page.")); val (b, ty) = get(u.toString()); if (ty.isNotEmpty() && !Regex("text|json|xml").containsMatchIn(ty)) throw ApiError(415, t("Dit is geen leesbare pagina.", "This is not a readable page.")); return obj("url" to u.toString(), "title" to Html.title(b), "text" to (if (ty.contains("html") || b.trimStart().startsWith("<")) Html.text(b) else b).take(5500)) }

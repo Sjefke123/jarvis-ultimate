@@ -36,6 +36,17 @@ class NewTest {
         assertTrue(Wiki.fits("Albert Einstein", "einstein")); assertTrue(Wiki.fits("Zwart gat", "zwarte gaten") || Wiki.fits("Zwart gat", "zwart gat")); assertFalse(Wiki.fits("Berlijn", "einstein"))
     }
     @Test fun cavemanAndPonytail() { for (s in listOf("caveman", "doe cave man gedrag", "ponytail aan", "antwoord kort")) assertEquals(s, true, tool(s)?.takeIf { it.name == "jarvis_short" }?.args?.get("on")); for (s in listOf("caveman uit", "antwoord weer uitgebreid")) assertEquals(s, false, tool(s)?.args?.get("on")); assertNull(tool("vertel iets over een caveman in de oertijd")) }
+    @Test fun plainQuestionsNeedNoFunctions() {
+        for (q in listOf("Hoeveel mensen op aarde", "waarom is de lucht blauw", "wat is de hoofdstad van België", "wie is de president van Frankrijk", "how many people are on earth")) assertTrue(q, Honest.plain(q))
+        for (q in listOf("hoeveel stappen heb ik gelopen", "wat is mijn volgende afspraak", "hoeveel batterij heb ik nog", "welke containers draaien er", "wat staat er in de agenda", "zet de lamp aan", "stuur mama een bericht", "wat is er mis met de server", "hoeveel opslag is er vrij", "maak een skill")) assertFalse(q, Honest.plain(q))
+    }
+    @Test fun aSlowSourceDoesNotHoldUpTheAnswer() {
+        fun src(n: String, ms: Long, vararg r: String) = n to { Thread.sleep(ms); r.toList() }; fun took(f: () -> Unit): Long { val a = System.nanoTime(); f(); return (System.nanoTime() - a) / 1_000_000 }
+        assertEquals("a", Race.best(listOf(src("a", 30, "x"), src("b", 0, "y")), 500, 2000)?.first) // the best one, when it is quick
+        assertTrue(took { assertEquals("b", Race.best(listOf(src("a", 5000, "x"), src("b", 0, "y")), 200, 2000)?.first) } < 1500)
+        assertTrue(took { assertEquals("b", Race.best(listOf("a" to { throw RuntimeException("stuk") }, src("b", 20, "y")), 3000, 5000)?.first) } < 1500)
+        val why = ArrayList<String>(); assertNull(Race.best(listOf("a" to { throw RuntimeException("stuk") }, src("b", 0), src("c", 5000, "z")), 50, 300, why)); assertEquals(listOf("a: stuk", "b", "c: te traag"), why)
+    }
     @Test fun openingAnyApp() {
         for (t in listOf("open whatsapp", "start even de rekenmachine", "ga naar instagram", "launch the camera app")) assertEquals(t, "phone_open_app", tool(t)?.name)
         for (t in listOf("open een nieuwe map op mijn computer", "open whatsapp en stuur mama hoi")) assertNull(t, tool(t))
