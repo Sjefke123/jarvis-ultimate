@@ -51,8 +51,13 @@ tap "More" "Meer" || true; tap "Settings" "Instellingen" || true; shot 13-instel
 tap "Chat" "Gesprek" || true; tap "Ask something or give a command" "Vraag iets of geef een opdracht" || true
 adb shell input text "wat%skun%sje"; adb shell input keyevent 66; sleep 2; tap "Send" "Versturen" || true; sleep 4; shot 14-antwoord
 # Two things that need the real internet. The app is started anew for each, so an earlier step can't disturb it.
+for x in RECORD_AUDIO POST_NOTIFICATIONS CAMERA ACTIVITY_RECOGNITION READ_CONTACTS READ_CALENDAR ACCESS_COARSE_LOCATION; do adb shell pm grant "$pkg" "android.permission.$x" 2>/dev/null || true; done
+seen() { ui | grep -qE "$1"; }
 fresh() { adb shell am force-stop "$pkg"; adb shell am start -W -n "$act" >/dev/null; sleep 6
-  if ui | grep -qE "Hallo, ik ben JARVIS|Hello, I am JARVIS"; then up; tap "Look around first" "Eerst rondkijken" || true; up; tap "Continue" "Verder" || true; fi; }
+  if seen "Hallo, ik ben JARVIS|Hello, I am JARVIS"; then up; tap "Look around first" "Eerst rondkijken" || true; fi
+  if seen "Alles bedienen|Control everything"; then tap "Control everything" "Alles bedienen" || true; sleep 3; fi
+  # Questions JARVIS asks once, such as listening in the background.
+  for i in 1 2 3; do if seen "Niet nu|Not now"; then tap "Not now" "Niet nu" || true; else break; fi; done; }
 fresh; tap "Ask something or give a command" "Vraag iets of geef een opdracht" || true
 adb shell input text "wie%sis%sEinstein"; sleep 2; adb shell input keyevent 66; sleep 3; tap "Send" "Versturen" || true; sleep 10; shot 15-wikipedia
 fresh; tap "More" "Meer" || true; tap "Connections and plugins" "Verbindingen en plugins" || true; up
