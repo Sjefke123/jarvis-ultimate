@@ -1,6 +1,6 @@
 # Voortgang
 
-Bijgewerkt bij versie 1.0.20. Dit is de plek om het werk weer op te pakken.
+Bijgewerkt bij versie 1.1.0. Dit is de plek om het werk weer op te pakken.
 
 ## Gemaakt en getest met automatische tests
 - Zoeken in apps, apps openen, stappen tellen, "wat kun je".
@@ -15,6 +15,9 @@ Bijgewerkt bij versie 1.0.20. Dit is de plek om het werk weer op te pakken.
 - Gerepareerd op een echte telefoon gemeld: fout 416 (spraakpakket vervangen), fout 503 (motor uitgezet tijdens antwoord), stop tijdens denken, Engels antwoord op een korte Nederlandse vraag.
 - Nieuw: zwevend logo (3 s vasthouden stopt alles), Wikipedia-antwoorden, veranderende feiten eerst opzoeken, korte antwoorden, verbindingen zoeken in de openbare MCP-lijst, model verwijderen.
 - Model op de telefoon: opwarmen met dezelfde tekst als de vraag, geen klok in de opdracht.
+
+- 1.1.0: knop "Beste AI" op de telefoon (AI op je telefoon) en op de computer (Lokale AI).
+- De video youtube.com/shorts/gyMBs77MX2I was niet te openen (geblokkeerd) en is dus niet bekeken. OpenUltron (Apache 2.0) is alleen via de README bekeken; geen code overgenomen.
 
 ## Niet gedaan
 - Losse gespecialiseerde agenten, "digital twin", voorspellende diagnose, gedistribueerde tracing.
