@@ -17,6 +17,7 @@ Bijgewerkt bij versie 1.1.0. Dit is de plek om het werk weer op te pakken.
 - Model op de telefoon: opwarmen met dezelfde tekst als de vraag, geen klok in de opdracht.
 
 - 1.1.0: knop "Beste AI" op de telefoon (AI op je telefoon) en op de computer (Lokale AI).
+- In de Android-emulator met echt internet getest: "wie is Einstein" via Wikipedia, en zoeken op "github" in de openbare MCP-lijst.
 - De video youtube.com/shorts/gyMBs77MX2I was niet te openen (geblokkeerd) en is dus niet bekeken. OpenUltron (Apache 2.0) is alleen via de README bekeken; geen code overgenomen.
 
 ## Niet gedaan
